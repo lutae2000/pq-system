@@ -119,8 +119,10 @@ export type WorkOverlapContractEngineerHistoryRecord = {
   changedAt: string | null;
   beforeEngineerId: string | null;
   beforeEngineerName: string | null;
+  beforeEngineerBirthDate: string | null;
   afterEngineerId: string | null;
   afterEngineerName: string | null;
+  afterEngineerBirthDate: string | null;
   beforeField: string | null;
   beforeParticipationType: string | null;
   beforeParticipationStartDate: string | null;

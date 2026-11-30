@@ -81,6 +81,7 @@ import {
   formatDateInputValue,
   formatNumberText,
   normalizeNumberInputValue,
+  toWorkOverlapContractRequest,
 } from "@/modules/work-overlap/contracts/workOverlapContractForm";
 
 type WorkOverlapContractDetailDialogProps = {
@@ -159,6 +160,14 @@ const historyColumns: GridColDef<WorkOverlapContractEngineerHistoryRecord>[] = [
     valueGetter: (_value, row) => toText(row.beforeEngineerName) || "-",
   },
   {
+    field: "beforeEngineerBirthDate",
+    headerName: "생년월일",
+    width: 112,
+    align: "center",
+    headerAlign: "center",
+    valueGetter: (_value, row) => formatDisplayDate(row.beforeEngineerBirthDate) || "-",
+  },
+  {
     field: "beforeField",
     headerName: "분야",
     width: 100,
@@ -192,6 +201,14 @@ const historyColumns: GridColDef<WorkOverlapContractEngineerHistoryRecord>[] = [
     headerClassName: "engineer-history-group-divider",
     width: 112,
     valueGetter: (_value, row) => toText(row.afterEngineerName) || "-",
+  },
+  {
+    field: "afterEngineerBirthDate",
+    headerName: "생년월일",
+    width: 112,
+    align: "center",
+    headerAlign: "center",
+    valueGetter: (_value, row) => formatDisplayDate(row.afterEngineerBirthDate) || "-",
   },
   {
     field: "afterField",
@@ -230,6 +247,7 @@ const historyColumnGroups: GridColumnGroupingModel = [
     headerClassName: "engineer-history-before-header",
     children: [
       { field: "beforeEngineerName" },
+      { field: "beforeEngineerBirthDate" },
       { field: "beforeField" },
       { field: "beforeParticipationType" },
       { field: "beforeParticipationStartDate" },
@@ -243,6 +261,7 @@ const historyColumnGroups: GridColumnGroupingModel = [
     headerClassName: "engineer-history-after-header engineer-history-group-divider",
     children: [
       { field: "afterEngineerName" },
+      { field: "afterEngineerBirthDate" },
       { field: "afterField" },
       { field: "afterParticipationType" },
       { field: "afterParticipationStartDate" },
@@ -680,19 +699,19 @@ export function WorkOverlapContractDetailDialog({
     enabled: open,
     engineerKeyword: debouncedEngineerKeyword,
   });
+  const originalRecord = contractQuery.data ?? record;
 
   useEffect(() => {
     if (!open) {
       return;
     }
 
-    const latestRecord = contractQuery.data ?? record;
-    if (latestRecord) {
+    if (originalRecord) {
       // 팝업을 다시 열 때 그리드 행의 오래된 값 대신 상세 조회 결과를 반영한다.
       // eslint-disable-next-line react-hooks/set-state-in-effect
-      setDraft(latestRecord);
+      setDraft(originalRecord);
     }
-  }, [contractQuery.data, open, record]);
+  }, [open, originalRecord]);
 
   const engineerCandidates = useMemo(() => {
     const candidateMap = new Map<
@@ -757,15 +776,21 @@ export function WorkOverlapContractDetailDialog({
       }) ?? null
     );
   }, [engineerRows, rowSelectionModel]);
+  const hasContractChanges = useMemo(() => {
+    const original = originalRecord ?? defaultWorkOverlapContractRecord();
+    return JSON.stringify(toWorkOverlapContractRequest(draft)) !==
+      JSON.stringify(toWorkOverlapContractRequest(original));
+  }, [draft, originalRecord]);
+
   const hasPeriodChanges = useMemo(() => {
-    if (!isEdit || !record) {
+    if (!isEdit || !originalRecord) {
       return false;
     }
 
     return PERIOD_FIELD_NAMES.some((field) => {
-      return normalizeDateValue(record[field]) !== normalizeDateValue(draft[field]);
+      return normalizeDateValue(originalRecord[field]) !== normalizeDateValue(draft[field]);
     });
-  }, [draft, isEdit, record]);
+  }, [draft, isEdit, originalRecord]);
 
   useEffect(() => {
     if (!hasPeriodChanges) {
@@ -2149,16 +2174,19 @@ export function WorkOverlapContractDetailDialog({
               saving ||
               saveDisabled ||
               (isEdit ? !canUpdate : !canCreate) ||
-              (hasPeriodChanges && !periodChangeReason.trim())
+              !hasContractChanges
             }
-            onClick={() =>
+            onClick={() => {
+              const changeReason = periodChangeReason.trim();
+              if (hasPeriodChanges && !changeReason) {
+                showError("기간 변경사유를 입력해 주세요.");
+                return;
+              }
               onSave({
-                periodChangeReason: hasPeriodChanges
-                  ? periodChangeReason.trim()
-                  : null,
+                periodChangeReason: hasPeriodChanges ? changeReason : null,
                 record: draft,
-              })
-            }
+              });
+            }}
             startIcon={<SaveOutlinedIcon />}
             variant="contained"
           >

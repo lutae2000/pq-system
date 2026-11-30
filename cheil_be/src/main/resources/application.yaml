@@ -37,6 +37,8 @@ spring:
   flyway:
     # 스키마 변경은 Flyway 마이그레이션으로만 관리한다.
     enabled: true
+    default-schema: cheileng
+    schemas: cheileng
     locations: classpath:db/migration
   data:
     redis:
