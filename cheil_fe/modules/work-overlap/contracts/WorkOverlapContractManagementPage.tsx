@@ -40,6 +40,8 @@ import {
   displayText,
   formatDateText,
   formatNumberText,
+  formatRemainingDays,
+  normalizeDateInputValue,
   toWorkOverlapContractRequest,
 } from "@/modules/work-overlap/contracts/workOverlapContractForm";
 
@@ -167,17 +169,7 @@ const SUMMARY_ITEMS = [
   },
 ] as const;
 
-const toLocalDate = (dateKey: string) => {
-  const year = Number(dateKey.slice(0, 4));
-  const month = Number(dateKey.slice(4, 6));
-  const day = Number(dateKey.slice(6, 8));
-  return new Date(year, month - 1, day);
-};
-
-const normalizeDateKey = (value: string | null | undefined) => {
-  const normalized = (value ?? "").replace(/\D/g, "").slice(0, 8);
-  return normalized.length === 8 ? normalized : "";
-};
+const normalizeDateKey = (value: string | null | undefined) => normalizeDateInputValue(value) ?? "";
 
 const isBetweenDates = (targetKey: string, fromKey: string, toKey: string) => {
   if (!targetKey) {
@@ -190,17 +182,6 @@ const isBetweenDates = (targetKey: string, fromKey: string, toKey: string) => {
     return false;
   }
   return Boolean(fromKey || toKey);
-};
-
-const diffDays = (leftKey: string, rightKey: string) => {
-  if (!leftKey || !rightKey) {
-    return null;
-  }
-
-  const left = toLocalDate(leftKey);
-  const right = toLocalDate(rightKey);
-  const msPerDay = 24 * 60 * 60 * 1000;
-  return Math.round((left.getTime() - right.getTime()) / msPerDay);
 };
 
 export function WorkOverlapContractManagementPage() {
@@ -307,13 +288,6 @@ export function WorkOverlapContractManagementPage() {
     );
   };
 
-  const renderRemainingDays = (row: WorkOverlapContractRecord) => {
-    const completeKey = normalizeDateKey(row.constructionCompleteDate);
-    const baseKey = normalizeDateKey(referenceDate);
-    const remaining = diffDays(completeKey, baseKey);
-    return remaining === null ? "-" : `${remaining}일`;
-  };
-
   const renderStatusChip = (row: WorkOverlapContractRecord) => {
     const baseKey = normalizeDateKey(referenceDate);
     const stopFromKey = normalizeDateKey(row.constructionStopFromDate);
@@ -400,7 +374,8 @@ export function WorkOverlapContractManagementPage() {
       width: 90,
       align: "center",
       headerAlign: "center",
-      renderCell: ({ row }: GridRenderCellParams<WorkOverlapContractRecord>) => renderRemainingDays(row),
+      renderCell: ({ row }: GridRenderCellParams<WorkOverlapContractRecord>) =>
+        formatRemainingDays(row.constructionCompleteDate, referenceDate),
     },
     { field: "contractAmount", headerName: "계약금액", width: 135, align: "right", headerAlign: "center", valueFormatter: (value) => formatNumberText(value as number | null) },
     { field: "shareAmount", headerName: "지분금액", width: 135, align: "right", headerAlign: "center", valueFormatter: (value) => formatNumberText(value as number | null) },
@@ -734,6 +709,7 @@ export function WorkOverlapContractManagementPage() {
           onSave={setPendingSave}
           open
           record={editingRecord}
+          referenceDate={referenceDate}
           saveDisabled={editingRecord?.contractNo ? !canUpdate : !canCreate}
           saving={saveMutation.isPending}
         />

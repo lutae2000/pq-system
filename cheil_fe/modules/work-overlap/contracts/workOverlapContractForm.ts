@@ -53,6 +53,25 @@ export const normalizeDateInputValue = (value: string | null | undefined) => {
   return normalized.length === 8 ? normalized : null;
 };
 
+const toLocalDate = (dateKey: string) => new Date(
+  Number(dateKey.slice(0, 4)),
+  Number(dateKey.slice(4, 6)) - 1,
+  Number(dateKey.slice(6, 8)),
+);
+
+export const formatRemainingDays = (
+  constructionCompleteDate: string | null | undefined,
+  referenceDate: string,
+) => {
+  const completeKey = normalizeDateInputValue(constructionCompleteDate);
+  const baseKey = normalizeDateInputValue(referenceDate);
+  if (!completeKey || !baseKey) return "-";
+
+  const msPerDay = 24 * 60 * 60 * 1000;
+  const days = Math.round((toLocalDate(completeKey).getTime() - toLocalDate(baseKey).getTime()) / msPerDay);
+  return `${days}일`;
+};
+
 export const formatDateText = (value: string | null | undefined) => {
   const formatted = formatDateInputValue(value);
   return formatted || "";

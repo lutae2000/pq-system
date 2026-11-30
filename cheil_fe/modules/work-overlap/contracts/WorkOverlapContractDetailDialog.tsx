@@ -52,6 +52,7 @@ import {
 } from "react";
 
 import { ConfirmDeleteDialog } from "@/components/common/ConfirmActionDialog";
+import { AutoCompleteField } from "@/components/common/AutoCompleteField";
 import { EnterpriseDataGrid } from "@/components/common/EnterpriseDataGrid";
 import { FileActionCard } from "@/components/common/FileActionCard";
 import { standardFieldSx } from "@/components/common/FormControls";
@@ -81,6 +82,7 @@ import {
   defaultWorkOverlapContractRecord,
   formatDateInputValue,
   formatNumberText,
+  formatRemainingDays,
   normalizeNumberInputValue,
   toWorkOverlapContractRequest,
 } from "@/modules/work-overlap/contracts/workOverlapContractForm";
@@ -93,6 +95,7 @@ type WorkOverlapContractDetailDialogProps = {
   onSave: (payload: WorkOverlapContractSavePayload) => void;
   open: boolean;
   record: WorkOverlapContractRecord | null;
+  referenceDate?: string;
   saveDisabled?: boolean;
   saving?: boolean;
 };
@@ -108,6 +111,7 @@ type FieldOption = {
 };
 
 const toText = (value: string | null | undefined) => value ?? "";
+const serviceTypeOptions = ["설계", "감리"].map((value) => ({ value, label: value }));
 
 const WORK_OVERLAP_CONTRACT_ATTACHMENT_OWNER_TYPE = "WORK_OVERLAP_CONTRACT";
 const WORK_OVERLAP_CONTRACT_EVIDENCE_ATTACHMENT_TYPE = "EVIDENCE";
@@ -661,6 +665,7 @@ export function WorkOverlapContractDetailDialog({
   onSave,
   open,
   record,
+  referenceDate = todayLocalDate(),
   saveDisabled = false,
   saving = false,
 }: WorkOverlapContractDetailDialogProps) {
@@ -832,6 +837,7 @@ export function WorkOverlapContractDetailDialog({
   ) => {
     setDraft((current) => ({ ...current, [field]: value }));
   };
+  const updateServiceType = (value: string) => updateField("serviceType", value || null);
 
   const {
     createEngineerMutation,
@@ -1485,12 +1491,13 @@ export function WorkOverlapContractDetailDialog({
                         },
                       }}
                     >
-                      <TextField
+                      <AutoCompleteField
+                        freeSolo
+                        inputValue={toText(draft.serviceType)}
                         label="업역구분"
-                        onChange={(event) =>
-                          updateField("serviceType", event.target.value || null)
-                        }
-                        size="small"
+                        onChange={updateServiceType}
+                        onInputValueChange={updateServiceType}
+                        options={serviceTypeOptions}
                         sx={standardFieldSx}
                         value={toText(draft.serviceType)}
                       />
@@ -1698,6 +1705,13 @@ export function WorkOverlapContractDetailDialog({
                           size="small"
                           sx={{ ...standardFieldSx, mt: 0.5 }}
                           value={formatDateInputValue(draft.restartDate)}
+                        />
+                        <TextField
+                          label="잔여일"
+                          size="small"
+                          slotProps={{ input: { readOnly: true } }}
+                          sx={{ ...standardFieldSx, mt: 0.5 }}
+                          value={formatRemainingDays(draft.constructionCompleteDate, referenceDate)}
                         />
                       </Box>
                       {hasPeriodChanges ? (
