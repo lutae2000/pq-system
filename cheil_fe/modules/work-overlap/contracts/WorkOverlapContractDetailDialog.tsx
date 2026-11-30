@@ -282,6 +282,8 @@ const historyColumnGroups: GridColumnGroupingModel = [
   },
 ];
 
+const periodHistoryGridMinHeight = 290;
+const engineerGridHeight = 360;
 const periodHistoryColumns: GridColDef<WorkOverlapContractPeriodHistoryRecord>[] = [
   {
     field: "changedAt",
@@ -548,14 +550,13 @@ const Section = ({
         borderColor: "primary.main",
         display: "flex",
         gap: 1,
-        height: dense ? 24 : 28,
         justifyContent: "space-between",
         minHeight: dense ? 24 : 28,
         pl: 1,
       }}
     >
       <Typography
-        sx={{ color: "text.primary", fontSize: 13, fontWeight: 800 }}
+        sx={{ color: "text.primary", flexShrink: 0, fontSize: 13, fontWeight: 800 }}
         variant="subtitle2"
       >
         {title}
@@ -563,47 +564,6 @@ const Section = ({
       {action}
     </Box>
     {children}
-  </Box>
-);
-
-const SubHeader = ({
-  action,
-  title,
-  tooltip,
-}: {
-  action?: ReactNode;
-  title?: string;
-  tooltip?: string;
-}) => (
-  <Box
-    sx={{
-      alignItems: "center",
-      display: "flex",
-      justifyContent: "space-between",
-      gap: 1,
-      minWidth: 0,
-    }}
-  >
-    <Box sx={{ alignItems: "center", display: "flex", gap: 0.5, minWidth: 0 }}>
-      <Typography
-        sx={{ fontSize: 13, fontWeight: 800, minWidth: 0 }}
-        variant="subtitle2"
-      >
-        {title}
-      </Typography>
-      {tooltip ? (
-        <Tooltip arrow title={tooltip}>
-          <IconButton
-            aria-label={`안내`}
-            size="small"
-            sx={{ color: "text.secondary", flexShrink: 0, p: 0.25 }}
-          >
-            <HelpOutlineOutlinedIcon fontSize="inherit" />
-          </IconButton>
-        </Tooltip>
-      ) : null}
-    </Box>
-    <Box sx={{ flexShrink: 0 }}>{action}</Box>
   </Box>
 );
 
@@ -1767,167 +1727,162 @@ export function WorkOverlapContractDetailDialog({
                 </Box>
               }
               right={
-                  <Section dense title="기간 정보 변경 이력">
-                    <Stack spacing={1} sx={{ minWidth: 0 }}>
-                      <SubHeader
-                        action={
-                          <Button
-                            color="error"
-                            disabled={
-                              !canDelete ||
-                              !contractNo ||
-                              !selectedPeriodHistory ||
-                              deletePeriodHistoryMutation.isPending
-                            }
-                            title="기간 정보 변경 이력 삭제"
-                            onClick={() =>
-                              selectedPeriodHistory &&
-                              setPeriodHistoryDeleteTarget(selectedPeriodHistory)
-                            }
-                            size="small"
-                            startIcon={<DeleteOutlineOutlinedIcon />}
-                            sx={{ minWidth: 72 }}
-                            variant="outlined"
-                          >
-                            삭제
-                          </Button>
+                  <Section
+                    dense
+                    title="기간 정보 변경 이력"
+                    action={
+                      <Button
+                        color="error"
+                        disabled={
+                          !canDelete ||
+                          !contractNo ||
+                          !selectedPeriodHistory ||
+                          deletePeriodHistoryMutation.isPending
                         }
-                      />
-                      <Box
-                        sx={{
-                          border: "1px solid",
-                          borderColor: "divider",
-                          borderRadius: 1,
-                          display: "flex",
-                          flexDirection: "column",
-                          minWidth: 0,
-                          minHeight: 0,
-                          overflow: "hidden",
-                        }}
+                        title="기간 정보 변경 이력 삭제"
+                        onClick={() =>
+                          selectedPeriodHistory &&
+                          setPeriodHistoryDeleteTarget(selectedPeriodHistory)
+                        }
+                        size="small"
+                        startIcon={<DeleteOutlineOutlinedIcon />}
+                        sx={{ minWidth: 72 }}
+                        variant="outlined"
                       >
-                        <EnterpriseDataGrid<WorkOverlapContractPeriodHistoryRecord>
-                          columns={periodHistoryColumns}
-                          getRowId={(row) => row.id}
-                          checkboxSelection
-                          hideFooterSelectedRowCount
-                          loading={
-                            periodHistoriesQuery.isLoading ||
-                            periodHistoriesQuery.isFetching
-                          }
-                          onRowClick={(
-                            params: GridRowParams<WorkOverlapContractPeriodHistoryRecord>,
-                          ) => {
-                            setPeriodHistorySelectionModel({
-                              ids: new Set([params.row.id]),
-                              type: "include",
-                            });
-                          }}
-                          onRowSelectionModelChange={setPeriodHistorySelectionModel}
-                          readOnly
-                          rowHeight={30}
-                          rowSelectionModel={periodHistorySelectionModel}
-                          rows={periodHistoryRows}
-                          showPageNumbers
-                          showToolbar={false}
-                          wrapperMinHeight={290}
-                          sx={{
-                            border: 0,
-                            flex: 1,
-                            height: 290,
-                            maxWidth: "100%",
-                            minHeight: 290,
-                            width: "100%",
-                            "& .MuiDataGrid-footerContainer": {
-                              minHeight: 32,
-                              py: 0.25,
-                            },
-                            "& .MuiDataGrid-columnHeaders": {
-                              bgcolor: "rgba(15, 23, 42, 0.02)",
-                            },
-                          }}
-                        />
-                      </Box>
-                    </Stack>
+                        삭제
+                      </Button>
+                    }
+                  >
+                    <Box
+                      sx={{
+                        border: "1px solid",
+                        borderColor: "divider",
+                        borderRadius: 1,
+                        display: "flex",
+                        flexDirection: "column",
+                        minWidth: 0,
+                        minHeight: periodHistoryGridMinHeight,
+                        overflow: "hidden",
+                      }}
+                    >
+                      <EnterpriseDataGrid<WorkOverlapContractPeriodHistoryRecord>
+                        columns={periodHistoryColumns}
+                        getRowId={(row) => row.id}
+                        checkboxSelection
+                        hideFooterSelectedRowCount
+                        loading={
+                          periodHistoriesQuery.isLoading ||
+                          periodHistoriesQuery.isFetching
+                        }
+                        onRowClick={(
+                          params: GridRowParams<WorkOverlapContractPeriodHistoryRecord>,
+                        ) => {
+                          setPeriodHistorySelectionModel({
+                            ids: new Set([params.row.id]),
+                            type: "include",
+                          });
+                        }}
+                        onRowSelectionModelChange={setPeriodHistorySelectionModel}
+                        readOnly
+                        rowHeight={30}
+                        rowSelectionModel={periodHistorySelectionModel}
+                        rows={periodHistoryRows}
+                        showPageNumbers
+                        showToolbar={false}
+                        wrapperMinHeight={{ xs: periodHistoryGridMinHeight, md: "100%" }}
+                        sx={{
+                          border: 0,
+                          flex: 1,
+                          maxWidth: "100%",
+                          width: "100%",
+                          "& .MuiDataGrid-footerContainer": {
+                            minHeight: 32,
+                            py: 0.25,
+                          },
+                          "& .MuiDataGrid-columnHeaders": {
+                            bgcolor: "rgba(15, 23, 42, 0.02)",
+                          },
+                        }}
+                      />
+                    </Box>
                   </Section>
               }
             />
 
             <DetailRow
-              alignItems="start"
               expandRight={historyExpanded}
               left={
-                <Section title="참여 기술인">
+                <Section
+                  title="참여 기술인"
+                  action={
+                    <Stack
+                      direction="row"
+                      spacing={0.75}
+                      sx={{ minWidth: 0, overflowX: "auto", "& .MuiButton-root": { flexShrink: 0, whiteSpace: "nowrap" } }}
+                    >
+                      <Tooltip arrow title="계약 기본정보를 먼저 저장해 주세요. 행을 선택해 수정하거나 편집할 셀을 더블클릭하세요. Enter로 저장을 확인하고 Esc로 취소합니다.">
+                        <IconButton aria-label="참여 기술인 관리 안내" size="small" sx={{ color: "text.secondary", flexShrink: 0 }}>
+                          <HelpOutlineOutlinedIcon fontSize="inherit" />
+                        </IconButton>
+                      </Tooltip>
+                      <Button
+                        disabled={
+                          saveDisabled ||
+                          !canCreate ||
+                          !contractNo ||
+                          createEngineerMutation.isPending
+                        }
+                        onClick={handleAddEngineer}
+                        size="small"
+                        startIcon={<AddOutlinedIcon />}
+                        sx={{ minWidth: 72 }}
+                        variant="outlined"
+                      >
+                        신규
+                      </Button>
+                      <Button
+                        disabled={engineerUpdateDisabled}
+                        onClick={handleEditEngineer}
+                        size="small"
+                        startIcon={<EditOutlinedIcon />}
+                        variant="outlined"
+                      >
+                        수정
+                      </Button>
+                      <Button
+                        disabled={engineerUpdateDisabled}
+                        onClick={() => openChangeDialog()}
+                        size="small"
+                        startIcon={<SwapHorizOutlinedIcon />}
+                        variant="outlined"
+                      >
+                        기술인 변경
+                      </Button>
+                      <Button
+                        color="error"
+                        disabled={
+                          saveDisabled ||
+                          !canDelete ||
+                          !contractNo ||
+                          !selectedEngineer ||
+                          Boolean(selectedEngineer.isNew) ||
+                          deleteEngineerMutation.isPending
+                        }
+                        onClick={() =>
+                          selectedEngineer &&
+                          setDeleteTarget(selectedEngineer)
+                        }
+                        size="small"
+                        startIcon={<DeleteOutlineOutlinedIcon />}
+                        sx={{ minWidth: 72 }}
+                        variant="outlined"
+                      >
+                        삭제
+                      </Button>
+                    </Stack>
+                  }
+                >
                   <Stack spacing={1.5} sx={{ minWidth: 0 }}>
-                      <SubHeader
-                        title=""
-                        action={
-                        <Box
-                          sx={{
-                            display: "flex",
-                            flexShrink: 0,
-                            flexWrap: "nowrap",
-                            gap: 0.75,
-                          }}
-                          title="참여 기술인 관리"
-                        >
-                          <Button
-                            disabled={
-                              saveDisabled ||
-                              !canCreate ||
-                              !contractNo ||
-                              createEngineerMutation.isPending
-                            }
-                            onClick={handleAddEngineer}
-                            size="small"
-                            startIcon={<AddOutlinedIcon />}
-                            sx={{ minWidth: 72 }}
-                            variant="outlined"
-                          >
-                            신규
-                          </Button>
-                          <Button
-                            disabled={engineerUpdateDisabled}
-                            onClick={handleEditEngineer}
-                            size="small"
-                            startIcon={<EditOutlinedIcon />}
-                            variant="outlined"
-                          >
-                            수정
-                          </Button>
-                          <Button
-                            disabled={engineerUpdateDisabled}
-                            onClick={() => openChangeDialog()}
-                            size="small"
-                            startIcon={<SwapHorizOutlinedIcon />}
-                            variant="outlined"
-                          >
-                            기술인 변경
-                          </Button>
-                          <Button
-                            color="error"
-                            disabled={
-                              saveDisabled ||
-                              !canDelete ||
-                              !contractNo ||
-                              !selectedEngineer ||
-                              Boolean(selectedEngineer.isNew) ||
-                              deleteEngineerMutation.isPending
-                            }
-                            onClick={() =>
-                              selectedEngineer &&
-                              setDeleteTarget(selectedEngineer)
-                            }
-                            size="small"
-                            startIcon={<DeleteOutlineOutlinedIcon />}
-                            sx={{ minWidth: 72 }}
-                            variant="outlined"
-                          >
-                            삭제
-                          </Button>
-                        </Box>
-                      }
-                      tooltip="계약 기본정보를 먼저 저장해 주세요. 행을 선택해 수정하거나 편집할 셀을 더블클릭하세요. Enter로 저장을 확인하고 Esc로 취소합니다."
-                    />
 
                     <Box
                       sx={{
@@ -2003,13 +1958,13 @@ export function WorkOverlapContractDetailDialog({
                         rows={engineerRows}
                         showPageNumbers
                         showToolbar={false}
-                        wrapperMinHeight={360}
+                        wrapperMinHeight={engineerGridHeight}
                         sx={{
                           border: 0,
                           flex: 1,
-                          height: 360,
+                          height: engineerGridHeight,
                           maxWidth: "100%",
-                          minHeight: 360,
+                          minHeight: engineerGridHeight,
                           width: "100%",
                           "& .MuiDataGrid-cell--editing[data-field='engineerId']": {
                             overflow: "visible",
@@ -2098,7 +2053,7 @@ export function WorkOverlapContractDetailDialog({
                       rows={historyRows}
                       showPageNumbers
                       showToolbar={false}
-                      wrapperMinHeight={400}
+                      wrapperMinHeight={engineerGridHeight}
                       sx={{
                         border: 0,
                         flex: 1,
