@@ -17,6 +17,7 @@ import {
   Box,
   Button,
   Checkbox,
+  createFilterOptions,
   Dialog,
   DialogActions,
   DialogContent,
@@ -138,9 +139,16 @@ const formatDisplayDate = (value: string | null | undefined) => {
   return toText(value);
 };
 
-const engineerLabel = (
-  engineer: Pick<WorkOverlapContractEngineerCandidate, "engineerId" | "name">,
-) => `${toText(engineer.name) || engineer.engineerId} (${engineer.engineerId})`;
+const engineerName = (engineer: WorkOverlapContractEngineerCandidate) =>
+  toText(engineer.name).trim() || engineer.engineerId;
+
+const engineerOptionLabel = (engineer: WorkOverlapContractEngineerCandidate) => {
+  const name = engineerName(engineer);
+  const birthDate = formatDateInputValue(engineer.birthDate);
+  return birthDate ? `${name}(${birthDate})` : name;
+};
+
+const filterEngineerOptions = createFilterOptions({ stringify: engineerOptionLabel });
 
 const historyColumns: GridColDef<WorkOverlapContractEngineerHistoryRecord>[] = [
   {
@@ -347,8 +355,11 @@ function EngineerAutocompleteEditCell({
     <Autocomplete
       autoHighlight
       disablePortal
+      filterOptions={filterEngineerOptions}
+      forcePopupIcon={false}
       fullWidth
-      getOptionLabel={engineerLabel}
+      getOptionKey={(option) => option.engineerId}
+      getOptionLabel={engineerName}
       isOptionEqualToValue={(option, value) =>
         option.engineerId === value.engineerId
       }
@@ -386,12 +397,29 @@ function EngineerAutocompleteEditCell({
         }
       }}
       options={options}
+      slotProps={{ popper: { sx: { minWidth: 160 } } }}
+      renderOption={({ key, ...optionProps }, option) => (
+        <li key={key} {...optionProps}>{engineerOptionLabel(option)}</li>
+      )}
       renderInput={(inputParams) => (
         <TextField
           {...inputParams}
           autoFocus
           size="small"
-          sx={standardFieldSx}
+          variant="standard"
+          slotProps={{
+            ...inputParams.slotProps,
+            input: { ...inputParams.slotProps.input, disableUnderline: true, endAdornment: null },
+            htmlInput: {
+              ...inputParams.slotProps.htmlInput,
+              "aria-label": "참여기술인 이름",
+              title: selected ? engineerName(selected) : undefined,
+            },
+          }}
+          sx={{
+            "& .MuiInputBase-root.MuiAutocomplete-inputRoot": { p: 0 },
+            "& .MuiAutocomplete-inputRoot .MuiAutocomplete-input": { px: 0.5, py: 0, fontSize: 13, textAlign: "center" },
+          }}
         />
       )}
       value={selected}
@@ -849,7 +877,7 @@ export function WorkOverlapContractDetailDialog({
       name: "",
       participationDate:
         normalizeDateValue(draft.constructionStartDate) ?? getTodayYmdValue(),
-      participationEndDate: null,
+      participationEndDate: normalizeDateValue(draft.constructionCompleteDate),
       participationType: "",
       pqTargetYn: false,
       remark: "",
@@ -959,7 +987,8 @@ export function WorkOverlapContractDetailDialog({
       historyParticipationStartDate: formatDisplayDate(targetEngineer.participationDate),
       historyParticipationEndDate: todayLocalDate(),
       participationDate: todayLocalDate(),
-      participationEndDate: formatDisplayDate(targetEngineer.participationEndDate),
+      participationEndDate: formatDateInputValue(draft.constructionCompleteDate)
+        || formatDisplayDate(targetEngineer.participationEndDate),
       participationType: toText(targetEngineer.participationType),
       pqTargetYn: Boolean(targetEngineer.pqTargetYn),
       initialRemark: toText(targetEngineer.remark),
@@ -1053,7 +1082,6 @@ export function WorkOverlapContractDetailDialog({
         headerName: "이름",
         align: "center",
         editable: true,
-        flex: 0.65,
         headerAlign: "center",
         minWidth: 96,
         valueGetter: (_value, row) =>
@@ -1969,6 +1997,11 @@ export function WorkOverlapContractDetailDialog({
                           maxWidth: "100%",
                           minHeight: 360,
                           width: "100%",
+                          "& .MuiDataGrid-cell--editing[data-field='engineerId']": {
+                            overflow: "visible",
+                            position: "relative",
+                            zIndex: 2,
+                          },
                           "& .MuiDataGrid-columnHeaders": {
                             bgcolor: "rgba(15, 23, 42, 0.02)",
                           },
