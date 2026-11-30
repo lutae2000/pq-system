@@ -3,7 +3,6 @@ package com.cheil.cheil_be.adapter.in.web.workoverlap.contract;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
-import org.springframework.data.domain.Sort;
 import org.springframework.data.web.PageableDefault;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.DeleteMapping;
@@ -29,11 +28,6 @@ import com.cheil.cheil_be.common.web.PageResponse;
 @RequestMapping("/work-overlap-contracts")
 @RequiredArgsConstructor
 public class WorkOverlapContractController {
-
-    private static final Sort DEFAULT_SORT = Sort.by(
-            Sort.Order.asc("contractNo"),
-            Sort.Order.asc("serviceType")
-    );
 
     private final WorkOverlapContractService workOverlapContractService;
     private final WorkOverlapContractEngineerUseCase workOverlapContractEngineerService;
@@ -65,7 +59,7 @@ public class WorkOverlapContractController {
                 cemsConfirm,
                 status,
                 referenceDate,
-                PageRequests.of(pageable, DEFAULT_SORT)
+                PageRequests.of(pageable)
         );
         return ResponseEntity.ok(PageResponse.from(result));
     }
@@ -118,7 +112,7 @@ public class WorkOverlapContractController {
                 referenceDate,
                 remainingDays,
                 excludeCompleted,
-                PageRequests.of(pageable, DEFAULT_SORT)
+                PageRequests.of(pageable)
         );
         return ResponseEntity.ok(PageResponse.from(result));
     }

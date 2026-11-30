@@ -2,13 +2,21 @@ import { keepPreviousData, useQuery } from "@tanstack/react-query";
 
 import { bidNoticeQueryKeys } from "@/modules/pq/bid-notice/application/queryKeys";
 import { BID_NOTICE_PAGE_SIZE } from "@/modules/pq/bid-notice/bidNoticeApi";
-import { listBidNoticeSubmissionCounts, listBidNoticeSubmissionDetails } from "../api";
-import type { SubmissionDetailFilters, SubmissionStatusFilters } from "../domain/submissionStatus";
+import { listBidNoticeSubmissionCounts, listBidNoticeSubmissionDetails, listClientSubmissionCounts } from "../api";
+import type { ClientSubmissionFilters, SubmissionDetailFilters, SubmissionStatusFilters } from "../domain/submissionStatus";
 
 export function useBidNoticeSubmissionStatus(filters: SubmissionStatusFilters, revision: number, enabled: boolean) {
   return useQuery({
     queryKey: [...bidNoticeQueryKeys.all, "submit-stat", filters, revision],
     queryFn: () => listBidNoticeSubmissionCounts(filters),
+    enabled,
+  });
+}
+
+export function useClientSubmissionStatus(filters: ClientSubmissionFilters, revision: number, enabled: boolean) {
+  return useQuery({
+    queryKey: [...bidNoticeQueryKeys.all, "submit-stat", "by-client", filters, revision],
+    queryFn: () => listClientSubmissionCounts(filters),
     enabled,
   });
 }

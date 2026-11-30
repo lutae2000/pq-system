@@ -38,6 +38,8 @@ import org.springframework.test.web.servlet.MockMvc;
 import com.cheil.cheil_be.application.bidnotice.port.in.BidNoticeAdminUseCase;
 import com.cheil.cheil_be.application.bidnotice.port.in.BidNoticeSubmissionStatusUseCase;
 import com.cheil.cheil_be.application.bidnotice.model.BidNoticeListRow;
+import com.cheil.cheil_be.application.bidnotice.model.BidNoticeClientSubmissionCount;
+import com.cheil.cheil_be.application.bidnotice.model.BidNoticeClientSubmissionQuery;
 import com.cheil.cheil_be.application.bidnotice.model.BidNoticeSubmissionCount;
 import com.cheil.cheil_be.application.bidnotice.model.BidNoticeSubmissionDetail;
 import com.cheil.cheil_be.application.bidnotice.model.BidNoticeSubmissionDetailQuery;
@@ -78,6 +80,66 @@ class BidNoticeControllerRestDocsTest {
 
     @MockitoBean
     private ServiceCredentialRegistry serviceCredentialRegistry;
+
+    @Test
+    void listsClientSubmissionCountsWithMultipleFilters() throws Exception {
+        var query = new BidNoticeClientSubmissionQuery(
+                2026, List.of("D01", "D02"), List.of("서울", "경기"), List.of("FAK", "FAL"));
+        when(bidNoticeSubmissionStatusUseCase.findByClient(query))
+                .thenReturn(List.of(new BidNoticeClientSubmissionCount(
+                        "C01", "서울시", "서울", "D02", 4, new BigDecimal("123.45"), false, false),
+                        new BidNoticeClientSubmissionCount(
+                                null, null, null, "D02", 6, new BigDecimal("234.56"), false, true)));
+
+        mockMvc.perform(get("/pq/submit-stat/by-client").param("year", "2026")
+                        .param("departmentCodes", "D01", "D02").param("regions", "서울", "경기")
+                        .param("orderMethods", "FAK", "FAL"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].clientName").value("서울시"))
+                .andExpect(jsonPath("$[0].region").value("서울"))
+                .andExpect(jsonPath("$[0].departmentCode").value("D02"))
+                .andExpect(jsonPath("$[0].count").value(4))
+                .andExpect(jsonPath("$[0].amount").value(123.45))
+                .andExpect(jsonPath("$[0].total").value(false))
+                .andExpect(jsonPath("$[1].allClients").value(true))
+                .andExpect(jsonPath("$[1].departmentCode").value("D02"))
+                .andExpect(jsonPath("$[1].count").value(6));
+    }
+
+    @Test
+    void listsClientTotalDetailsWithTheAppliedDepartmentAndMethodFilters() throws Exception {
+        var query = new BidNoticeSubmissionDetailQuery(2026, 2026, 1, 12, null, true,
+                new BidNoticeSubmissionDetailQuery.ClientScope("C01", "서울", List.of("D01", "D02"), List.of("FAK", "FAL")));
+        when(bidNoticeSubmissionStatusUseCase.findDetails(query, PageRequest.of(0, 100))).thenReturn(Page.empty());
+
+        mockMvc.perform(get("/pq/submit-stat/details")
+                        .param("firstYear", "2026").param("lastYear", "2026")
+                        .param("fromMonth", "1").param("throughMonth", "12").param("allDepartments", "true")
+                        .param("clientCode", "C01").param("clientRegion", "서울")
+                        .param("departmentCodes", "D01", "D02").param("orderMethods", "FAK", "FAL")
+                        .param("size", "100"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.totalElements").value(0));
+        verify(bidNoticeSubmissionStatusUseCase).findDetails(query, PageRequest.of(0, 100));
+    }
+
+    @Test
+    void listsDepartmentTotalDetailsAcrossClientsWithSelectedRegions() throws Exception {
+        var query = new BidNoticeSubmissionDetailQuery(2026, 2026, 1, 12, "D02", false,
+                new BidNoticeSubmissionDetailQuery.ClientScope(
+                        null, true, List.of("서울", "경기"), List.of("D02"), List.of("FAK")));
+        when(bidNoticeSubmissionStatusUseCase.findDetails(query, PageRequest.of(0, 100))).thenReturn(Page.empty());
+
+        mockMvc.perform(get("/pq/submit-stat/details")
+                        .param("firstYear", "2026").param("lastYear", "2026")
+                        .param("fromMonth", "1").param("throughMonth", "12")
+                        .param("departmentCode", "D02").param("allClients", "true")
+                        .param("regions", "서울", "경기").param("departmentCodes", "D02")
+                        .param("orderMethods", "FAK").param("size", "100"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.totalElements").value(0));
+        verify(bidNoticeSubmissionStatusUseCase).findDetails(query, PageRequest.of(0, 100));
+    }
 
     @Test
     void listsMonthlyAndCumulativePqSubmissionsByDepartment() throws Exception {

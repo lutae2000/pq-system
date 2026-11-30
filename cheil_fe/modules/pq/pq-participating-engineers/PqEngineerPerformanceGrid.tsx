@@ -7,6 +7,7 @@ import { EnterpriseDataGrid } from "@/components/common/EnterpriseDataGrid";
 import type { EngineerProjectHistoryReviewRecord } from "@/modules/pq/engineer-performance-docs/api";
 import { CompanyPerformanceDetailPopup } from "@/modules/pq/company-performance/CompanyPerformanceDetailDialog";
 import { calculateHistoryParticipationRatios, groupParticipationRows } from "@/modules/pq/company-performance/domain/participationRatio";
+import { participationRatioCellClassName, participationRatioHighlightSx } from "@/modules/pq/company-performance/presentation/participationRatioHighlight";
 import { formatReferenceLabel } from "@/modules/common/reference/referenceFormat";
 
 type Props = {
@@ -48,6 +49,7 @@ function createEngineerHistoryPerformanceColumns(
       rowSpanValueGetter: (_value, row) => participationGroupKey(row),
       valueGetter: (_value, row) => participationRatios.get(participationGroupKey(row)) ?? null,
       valueFormatter: (value: number | null) => value?.toFixed(2) ?? "",
+      cellClassName: participationRatioCellClassName,
     },
     { field: "jobClass", headerName: "참여분야직무", width: 120, valueFormatter: (value) => formatReferenceLabel(jobClassLabelByCode, value), align: "center", headerAlign: "center" },
     { field: "compName", headerName: "참여회사", width: 150, align: "center", headerAlign: "center" },
@@ -96,7 +98,12 @@ export function PqEngineerPerformanceGrid({ jobClassLabelByCode, loading, rows, 
         showPageNumbers
         wrapperMinHeight={gridHeight}
         rowHeight={30}
-        sx={{ height: gridHeight, width: "100%", "& .MuiDataGrid-row:hover": { cursor: "pointer" } }}
+        sx={{
+          ...participationRatioHighlightSx,
+          height: gridHeight,
+          width: "100%",
+          "& .MuiDataGrid-row:hover": { cursor: "pointer" },
+        }}
       />
       <CompanyPerformanceDetailPopup onClose={() => setDetailSeq(null)} open={Boolean(detailSeq)} seq={detailSeq} />
     </>

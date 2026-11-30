@@ -40,6 +40,7 @@ import {
 import { companyPerformanceQueryKeys } from "@/modules/pq/company-performance/application/queryKeys";
 import { useCompanyPerformanceContractPeriods } from "@/modules/pq/company-performance/application/useCompanyPerformanceQueries";
 import { calculateParticipationRatio, groupParticipationRows } from "@/modules/pq/company-performance/domain/participationRatio";
+import { participationRatioCellClassName, participationRatioHighlightSx } from "@/modules/pq/company-performance/presentation/participationRatioHighlight";
 import { pqParticipatingEngineerQueryKeys } from "@/modules/pq/pq-participating-engineers/application/queryKeys";
 import {
   displayBlank,
@@ -521,6 +522,7 @@ export function EngineersTab({ readOnly = false, record, requestConfirmation }: 
         rowSpanValueGetter: (_value, row) => participationGroupKey(row),
         valueGetter: (_value, row) => participationRatios.get(participationGroupKey(row)) ?? null,
         valueFormatter: (value: number | null) => value?.toFixed(2) ?? "",
+        cellClassName: participationRatioCellClassName,
       },
       {
         field: "jobTag",
@@ -547,6 +549,7 @@ export function EngineersTab({ readOnly = false, record, requestConfirmation }: 
         renderCell: (params) =>
           formatReferenceLabel(participationFieldPositionLabelByCode, params.row.participationFieldPosition) ||
           displayBlank(params.row.participationFieldPosition),
+        valueGetter: (_value, row) => text(row.participationFieldPosition),
         valueOptions: participationFieldPositionOptions,
       },
       {
@@ -559,6 +562,7 @@ export function EngineersTab({ readOnly = false, record, requestConfirmation }: 
         getOptionValue: (option) => (option as CodeOption).value ?? option,
         headerAlign: "center",
         type: "singleSelect",
+        valueGetter: (_value, row) => text(row.actualParticipationYn),
         valueOptions: yesNoOptions,
       },
       {
@@ -571,6 +575,7 @@ export function EngineersTab({ readOnly = false, record, requestConfirmation }: 
         getOptionValue: (option) => (option as CodeOption).value ?? option,
         headerAlign: "center",
         type: "singleSelect",
+        valueGetter: (_value, row) => text(row.reportYn),
         valueOptions: yesNoOptions,
       },
       { field: "companyAtParticipation", headerName: "참여당시 회사", width: 150, editable: true, valueGetter: (_value, row) => displayBlank(row.companyAtParticipation) },
@@ -745,6 +750,7 @@ export function EngineersTab({ readOnly = false, record, requestConfirmation }: 
         sx={{
           border: 0,
           "& .MuiDataGrid-columnHeaders": { bgcolor: "rgba(15, 23, 42, 0.02)" },
+          ...participationRatioHighlightSx,
           "& .MuiDataGrid-cell--editing[data-field='engineerId']": {
             overflow: "visible",
             position: "relative",

@@ -20,7 +20,9 @@ import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
 import org.springframework.data.jpa.domain.Specification;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Service;
@@ -50,6 +52,10 @@ public class WorkOverlapContractService {
     private static final int PERIOD_CHANGE_REASON_MAX_LENGTH = 500;
     private static final DateTimeFormatter BASIC_DATE_FORMATTER = DateTimeFormatter.BASIC_ISO_DATE;
     private static final String PERIOD_HISTORY_CHANGE_CONTENT = "기간정보 변경";
+    private static final Sort DEFAULT_CONTRACT_SORT = Sort.by(
+            Sort.Order.desc("constructionStartDate").nullsLast(),
+            Sort.Order.asc("contractNo")
+    );
 
     private final WorkOverlapContractJpaRepository repository;
     private final JdbcClient jdbcClient;
@@ -69,6 +75,12 @@ public class WorkOverlapContractService {
             String referenceDate,
             Pageable pageable
     ) {
+        Pageable contractPageable = pageable;
+        if (pageable.getSort().isUnsorted()) {
+            contractPageable = pageable.isPaged()
+                    ? PageRequest.of(pageable.getPageNumber(), pageable.getPageSize(), DEFAULT_CONTRACT_SORT)
+                    : Pageable.unpaged(DEFAULT_CONTRACT_SORT);
+        }
         String normalizedKeyword = keyword(keyword);
         String normalizedServiceType = trimToNull(serviceType);
         String normalizedClientName = trimToNull(clientName);
@@ -83,7 +95,7 @@ public class WorkOverlapContractService {
         List<String> engineerContractNos = normalizedEngineerName == null ? null : findContractNosByEngineerName(normalizedEngineerName);
 
         if (engineerContractNos != null && engineerContractNos.isEmpty()) {
-            return Page.empty(pageable);
+            return Page.empty(contractPageable);
         }
 
         if (normalizedKeyword == null
@@ -96,7 +108,7 @@ public class WorkOverlapContractService {
                 && normalizedParticipateListDocument == null
                 && normalizedCemsConfirm == null
                 && normalizedStatus == null) {
-            return repository.findAll(pageable).map(WorkOverlapContractEntity::toResponse);
+            return repository.findAll(contractPageable).map(WorkOverlapContractEntity::toResponse);
         }
 
         return repository.findAll(
@@ -113,7 +125,7 @@ public class WorkOverlapContractService {
                                 normalizedStatus,
                                 normalizedReferenceDate
                         ),
-                        pageable
+                        contractPageable
                 )
                 .map(WorkOverlapContractEntity::toResponse);
     }

@@ -9,6 +9,7 @@ import { formatReferenceLabel } from "@/modules/common/reference/referenceFormat
 import { useCommonCodeLevel3Options } from "@/modules/common/reference/useReferenceOptions";
 import { CompanyPerformanceDetailPopup } from "@/modules/pq/company-performance/CompanyPerformanceDetailDialog";
 import { calculateHistoryParticipationRatios, groupParticipationRows } from "@/modules/pq/company-performance/domain/participationRatio";
+import { participationRatioCellClassName, participationRatioHighlightSx } from "@/modules/pq/company-performance/presentation/participationRatioHighlight";
 import type { CareerDetailRecord } from "@/modules/pq/engineers/EngineerPersonalInfoTypes";
 import { historyGridSx } from "@/modules/pq/engineers/history-tabs/historyTabCommon";
 
@@ -66,6 +67,7 @@ export function PerformanceHistoryTab({ canRead, engineerId, performanceRefs }: 
         rowSpanValueGetter: (_value, row) => participationGroupKey(row),
         valueGetter: (_value, row) => participationRatios.get(participationGroupKey(row)) ?? null,
         valueFormatter: (value: number | null) => value?.toFixed(2) ?? "",
+        cellClassName: participationRatioCellClassName,
       },
       {
         field: "jobClass",
@@ -126,6 +128,7 @@ export function PerformanceHistoryTab({ canRead, engineerId, performanceRefs }: 
         wrapperMinHeight={600}
         sx={{
           ...historyGridSx,
+          ...participationRatioHighlightSx,
           height: 600,
           minHeight: 600,
           "& .MuiDataGrid-row:hover": { cursor: "pointer" },

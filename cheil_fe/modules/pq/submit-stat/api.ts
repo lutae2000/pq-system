@@ -1,7 +1,7 @@
 import { apiClient } from "@/lib/http/apiClient";
 import { apiRequest } from "@/lib/http/apiRequest";
 
-import type { SubmissionCount, SubmissionDetailFilters, SubmissionStatusFilters } from "./domain/submissionStatus";
+import type { ClientSubmissionCount, ClientSubmissionFilters, SubmissionCount, SubmissionDetailFilters, SubmissionStatusFilters } from "./domain/submissionStatus";
 
 export type SubmissionDetailResponse = {
   bidSeq: number;
@@ -35,9 +35,18 @@ export function listBidNoticeSubmissionCounts(params: SubmissionStatusFilters): 
   );
 }
 
+export function listClientSubmissionCounts(params: ClientSubmissionFilters): Promise<ClientSubmissionCount[]> {
+  return apiRequest(
+    apiClient.get<ClientSubmissionCount[]>("/pq/submit-stat/by-client", { params, paramsSerializer: { indexes: null } }),
+    "발주처별 PQ 제출 현황을 불러오지 못했습니다.",
+  );
+}
+
 export function listBidNoticeSubmissionDetails(params: SubmissionDetailFilters, page: number, size: number): Promise<SubmissionDetailPage> {
   return apiRequest(
-    apiClient.get<SubmissionDetailPage>("/pq/submit-stat/details", { params: { ...params, page, size } }),
+    apiClient.get<SubmissionDetailPage>("/pq/submit-stat/details", {
+      params: { ...params, page, size }, paramsSerializer: { indexes: null },
+    }),
     "PQ 제출 상세 목록을 불러오지 못했습니다.",
   );
 }

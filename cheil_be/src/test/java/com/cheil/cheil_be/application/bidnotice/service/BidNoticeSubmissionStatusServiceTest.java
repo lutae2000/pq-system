@@ -6,10 +6,13 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
+import com.cheil.cheil_be.application.bidnotice.model.BidNoticeClientSubmissionCount;
+import com.cheil.cheil_be.application.bidnotice.model.BidNoticeClientSubmissionQuery;
 import com.cheil.cheil_be.application.bidnotice.model.BidNoticeSubmissionCount;
 import com.cheil.cheil_be.application.bidnotice.model.BidNoticeSubmissionDetailQuery;
 import com.cheil.cheil_be.application.bidnotice.port.out.BidNoticeSubmissionRepository;
 import com.cheil.cheil_be.application.common.exception.ApplicationException;
+import java.math.BigDecimal;
 import java.util.List;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
@@ -18,8 +21,42 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 
 class BidNoticeSubmissionStatusServiceTest {
+    private static final List<String> EXPECTED_DEFAULT_METHODS = List.of(
+            "FAD", "FAI", "FAL", "FAA", "FAN", "FAK", "FAM", "FAO", "FAP", "FAJ");
+
     private final BidNoticeSubmissionRepository repository = mock(BidNoticeSubmissionRepository.class);
     private final BidNoticeSubmissionStatusService service = new BidNoticeSubmissionStatusService(repository);
+
+    @Test
+    void normalizesMultipleFiltersForClientSubmissionCounts() {
+        var input = new BidNoticeClientSubmissionQuery(2026, List.of(" D01 ", "D01", "D02"), List.of("서울", " "), null);
+        var normalized = new BidNoticeClientSubmissionQuery(
+                2026, List.of("D01", "D02"), List.of("서울"), EXPECTED_DEFAULT_METHODS);
+        var counts = List.of(new BidNoticeClientSubmissionCount(
+                "C01", "한국도로공사", "서울", "D01", 3, new BigDecimal("123.45"), false, false));
+        when(repository.countByClient(normalized)).thenReturn(counts);
+
+        assertThat(service.findByClient(input)).isEqualTo(counts);
+    }
+
+    @Test
+    void usesTheSameDefaultMethodsForClientDetails() {
+        var request = new BidNoticeSubmissionDetailQuery(2026, 2026, 1, 12, null, true,
+                new BidNoticeSubmissionDetailQuery.ClientScope("C01", "서울", List.of(), List.of()));
+        var normalized = new BidNoticeSubmissionDetailQuery(2026, 2026, 1, 12, null, true,
+                new BidNoticeSubmissionDetailQuery.ClientScope("C01", "서울", List.of(), EXPECTED_DEFAULT_METHODS));
+        var page = PageRequest.of(0, 25);
+        when(repository.findDetails(normalized, page)).thenReturn(Page.empty(page));
+
+        assertThat(service.findDetails(request, page).getPageable()).isEqualTo(page);
+    }
+
+    @Test
+    void rejectsUnsupportedClientOrderMethodsBeforeQuerying() {
+        var input = new BidNoticeClientSubmissionQuery(2026, List.of(), List.of(), List.of("FAD", "FAB"));
+        assertThatThrownBy(() -> service.findByClient(input)).isInstanceOf(ApplicationException.class);
+        verifyNoInteractions(repository);
+    }
 
     @Test
     void queriesTheSelectedYearAndFivePreviousYearsUsingTheSameCutoffMonth() {

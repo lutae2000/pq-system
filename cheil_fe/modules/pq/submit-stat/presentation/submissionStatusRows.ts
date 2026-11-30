@@ -12,6 +12,7 @@ export type SubmissionStatusRow = ReturnType<typeof compareSubmissionCounts> & {
 export type SubmissionDetailSelection = {
   filters: SubmissionDetailFilters;
   departmentName: string;
+  clientName?: string;
   columnLabel: string;
   displayValue: string;
 };

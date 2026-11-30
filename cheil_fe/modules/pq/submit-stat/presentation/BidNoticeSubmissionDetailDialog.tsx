@@ -33,7 +33,7 @@ export function BidNoticeSubmissionDetailDialog({ selection, departmentLabels, e
   const [selectedBidSeq, setSelectedBidSeq] = useState<number | null>(null);
   const [isExporting, setIsExporting] = useState(false);
   const { showError } = useAppSnackbar();
-  const { filters, departmentName } = selection;
+  const { filters, departmentName, clientName } = selection;
   const { data, error, isFetching, isPlaceholderData } = useBidNoticeSubmissionDetails(
     filters, pagination.page, pagination.pageSize, enabled,
   );
@@ -70,7 +70,8 @@ export function BidNoticeSubmissionDetailDialog({ selection, departmentLabels, e
         notice, departmentLabels, businessTypeLabels, participationLabels,
       ));
       const { downloadSubmissionDetailWorkbook } = await import("./submissionDetailExcel");
-      await downloadSubmissionDetailWorkbook(`PQ_제출상세_${departmentName}_${years}_${months}`, columns, exportRows, registrantNames);
+      const fileName = ["PQ_제출상세", clientName, departmentName, years, months].filter(Boolean).join("_");
+      await downloadSubmissionDetailWorkbook(fileName, columns, exportRows, registrantNames);
     } catch (error) {
       showError(error instanceof Error ? error.message : "엑셀을 다운로드하지 못했습니다.");
     } finally {
@@ -85,7 +86,7 @@ export function BidNoticeSubmissionDetailDialog({ selection, departmentLabels, e
         <DialogContent dividers>
           <Stack spacing={1.5}>
             <Stack direction="row" spacing={1} useFlexGap sx={{ alignItems: "center", flexWrap: "wrap" }}>
-              <Typography variant="subtitle2">{departmentName} · {years} {months}</Typography>
+              <Typography variant="subtitle2">{[clientName, departmentName, `${years} ${months}`].filter(Boolean).join(" · ")}</Typography>
               {data && (
                 <Chip
                   label={`공고 ${wholeNumber.format(data.totalElements)}건`}

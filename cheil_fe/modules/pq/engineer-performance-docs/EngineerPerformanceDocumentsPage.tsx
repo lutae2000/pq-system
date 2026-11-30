@@ -47,6 +47,7 @@ import { formatLocalizedNumber } from "@/modules/common/formatters";
 import { useCommonCodeLevel3Options } from "@/modules/common/reference/useReferenceOptions";
 import type { BidNoticeApiRecord } from "@/modules/pq/bid-notice/bidNoticeApi";
 import { calculateHistoryParticipationRatios, groupParticipationRows } from "@/modules/pq/company-performance/domain/participationRatio";
+import { participationRatioCellClassName, participationRatioHighlightSx } from "@/modules/pq/company-performance/presentation/participationRatioHighlight";
 import type { EngineerProjectHistoryReviewRecord } from "@/modules/pq/engineer-performance-docs/api";
 
 import { useRelatedProjectHistoryConditions } from "@/modules/pq/pq-participating-engineers/application/useRelatedProjectHistoryConditions";
@@ -519,6 +520,7 @@ export function EngineerPerformanceDocumentsPage() {
     rowSpanValueGetter: (_value, row) => participationGroupKey(row),
     valueGetter: (_value, row) => participationRatios.get(participationGroupKey(row)) ?? null,
     valueFormatter: (value: number | null) => value?.toFixed(2) ?? "",
+    cellClassName: participationRatioCellClassName,
   } satisfies GridColDef<EngineerProjectHistoryReviewRecord>), [participationRatios]);
 
   const historyColumns = useMemo<GridColDef<PerformanceHistoryRow>[]>(() => [
@@ -999,6 +1001,7 @@ export function EngineerPerformanceDocumentsPage() {
                       showToolbar={false}
                       wrapperMinHeight={historyGridHeight}
                       sx={{
+                        ...participationRatioHighlightSx,
                         border: 0,
                         height: historyGridHeight,
                         "& .MuiDataGrid-row:hover": { cursor: "pointer" },
@@ -1130,6 +1133,7 @@ export function EngineerPerformanceDocumentsPage() {
                     showXlsxExportButton
                     wrapperMinHeight={reviewGridHeight}
                     sx={{
+                      ...participationRatioHighlightSx,
                       border: 0,
                       height: reviewGridHeight,
                       "& .MuiDataGrid-row:hover": { cursor: "pointer" },
