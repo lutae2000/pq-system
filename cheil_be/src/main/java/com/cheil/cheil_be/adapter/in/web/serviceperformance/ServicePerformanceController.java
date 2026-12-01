@@ -36,8 +36,10 @@ public class ServicePerformanceController {
             @RequestParam(required = false) String serviceName,
             @RequestParam(required = false) String serviceCategory,
             @RequestParam(required = false) String detailField,
+            @RequestParam(required = false) String evaluationEndDateFrom,
+            @RequestParam(required = false) String evaluationEndDateTo,
             @PageableDefault(size = 100) Pageable pageable) {
-        var search = new ServicePerformanceImportSearch(workType, client, serviceName, serviceCategory, detailField);
+        var search = new ServicePerformanceImportSearch(workType, client, serviceName, serviceCategory, detailField, evaluationEndDateFrom, evaluationEndDateTo);
         return ResponseEntity.ok(PageResponse.from(servicePerformanceUseCase.findImported(search, PageRequests.of(pageable)), ServicePerformanceImportResponse::from));
     }
 

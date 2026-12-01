@@ -114,7 +114,7 @@ public class NewTechnologyDevelopmentRepositoryAdapter implements NewTechnologyD
                 """;
 
         return jdbcClient.sql(sql)
-                .param("sequenceLabel", request.sequenceLabel())
+                .param("sequenceLabel", sequenceLabel(request.sequenceLabel()))
                 .param("title", request.title())
                 .param("technologyType", request.technologyType())
                 .param("workCategory", request.workCategory())
@@ -158,7 +158,7 @@ public class NewTechnologyDevelopmentRepositoryAdapter implements NewTechnologyD
 
         return jdbcClient.sql(sql)
                 .param("id", id)
-                .param("sequenceLabel", request.sequenceLabel())
+                .param("sequenceLabel", sequenceLabel(request.sequenceLabel()))
                 .param("title", request.title())
                 .param("technologyType", request.technologyType())
                 .param("workCategory", request.workCategory())
@@ -181,6 +181,11 @@ public class NewTechnologyDevelopmentRepositoryAdapter implements NewTechnologyD
         return jdbcClient.sql("DELETE FROM new_technology_developments WHERE id = :id")
                 .param("id", id)
                 .update();
+    }
+
+    private Long sequenceLabel(String value) {
+        if (value == null || value.isBlank()) return null;
+        return Long.valueOf(value.trim());
     }
 
     private NewTechnologyDevelopment map(ResultSet rs) throws SQLException {

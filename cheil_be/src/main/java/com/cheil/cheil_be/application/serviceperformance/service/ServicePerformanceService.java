@@ -46,7 +46,9 @@ public class ServicePerformanceService implements ServicePerformanceUseCase {
         requireNonNull(pageable, "페이지 정보는 필수입니다.");
         return repository.findImported(new ServicePerformanceImportSearch(
                 search.workType(), trimToNull(search.client()), trimToNull(search.serviceName()),
-                trimToNull(search.serviceCategory()), trimToNull(search.detailField())), pageable);
+                trimToNull(search.serviceCategory()), trimToNull(search.detailField()),
+                basicDate(search.evaluationEndDateFrom(), "evaluationEndDateFrom", false),
+                basicDate(search.evaluationEndDateTo(), "evaluationEndDateTo", false)), pageable);
     }
 
     @Override

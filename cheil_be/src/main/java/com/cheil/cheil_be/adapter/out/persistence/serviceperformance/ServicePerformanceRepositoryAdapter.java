@@ -56,6 +56,14 @@ public class ServicePerformanceRepositoryAdapter implements ServicePerformanceRe
     addImportedFilter(where, params, "service_name", search.serviceName());
     addImportedFilter(where, params, "service_category", search.serviceCategory());
     addImportedFilter(where, params, "detail_field", search.detailField());
+    if (search.evaluationEndDateFrom() != null && !search.evaluationEndDateFrom().isBlank()) {
+      where.append(" AND evaluation_end_date >= :evaluationEndDateFrom");
+      params.put("evaluationEndDateFrom", search.evaluationEndDateFrom().replace("-", ""));
+    }
+    if (search.evaluationEndDateTo() != null && !search.evaluationEndDateTo().isBlank()) {
+      where.append(" AND evaluation_end_date <= :evaluationEndDateTo");
+      params.put("evaluationEndDateTo", search.evaluationEndDateTo().replace("-", ""));
+    }
     Map<String, Object> listParams = new LinkedHashMap<>(params);
     listParams.put("limit", pageable.getPageSize());
     listParams.put("offset", pageable.getOffset());

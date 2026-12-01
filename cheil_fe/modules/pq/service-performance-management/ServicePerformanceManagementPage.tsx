@@ -15,6 +15,7 @@ import UploadFileOutlinedIcon from "@mui/icons-material/UploadFileOutlined";
 import OpenInNewOutlinedIcon from "@mui/icons-material/OpenInNewOutlined";
 import type { GridColDef } from "@mui/x-data-grid";
 import { AutoCompleteField } from "@/components/common/AutoCompleteField";
+import { DateInput } from "@/components/common/DateTimeInput";
 import { EnterpriseDataGrid } from "@/components/common/EnterpriseDataGrid";
 import { ConfirmActionDialog } from "@/components/common/ConfirmActionDialog";
 import { PageHeader } from "@/components/common/PageHeader";
@@ -50,6 +51,8 @@ const emptyFilters = (): ServicePerformanceImportFilters => ({
   serviceName: "",
   serviceCategory: "",
   detailField: "",
+  evaluationEndDateFrom: "",
+  evaluationEndDateTo: "",
 });
 const workTypeOptions = Object.entries(workTypeLabels).map(([value, label]) => ({ value, label }));
 
@@ -224,6 +227,8 @@ export function ServicePerformanceManagementPage() {
                 serviceName: serviceName.trim(),
                 serviceCategory: draftFilters.serviceCategory.trim(),
                 detailField: draftFilters.detailField.trim(),
+                evaluationEndDateFrom: draftFilters.evaluationEndDateFrom,
+                evaluationEndDateTo: draftFilters.evaluationEndDateTo,
               });
             }}
             onReset={() => {
@@ -258,6 +263,13 @@ export function ServicePerformanceManagementPage() {
                 }
               />
             ))}
+            <DateInput label="평가종료일 시작" size="small"
+              sx={{ flexBasis: "100% !important", marginLeft: "0 !important" }}
+              value={draftFilters.evaluationEndDateFrom}
+              onChange={(value) => setDraftFilters((current) => ({ ...current, evaluationEndDateFrom: value }))} />
+            <DateInput label="평가종료일 종료" size="small"
+              value={draftFilters.evaluationEndDateTo}
+              onChange={(value) => setDraftFilters((current) => ({ ...current, evaluationEndDateTo: value }))} />
           </SearchPanel>
           <Card>
             <CardContent>

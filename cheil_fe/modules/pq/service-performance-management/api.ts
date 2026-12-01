@@ -152,12 +152,16 @@ export type ServicePerformanceImportFilters = {
   serviceName: string;
   serviceCategory: string;
   detailField: string;
+  evaluationEndDateFrom: string;
+  evaluationEndDateTo: string;
 };
 
 export async function listImportedServicePerformances(page: number, size: number,
   filters: ServicePerformanceImportFilters): Promise<ServicePerformanceImportPage> {
   return apiRequest(apiClient.get<ServicePerformanceImportPage>(`${SERVICE_PERFORMANCES_API}/imported`,
-    { params: { page, size, ...filters, workType: filters.workType || undefined } }),
+    { params: { page, size, ...filters, workType: filters.workType || undefined,
+      evaluationEndDateFrom: normalizeDateQueryValue(filters.evaluationEndDateFrom),
+      evaluationEndDateTo: normalizeDateQueryValue(filters.evaluationEndDateTo) } }),
     "용역 수행성과 목록을 불러오지 못했습니다.");
 }
 
