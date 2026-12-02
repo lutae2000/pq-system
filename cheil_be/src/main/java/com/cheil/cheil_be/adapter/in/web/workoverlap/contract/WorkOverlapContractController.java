@@ -18,6 +18,8 @@ import org.springframework.web.bind.annotation.RestController;
 import java.util.List;
 
 import com.cheil.cheil_be.application.workoverlap.contract.port.in.WorkOverlapContractEngineerUseCase;
+import com.cheil.cheil_be.application.workoverlap.contract.port.in.WorkOverlapEngineerContractQueryUseCase;
+import com.cheil.cheil_be.application.workoverlap.contract.port.in.WorkOverlapRemainingDaysUseCase;
 import jakarta.validation.Valid;
 import com.cheil.cheil_be.application.workoverlap.contract.WorkOverlapContractService;
 import com.cheil.cheil_be.common.paging.PageRequests;
@@ -31,6 +33,8 @@ public class WorkOverlapContractController {
 
     private final WorkOverlapContractService workOverlapContractService;
     private final WorkOverlapContractEngineerUseCase workOverlapContractEngineerService;
+    private final WorkOverlapEngineerContractQueryUseCase engineerContractQuery;
+    private final WorkOverlapRemainingDaysUseCase remainingDays;
 
     @GetMapping
     public ResponseEntity<PageResponse<WorkOverlapContractResponse>> list(
@@ -98,6 +102,18 @@ public class WorkOverlapContractController {
         return ResponseEntity.ok(workOverlapContractService.findByContractNo(contractNo));
     }
 
+    @GetMapping("/remaining-days")
+    public RemainingDaysResponse remainingDays(
+            @RequestParam(required = false) String contractNo,
+            @RequestParam(required = false) String constructionCompleteDate,
+            @RequestParam(required = false) String managementServiceCompleteDate
+    ) {
+        return new RemainingDaysResponse(remainingDays.preview(contractNo, constructionCompleteDate, managementServiceCompleteDate));
+    }
+
+    public record RemainingDaysResponse(Integer remainDate) {
+    }
+
     @GetMapping("/engineers/{engineerId}")
     public ResponseEntity<PageResponse<WorkOverlapEngineerContractResponse>> listEngineerContracts(
             @PathVariable String engineerId,
@@ -107,14 +123,14 @@ public class WorkOverlapContractController {
             @PageableDefault(size = 20) Pageable pageable
     ) {
         // This endpoint is covered by the same read permission as the contract page.
-        Page<WorkOverlapEngineerContractResponse> result = workOverlapContractService.findEngineerContracts(
+        var result = engineerContractQuery.findEngineerContracts(
                 engineerId,
                 referenceDate,
                 remainingDays,
                 excludeCompleted,
                 PageRequests.of(pageable)
         );
-        return ResponseEntity.ok(PageResponse.from(result));
+        return ResponseEntity.ok(PageResponse.from(result, WorkOverlapEngineerContractResponse::from));
     }
 
     @GetMapping("/engineer-candidates")
@@ -129,7 +145,7 @@ public class WorkOverlapContractController {
 
     @GetMapping("/{contractNo}/engineers")
     public ResponseEntity<List<WorkOverlapContractEngineerResponse>> listEngineers(@PathVariable String contractNo) {
-        workOverlapContractService.findByContractNo(contractNo);
+        workOverlapContractService.requireContract(contractNo);
         return ResponseEntity.ok(workOverlapContractEngineerService.findByContractNo(contractNo).stream()
                 .map(WorkOverlapContractEngineerResponse::from)
                 .toList());
@@ -137,16 +153,10 @@ public class WorkOverlapContractController {
 
     @GetMapping("/{contractNo}/engineer-histories")
     public ResponseEntity<List<WorkOverlapContractEngineerHistoryResponse>> listEngineerHistories(@PathVariable String contractNo) {
-        workOverlapContractService.findByContractNo(contractNo);
+        workOverlapContractService.requireContract(contractNo);
         return ResponseEntity.ok(workOverlapContractEngineerService.findHistoriesByContractNo(contractNo).stream()
                 .map(WorkOverlapContractEngineerHistoryResponse::from)
                 .toList());
-    }
-
-    @GetMapping("/{contractNo}/period-histories")
-    public ResponseEntity<List<WorkOverlapContractPeriodHistoryResponse>> listPeriodHistories(@PathVariable String contractNo) {
-        workOverlapContractService.findByContractNo(contractNo);
-        return ResponseEntity.ok(workOverlapContractService.findPeriodHistoriesByContractNo(contractNo));
     }
 
     @DeleteMapping("/{contractNo}/engineer-histories/{historyId}")
@@ -154,18 +164,8 @@ public class WorkOverlapContractController {
             @PathVariable String contractNo,
             @PathVariable long historyId
     ) {
-        workOverlapContractService.findByContractNo(contractNo);
+        workOverlapContractService.requireContract(contractNo);
         workOverlapContractEngineerService.deleteHistory(contractNo, historyId);
-        return ResponseEntity.noContent().build();
-    }
-
-    @DeleteMapping("/{contractNo}/period-histories/{historyId}")
-    public ResponseEntity<Void> deletePeriodHistory(
-            @PathVariable String contractNo,
-            @PathVariable long historyId
-    ) {
-        workOverlapContractService.findByContractNo(contractNo);
-        workOverlapContractService.deletePeriodHistory(contractNo, historyId);
         return ResponseEntity.noContent().build();
     }
 
@@ -174,7 +174,7 @@ public class WorkOverlapContractController {
             @PathVariable String contractNo,
             @Valid @RequestBody WorkOverlapContractEngineerRequest request
     ) {
-        workOverlapContractService.findByContractNo(contractNo);
+        workOverlapContractService.requireContract(contractNo);
         return ResponseEntity.ok(WorkOverlapContractEngineerResponse.from(
                 workOverlapContractEngineerService.create(contractNo, request.toCommand())
         ));
@@ -186,7 +186,7 @@ public class WorkOverlapContractController {
             @PathVariable String engineerId,
             @Valid @RequestBody WorkOverlapContractEngineerChangeRequest request
     ) {
-        workOverlapContractService.findByContractNo(contractNo);
+        workOverlapContractService.requireContract(contractNo);
         return ResponseEntity.ok(WorkOverlapContractEngineerResponse.from(
                 workOverlapContractEngineerService.update(contractNo, engineerId, request.toCommand())
         ));
@@ -197,7 +197,7 @@ public class WorkOverlapContractController {
             @PathVariable String contractNo,
             @PathVariable String engineerId
     ) {
-        workOverlapContractService.findByContractNo(contractNo);
+        workOverlapContractService.requireContract(contractNo);
         workOverlapContractEngineerService.delete(contractNo, engineerId);
         return ResponseEntity.noContent().build();
     }

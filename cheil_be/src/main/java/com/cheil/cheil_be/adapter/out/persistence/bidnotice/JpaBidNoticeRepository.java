@@ -50,12 +50,20 @@ public class JpaBidNoticeRepository implements BidNoticeRepository {
     private final JPAQueryFactory queryFactory;
 
     @Override
-    public Page<BidNoticeListRow> findAll(BidNoticeSearchCondition condition, Pageable pageable) {
+    public Page<BidNoticeListRow> findAll(BidNoticeSearchCondition condition, Pageable pageable, String employeeNo) {
         QClientEntity client = new QClientEntity("client");
         BooleanBuilder predicate = toPredicate(condition, client);
         QDepartmentEntity department = new QDepartmentEntity("department");
+        // EXISTS preserves one row per notice when several engineer settings match.
+        BooleanExpression workedByCurrentUser = StringUtils.hasText(employeeNo)
+                ? Expressions.booleanTemplate("""
+                        cast(sql('exists (select 1 from pq_engineer_document_value_settings s
+                            where s.bid_seq = ? and (s.created_id = ? or s.last_changed_id = ?))',
+                            {0}, {1}, {1}) as Boolean)
+                        """, bidNoticeEntity.bidSeq, Expressions.constant(employeeNo))
+                : Expressions.FALSE;
         var query = queryFactory
-                .select(bidNoticeEntity, client.orderNameLong, department.deptName)
+                .select(bidNoticeEntity, client.orderNameLong, department.deptName, workedByCurrentUser)
                 .from(bidNoticeEntity)
                 .leftJoin(client).on(client.clientCode.eq(bidNoticeEntity.orderClient))
                 .leftJoin(department).on(department.deptCode.eq(bidNoticeEntity.departmentCode))
@@ -67,7 +75,7 @@ public class JpaBidNoticeRepository implements BidNoticeRepository {
         }
 
         List<BidNoticeListRow> content = query.fetch().stream()
-                .map(row -> toRow(row, client, department))
+                .map(row -> toRow(row, client, department, Boolean.TRUE.equals(row.get(workedByCurrentUser))))
                 .toList();
 
         return PageableExecutionUtils.getPage(
@@ -168,16 +176,16 @@ public class JpaBidNoticeRepository implements BidNoticeRepository {
                 .leftJoin(department).on(department.deptCode.eq(bidNoticeEntity.departmentCode))
                 .where(bidNoticeEntity.bidSeq.eq(bidSeq))
                 .fetchOne();
-        return Optional.ofNullable(row).map(result -> toRow(result, client, department));
+        return Optional.ofNullable(row).map(result -> toRow(result, client, department, false));
     }
 
-    private BidNoticeListRow toRow(Tuple row, QClientEntity client, QDepartmentEntity department) {
+    private BidNoticeListRow toRow(Tuple row, QClientEntity client, QDepartmentEntity department, boolean workedByCurrentUser) {
         BidNotice bidNotice = row.get(bidNoticeEntity).toDomain();
         String clientName = row.get(client.orderNameLong);
         String orderClientName = StringUtils.hasText(clientName) ? clientName : bidNotice.orderClient();
         String departmentName = row.get(department.deptName);
         return new BidNoticeListRow(bidNotice, orderClientName,
-                StringUtils.hasText(departmentName) ? departmentName : bidNotice.departmentCode());
+                StringUtils.hasText(departmentName) ? departmentName : bidNotice.departmentCode(), workedByCurrentUser);
     }
 
     @Override

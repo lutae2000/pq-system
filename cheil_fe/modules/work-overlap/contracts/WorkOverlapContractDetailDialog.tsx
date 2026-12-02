@@ -1,4 +1,4 @@
-﻿"use client";
+"use client";
 
 import { GridDateEditInput } from "@/components/common/GridDateEditInput";
 import { DateInput } from "@/components/common/DateTimeInput";
@@ -33,6 +33,7 @@ import {
 import {
   GridEditInputCell,
   GridRowModes,
+  useGridApiRef,
   type GridColDef,
   type GridColumnGroupingModel,
   type GridRenderEditCellParams,
@@ -42,7 +43,6 @@ import {
   type GridRowModesModel,
 } from "@mui/x-data-grid";
 import {
-  startTransition,
   useCallback,
   useEffect,
   useId,
@@ -59,6 +59,7 @@ import { standardFieldSx } from "@/components/common/FormControls";
 import { useAppSnackbar } from "@/lib/providers/AppSnackbarProvider";
 import { useCurrentMenuPermission } from "@/lib/permissions/useCurrentMenuPermission";
 import { todayLocalDate, toCompactDate } from "@/modules/common/formatters";
+import { formatReferenceLabel } from "@/modules/common/reference/referenceFormat";
 import {
   useCommonCodeLevel3Options,
   useDepartmentOptions,
@@ -67,12 +68,13 @@ import {
   type WorkOverlapContractEngineerCandidate,
   type WorkOverlapContractEngineerHistoryRecord,
   type WorkOverlapContractEngineerRecord,
-  type WorkOverlapContractPeriodHistoryRecord,
+  type WorkOverlapSuspension,
   type WorkOverlapContractRecord,
 } from "@/modules/work-overlap/contracts/api";
 import { normalizeDateValue, toEngineerRequest, toInlineEngineerUpdate } from "@/modules/work-overlap/contracts/application/mapper";
 import { useWorkOverlapContractDetailMutations } from "@/modules/work-overlap/contracts/application/useWorkOverlapContractDetailMutations";
 import { useWorkOverlapContractDetailQueries } from "@/modules/work-overlap/contracts/application/useWorkOverlapContractDetailQueries";
+import { WorkOverlapContractStatusChip } from "@/modules/work-overlap/contracts/presentation/WorkOverlapContractStatusChip";
 import {
   WorkOverlapContractEngineerChangeDialog,
   type EngineerChangeDraft,
@@ -82,9 +84,9 @@ import {
   defaultWorkOverlapContractRecord,
   formatDateInputValue,
   formatNumberText,
-  formatRemainingDays,
   normalizeNumberInputValue,
   toWorkOverlapContractRequest,
+  workOverlapServiceTypeOptions,
 } from "@/modules/work-overlap/contracts/workOverlapContractForm";
 
 type WorkOverlapContractDetailDialogProps = {
@@ -95,13 +97,11 @@ type WorkOverlapContractDetailDialogProps = {
   onSave: (payload: WorkOverlapContractSavePayload) => void;
   open: boolean;
   record: WorkOverlapContractRecord | null;
-  referenceDate?: string;
   saveDisabled?: boolean;
   saving?: boolean;
 };
 
 export type WorkOverlapContractSavePayload = {
-  periodChangeReason: string | null;
   record: WorkOverlapContractRecord;
 };
 
@@ -111,20 +111,11 @@ type FieldOption = {
 };
 
 const toText = (value: string | null | undefined) => value ?? "";
-const serviceTypeOptions = ["설계", "감리"].map((value) => ({ value, label: value }));
 
 const WORK_OVERLAP_CONTRACT_ATTACHMENT_OWNER_TYPE = "WORK_OVERLAP_CONTRACT";
 const WORK_OVERLAP_CONTRACT_EVIDENCE_ATTACHMENT_TYPE = "EVIDENCE";
 const WORK_OVERLAP_CONTRACT_PARTICIPANT_LIST_ATTACHMENT_TYPE =
   "PARTICIPANT_LIST";
-const PERIOD_FIELD_NAMES = [
-  "constructionStartDate",
-  "constructionCompleteDate",
-  "managementServiceCompleteDate",
-  "constructionStopFromDate",
-  "constructionStopToDate",
-  "restartDate",
-] as const;
 
 const getTodayYmdValue = () => {
   const now = new Date();
@@ -284,48 +275,20 @@ const historyColumnGroups: GridColumnGroupingModel = [
 
 const periodHistoryGridMinHeight = 290;
 const engineerGridHeight = 360;
-const periodHistoryColumns: GridColDef<WorkOverlapContractPeriodHistoryRecord>[] = [
-  {
-    field: "changedAt",
-    headerName: "변경일",
-    align: "center",
-    headerAlign: "center",
-    width: 112,
-    valueGetter: (_value, row) => formatDisplayDate(row.changedAt),
-  },
-  {
-    field: "periodName",
-    headerName: "항목",
-    align: "center",
-    headerAlign: "center",
-    width: 132,
-  },
-  {
-    field: "beforeValue",
-    headerName: "변경전",
-    align: "center",
-    flex: 0.95,
-    headerAlign: "center",
-    minWidth: 120,
-    valueGetter: (_value, row) => formatDisplayDate(row.beforeValue) || "-",
-  },
-  {
-    field: "afterValue",
-    headerName: "변경후",
-    align: "center",
-    flex: 0.95,
-    headerAlign: "center",
-    minWidth: 120,
-    valueGetter: (_value, row) => formatDisplayDate(row.afterValue) || "-",
-  },
-  {
-    field: "changeReason",
-    headerName: "변경사유",
-    flex: 1.2,
-    minWidth: 180,
-    valueGetter: (_value, row) => toText(row.changeReason) || "-",
-  },
-];
+const newSuspensionRowId = -1;
+const emptySuspension = { stopStartDate: "", stopEndDate: "", restartDate: "" };
+const suspensionDateColumns = [
+  ["stopStartDate", "중지 시작일"],
+  ["stopEndDate", "중지 종료일"],
+  ["restartDate", "재개일"],
+] as const;
+type SuspensionDateField = (typeof suspensionDateColumns)[number][0];
+const periodHistoryDateInputSx = {
+  "& .MuiInputBase-root": { height: 26, minHeight: 0, pr: 0.5 },
+  "& .MuiInputBase-input": { fontSize: 13, px: 0.75, py: 0, textAlign: "center" },
+  "& .MuiInputAdornment-root": { ml: 0 },
+  "& .MuiIconButton-root": { mr: 0, p: 0.25 },
+} as const;
 
 function EngineerAutocompleteEditCell({
   loading,
@@ -625,7 +588,6 @@ export function WorkOverlapContractDetailDialog({
   onSave,
   open,
   record,
-  referenceDate = todayLocalDate(),
   saveDisabled = false,
   saving = false,
 }: WorkOverlapContractDetailDialogProps) {
@@ -659,11 +621,13 @@ export function WorkOverlapContractDetailDialog({
   const [periodHistorySelectionModel, setPeriodHistorySelectionModel] =
     useState<GridRowSelectionModel>({ ids: new Set(), type: "include" });
   const [periodHistoryDeleteTarget, setPeriodHistoryDeleteTarget] =
-    useState<WorkOverlapContractPeriodHistoryRecord | null>(null);
-  const [periodChangeReason, setPeriodChangeReason] = useState("");
+    useState<WorkOverlapSuspension | null>(null);
+  const periodHistoryGridApi = useGridApiRef();
+  const [suspensionDraft, setSuspensionDraft] = useState<
+    (typeof emptySuspension & { id: number; focusField: SuspensionDateField }) | null
+  >(null);
   const isEdit = Boolean(draft.contractNo);
   const contractNo = draft.contractNo;
-  const contractTitlePrefix = toText(draft.serviceName).trim();
   const selectedDepartment = useMemo(
     () =>
       departmentOptions.find(
@@ -686,9 +650,12 @@ export function WorkOverlapContractDetailDialog({
     engineersQuery,
     historiesQuery,
     periodHistoriesQuery,
+    remainingDaysQuery,
   } = useWorkOverlapContractDetailQueries({
     canRead,
     contractNo,
+    constructionCompleteDate: draft.constructionCompleteDate,
+    managementServiceCompleteDate: draft.managementServiceCompleteDate,
     enabled: open,
     engineerKeyword: debouncedEngineerKeyword,
   });
@@ -738,6 +705,15 @@ export function WorkOverlapContractDetailDialog({
     () => periodHistoriesQuery.data ?? [],
     [periodHistoriesQuery.data],
   );
+  const visiblePeriodHistoryRows = useMemo(
+    () => suspensionDraft?.id === newSuspensionRowId
+      ? [{ id: newSuspensionRowId, rowNo: null, ...emptySuspension }, ...periodHistoryRows]
+      : periodHistoryRows,
+    [periodHistoryRows, suspensionDraft?.id],
+  );
+  const latestSuspension = periodHistoriesQuery.data ? periodHistoryRows.at(-1) ?? null : undefined;
+  const today = todayLocalDate();
+  const remainDate = remainingDaysQuery.data?.remainDate;
   const selectedHistory = useMemo(() => {
     const selectedIds = historySelectionModel.ids;
     return (
@@ -775,22 +751,6 @@ export function WorkOverlapContractDetailDialog({
       JSON.stringify(toWorkOverlapContractRequest(original));
   }, [draft, originalRecord]);
 
-  const hasPeriodChanges = useMemo(() => {
-    if (!isEdit || !originalRecord) {
-      return false;
-    }
-
-    return PERIOD_FIELD_NAMES.some((field) => {
-      return normalizeDateValue(originalRecord[field]) !== normalizeDateValue(draft[field]);
-    });
-  }, [draft, isEdit, originalRecord]);
-
-  useEffect(() => {
-    if (!hasPeriodChanges) {
-      startTransition(() => setPeriodChangeReason(""));
-    }
-  }, [hasPeriodChanges]);
-
   const updateField = <Key extends keyof WorkOverlapContractRecord>(
     field: Key,
     value: WorkOverlapContractRecord[Key],
@@ -804,6 +764,7 @@ export function WorkOverlapContractDetailDialog({
     deleteEngineerMutation,
     deleteHistoryMutation,
     deletePeriodHistoryMutation,
+    savePeriodHistoryMutation,
     updateEngineerMutation,
   } = useWorkOverlapContractDetailMutations({
     canCreate,
@@ -829,6 +790,71 @@ export function WorkOverlapContractDetailDialog({
       setPeriodHistorySelectionModel({ ids: new Set(), type: "include" });
     },
   });
+
+  const { isPending: suspensionSaving, mutate: savePeriodHistory } = savePeriodHistoryMutation;
+  const cancelSuspensionEdit = useCallback(() => {
+    if (!suspensionSaving) setSuspensionDraft(null);
+  }, [suspensionSaving]);
+
+  const saveSuspension = useCallback(() => {
+    if (!suspensionDraft?.stopStartDate || suspensionSaving) return;
+    const { id, stopStartDate, stopEndDate, restartDate } = suspensionDraft;
+    savePeriodHistory({
+      id: id === newSuspensionRowId ? undefined : id,
+      input: { stopStartDate, stopEndDate: stopEndDate || null, restartDate: restartDate || null },
+    }, {
+      onSuccess: () => setSuspensionDraft(null),
+      onError: (error) => showError(error instanceof Error ? error.message : "기간정보 변경이력을 저장하지 못했습니다."),
+    });
+  }, [savePeriodHistory, showError, suspensionDraft, suspensionSaving]);
+
+  const editSuspension = (row: WorkOverlapSuspension, field: SuspensionDateField = "stopStartDate") => {
+    if (!canUpdate || !contractNo || suspensionDraft || suspensionSaving || deletePeriodHistoryMutation.isPending) {
+      return;
+    }
+    const stopStartDate = formatDateInputValue(row.stopStartDate);
+    const stopEndDate = formatDateInputValue(row.stopEndDate);
+    setSuspensionDraft({
+      id: row.id,
+      focusField: stopStartDate ? field : "stopStartDate",
+      stopStartDate,
+      stopEndDate,
+      restartDate: formatDateInputValue(row.restartDate),
+    });
+  };
+
+  const periodHistoryColumns = useMemo<GridColDef<WorkOverlapSuspension>[]>(() => [
+    {
+      field: "rowNo", headerName: "행번호", type: "number", width: 75, align: "center", headerAlign: "center",
+    },
+    ...suspensionDateColumns.map(([field, label]): GridColDef<WorkOverlapSuspension> => ({
+      field, headerName: label, flex: 1, minWidth: 133,
+      valueGetter: (_value, row) => formatDisplayDate(row[field]),
+      renderCell: ({ row, value }) => suspensionDraft?.id === row.id ? (
+        <DateInput
+          autoFocus={suspensionDraft.focusField === field}
+          disabled={suspensionSaving || (field !== "stopStartDate" && !suspensionDraft.stopStartDate)}
+          inGrid
+          label={label}
+          showLabel={false}
+          sx={periodHistoryDateInputSx}
+          value={suspensionDraft[field]}
+          onChange={(date) => setSuspensionDraft((current) => current ? { ...current, [field]: date } : current)}
+          onKeyDown={(event) => {
+            event.stopPropagation();
+            if (event.key === "Escape") {
+              event.preventDefault();
+              cancelSuspensionEdit();
+            }
+            if (event.key === "Enter" && !event.nativeEvent.isComposing) {
+              event.preventDefault();
+              if (!event.repeat) saveSuspension();
+            }
+          }}
+        />
+      ) : value,
+    })),
+  ], [cancelSuspensionEdit, saveSuspension, suspensionDraft, suspensionSaving]);
 
   const handleAddEngineer = () => {
     if (!contractNo) {
@@ -997,46 +1023,15 @@ export function WorkOverlapContractDetailDialog({
     });
   };
 
-  const jobFieldReferences = useCommonCodeLevel3Options(
-    "PQ",
-    "QA",
-    { useYn: "Y" },
-    { enabled: open && canRead },
-  );
-  const specialtyFieldReferences = useCommonCodeLevel3Options(
+  const { labelByValue: specialtyFieldLabelByCode, options: fieldOptions } = useCommonCodeLevel3Options(
     "PQ",
     "PA",
     { useYn: "Y" },
     { enabled: open && canRead },
   );
-  const fieldLabelByCode = useMemo(
-    () => ({
-      ...jobFieldReferences.labelByValue,
-      ...specialtyFieldReferences.labelByValue,
-    }),
-    [jobFieldReferences.labelByValue, specialtyFieldReferences.labelByValue],
-  );
-  const fieldOptions = useMemo<FieldOption[]>(() => {
-    const optionMap = new Map<string, FieldOption>();
-    [
-      ...jobFieldReferences.options,
-      ...specialtyFieldReferences.options,
-    ].forEach((option) => {
-      if (!optionMap.has(option.value)) {
-        optionMap.set(option.value, {
-          label: fieldLabelByCode[option.value] ?? option.label,
-          value: option.value,
-        });
-      }
-    });
-    return [...optionMap.values()];
-  }, [fieldLabelByCode, jobFieldReferences.options, specialtyFieldReferences.options]);
   const formatFieldLabel = useCallback(
-    (value: string | null | undefined) => {
-      const code = toText(value).trim();
-      return fieldLabelByCode[code] ?? code;
-    },
-    [fieldLabelByCode],
+    (value: string | null | undefined) => formatReferenceLabel(specialtyFieldLabelByCode, value),
+    [specialtyFieldLabelByCode],
   );
 
   const engineerColumns = useMemo<
@@ -1340,7 +1335,13 @@ export function WorkOverlapContractDetailDialog({
     <Dialog
       fullWidth
       maxWidth={false}
-      onClose={onClose}
+      onClose={(_event, reason) => {
+        if (reason === "escapeKeyDown" && suspensionDraft) {
+          cancelSuspensionEdit();
+          return;
+        }
+        onClose();
+      }}
       open={open}
       slotProps={{
         paper: {
@@ -1358,22 +1359,22 @@ export function WorkOverlapContractDetailDialog({
       <DialogTitle
         sx={{
           display: "flex",
-          flexDirection: "column",
-          alignItems: "flex-start",
-          gap: 0.5,
+          alignItems: "center",
+          justifyContent: "space-between",
+          gap: 1,
           flexShrink: 0,
         }}
       >
         <Typography component="div" sx={{ fontWeight: 800 }} variant="h6">
-          {contractTitlePrefix ? (
-            <>
-              <Box component="span" sx={{ color: "primary.main", fontWeight: "inherit", lineHeight: "inherit" }}>
-                {contractTitlePrefix}
-              </Box>{" "}
-            </>
-          ) : null}
           업무중복도 계약
         </Typography>
+        {canRead && originalRecord?.contractNo && (
+          <WorkOverlapContractStatusChip
+            contract={originalRecord}
+            referenceDate={today}
+            latestSuspension={latestSuspension}
+          />
+        )}
       </DialogTitle>
 
       <DialogContent
@@ -1457,7 +1458,7 @@ export function WorkOverlapContractDetailDialog({
                         label="업역구분"
                         onChange={updateServiceType}
                         onInputValueChange={updateServiceType}
-                        options={serviceTypeOptions}
+                        options={workOverlapServiceTypeOptions}
                         sx={standardFieldSx}
                         value={toText(draft.serviceType)}
                       />
@@ -1585,7 +1586,7 @@ export function WorkOverlapContractDetailDialog({
                         }}
                       >
                         <DateInput fullWidth={false}
-                          label="공사시작일"
+                          label="용역 시작일"
                           onChange={(value) =>
                             updateField(
                               "constructionStartDate",
@@ -1599,7 +1600,7 @@ export function WorkOverlapContractDetailDialog({
                           )}
                         />
                         <DateInput fullWidth={false}
-                          label="공사준공일"
+                          label="용역 종료일"
                           onChange={(value) =>
                             updateField(
                               "constructionCompleteDate",
@@ -1626,67 +1627,16 @@ export function WorkOverlapContractDetailDialog({
                             draft.managementServiceCompleteDate,
                           )}
                         />
-                        <DateInput fullWidth={false}
-                          label="중지 시작일"
-                          onChange={(value) =>
-                            updateField(
-                              "constructionStopFromDate",
-                              value || null,
-                          )
-                          }
-                          size="small"
-                          sx={{ ...standardFieldSx, mt: 0.5 }}
-                          value={formatDateInputValue(
-                            draft.constructionStopFromDate,
-                          )}
-                        />
-                        <DateInput fullWidth={false}
-                          label="중지 종료일"
-                          onChange={(value) =>
-                            updateField(
-                              "constructionStopToDate",
-                              value || null,
-                          )
-                          }
-                          size="small"
-                          sx={{ ...standardFieldSx, mt: 0.5 }}
-                          value={formatDateInputValue(
-                            draft.constructionStopToDate,
-                          )}
-                        />
-                        <DateInput fullWidth={false}
-                          label="재개일"
-                          onChange={(value) =>
-                            updateField(
-                              "restartDate",
-                              value || null,
-                          )
-                          }
-                          size="small"
-                          sx={{ ...standardFieldSx, mt: 0.5 }}
-                          value={formatDateInputValue(draft.restartDate)}
-                        />
                         <TextField
                           label="잔여일"
                           size="small"
                           slotProps={{ input: { readOnly: true } }}
                           sx={{ ...standardFieldSx, mt: 0.5 }}
-                          value={formatRemainingDays(draft.constructionCompleteDate, referenceDate)}
+                          value={remainDate == null ? "-" : `${remainDate}일`}
+                          error={remainingDaysQuery.isError}
+                          helperText={remainingDaysQuery.error?.message}
                         />
                       </Box>
-                      {hasPeriodChanges ? (
-                        <TextField
-                          helperText="기간 정보를 수정한 경우 간략한 사유를 입력해 주세요."
-                          label="변경사유"
-                          multiline
-                          minRows={2}
-                          maxRows={2}
-                          onChange={(event) => setPeriodChangeReason(event.target.value)}
-                          size="small"
-                          sx={{ ...standardFieldSx, mt: 1 }}
-                          value={periodChangeReason}
-                        />
-                      ) : null}
                     </Box>
                   </Section>
                   </Box>
@@ -1731,26 +1681,45 @@ export function WorkOverlapContractDetailDialog({
                     dense
                     title="기간 정보 변경 이력"
                     action={
-                      <Button
-                        color="error"
-                        disabled={
-                          !canDelete ||
-                          !contractNo ||
-                          !selectedPeriodHistory ||
-                          deletePeriodHistoryMutation.isPending
-                        }
-                        title="기간 정보 변경 이력 삭제"
-                        onClick={() =>
-                          selectedPeriodHistory &&
-                          setPeriodHistoryDeleteTarget(selectedPeriodHistory)
-                        }
-                        size="small"
-                        startIcon={<DeleteOutlineOutlinedIcon />}
-                        sx={{ minWidth: 72 }}
-                        variant="outlined"
-                      >
-                        삭제
-                      </Button>
+                      suspensionDraft ? (
+                        <Stack direction="row" spacing={1}>
+                          <Button size="small" disabled={suspensionSaving} onClick={cancelSuspensionEdit}>취소</Button>
+                          <Button size="small" variant="contained" startIcon={<SaveOutlinedIcon />}
+                            disabled={suspensionSaving || !suspensionDraft.stopStartDate}
+                            onClick={saveSuspension}>
+                            저장
+                          </Button>
+                        </Stack>
+                      ) : (
+                      <Stack direction="row" spacing={1}>
+                        <Button disabled={!canCreate || !contractNo || deletePeriodHistoryMutation.isPending} onClick={() => {
+                          periodHistoryGridApi.current?.setSortModel([]);
+                          periodHistoryGridApi.current?.setPage(0);
+                          setSuspensionDraft({ id: newSuspensionRowId, focusField: "stopStartDate", ...emptySuspension });
+                        }}
+                          size="small" startIcon={<AddOutlinedIcon />} variant="outlined">
+                          추가
+                        </Button>
+                        <Button
+                          disabled={!canUpdate || !selectedPeriodHistory || deletePeriodHistoryMutation.isPending}
+                          onClick={() => selectedPeriodHistory && editSuspension(selectedPeriodHistory)}
+                          size="small" startIcon={<EditOutlinedIcon />} variant="outlined"
+                        >
+                          수정
+                        </Button>
+                        <Button
+                          color="error"
+                          disabled={!canDelete || !contractNo || !selectedPeriodHistory || deletePeriodHistoryMutation.isPending}
+                          title="기간 정보 변경 이력 삭제"
+                          onClick={() => setPeriodHistoryDeleteTarget(selectedPeriodHistory)}
+                          size="small"
+                          startIcon={<DeleteOutlineOutlinedIcon />}
+                          variant="outlined"
+                        >
+                          삭제
+                        </Button>
+                      </Stack>
+                      )
                     }
                   >
                     <Box
@@ -1765,17 +1734,22 @@ export function WorkOverlapContractDetailDialog({
                         overflow: "hidden",
                       }}
                     >
-                      <EnterpriseDataGrid<WorkOverlapContractPeriodHistoryRecord>
+                      <EnterpriseDataGrid<WorkOverlapSuspension>
+                        apiRef={periodHistoryGridApi}
                         columns={periodHistoryColumns}
                         getRowId={(row) => row.id}
-                        checkboxSelection
+                        checkboxSelection={!suspensionDraft}
                         hideFooterSelectedRowCount
                         loading={
                           periodHistoriesQuery.isLoading ||
                           periodHistoriesQuery.isFetching
                         }
+                        onCellDoubleClick={({ field, row }) => {
+                          const dateColumn = suspensionDateColumns.find(([dateField]) => dateField === field);
+                          if (dateColumn) editSuspension(row, dateColumn[0]);
+                        }}
                         onRowClick={(
-                          params: GridRowParams<WorkOverlapContractPeriodHistoryRecord>,
+                          params: GridRowParams<WorkOverlapSuspension>,
                         ) => {
                           setPeriodHistorySelectionModel({
                             ids: new Set([params.row.id]),
@@ -1786,7 +1760,7 @@ export function WorkOverlapContractDetailDialog({
                         readOnly
                         rowHeight={30}
                         rowSelectionModel={periodHistorySelectionModel}
-                        rows={periodHistoryRows}
+                        rows={visiblePeriodHistoryRows}
                         showPageNumbers
                         showToolbar={false}
                         wrapperMinHeight={{ xs: periodHistoryGridMinHeight, md: "100%" }}
@@ -2132,14 +2106,12 @@ export function WorkOverlapContractDetailDialog({
         onClose={() => setPeriodHistoryDeleteTarget(null)}
         onConfirm={() =>
           periodHistoryDeleteTarget &&
-          deletePeriodHistoryMutation.mutate(periodHistoryDeleteTarget)
+          deletePeriodHistoryMutation.mutate(periodHistoryDeleteTarget, {
+            onError: (error) => showError(error instanceof Error ? error.message : "기간정보 변경이력을 삭제하지 못했습니다."),
+          })
         }
         open={Boolean(periodHistoryDeleteTarget)}
-        targetLabel={
-          periodHistoryDeleteTarget?.periodName ??
-          periodHistoryDeleteTarget?.changeContent ??
-          undefined
-        }
+        targetLabel={periodHistoryDeleteTarget?.rowNo == null ? undefined : String(periodHistoryDeleteTarget.rowNo)}
         title="기간정보 변경이력 삭제"
       />
 
@@ -2178,17 +2150,7 @@ export function WorkOverlapContractDetailDialog({
               (isEdit ? !canUpdate : !canCreate) ||
               !hasContractChanges
             }
-            onClick={() => {
-              const changeReason = periodChangeReason.trim();
-              if (hasPeriodChanges && !changeReason) {
-                showError("기간 변경사유를 입력해 주세요.");
-                return;
-              }
-              onSave({
-                periodChangeReason: hasPeriodChanges ? changeReason : null,
-                record: draft,
-              });
-            }}
+            onClick={() => onSave({ record: draft })}
             startIcon={<SaveOutlinedIcon />}
             variant="contained"
           >

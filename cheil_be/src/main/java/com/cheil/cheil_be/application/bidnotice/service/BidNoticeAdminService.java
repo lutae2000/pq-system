@@ -1,6 +1,9 @@
 package com.cheil.cheil_be.application.bidnotice.service;
 
 import com.cheil.cheil_be.application.common.validation.InputValues;
+import com.cheil.cheil_be.application.bidnotice.model.SubmissionStatClient;
+import com.cheil.cheil_be.application.bidnotice.port.out.SubmissionStatClientRepository;
+import java.util.Objects;
 
 import static com.cheil.cheil_be.application.common.validation.InputValues.requiredPositive;
 import static com.cheil.cheil_be.common.text.StringValues.optional;
@@ -19,6 +22,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import com.cheil.cheil_be.application.common.exception.ApplicationException;
+import com.cheil.cheil_be.application.common.port.out.AuthenticatedAccountPort;
 import com.cheil.cheil_be.application.common.port.out.CurrentActorPort;
 import com.cheil.cheil_be.common.text.StringValues;
 import com.cheil.cheil_be.application.bidnotice.port.in.BidNoticeSearchCondition;
@@ -41,13 +45,15 @@ public class BidNoticeAdminService implements BidNoticeAdminUseCase {
     private static final int AUDIT_ID_MAX_LENGTH = 100;
 
     private final BidNoticeRepository bidNoticeRepository;
+    private final SubmissionStatClientRepository submissionStatClientRepository;
     private final BidNoticeAttachmentRepository bidNoticeAttachmentRepository;
     private final CurrentActorPort currentActorPort;
+    private final AuthenticatedAccountPort authenticatedAccount;
     private final Clock clock;
 
     @Transactional(readOnly = true)
     public Page<BidNoticeListRow> findAll(BidNoticeSearchCondition condition, Pageable pageable) {
-        return bidNoticeRepository.findAll(condition, pageable);
+        return bidNoticeRepository.findAll(condition, pageable, authenticatedAccount.authenticatedEmployeeNo().orElse(null));
     }
 
     @Transactional(readOnly = true)
@@ -141,6 +147,7 @@ public class BidNoticeAdminService implements BidNoticeAdminUseCase {
                 StringValues.normalize(command.tpPassYn()),
                 StringValues.normalize(command.primeContractor()),
                 StringValues.normalize(command.remark()),
+                resolveSubmissionStatClientCode(command.submissionStatClientCode(), existing),
                 normalizeYn(command.refmatYn()),
                 optional(command.g2bBidNtceNo(), existing == null ? null : existing.g2bBidNtceNo()),
                 optional(command.g2bBidNtceOrd(), existing == null ? null : existing.g2bBidNtceOrd()),
@@ -149,6 +156,19 @@ public class BidNoticeAdminService implements BidNoticeAdminUseCase {
         );
         validateLengths(normalized);
         return normalized;
+    }
+
+    private String resolveSubmissionStatClientCode(String requestedCode, BidNotice existing) {
+        String currentCode = existing == null ? null : existing.submissionStatClientCode();
+        // An omitted field preserves the mapping for older clients. A blank value clears it.
+        if (requestedCode == null) {
+            return currentCode;
+        }
+        String code = InputValues.optionalText(requestedCode, SubmissionStatClient.CODE_MAX_LENGTH, "제출현황 통계 발주처 코드");
+        if (code != null && !Objects.equals(code, currentCode) && !submissionStatClientRepository.reserveEnabledCode(code)) {
+            throw ApplicationException.badRequest("사용 중인 제출현황 통계 발주처를 선택해 주세요.");
+        }
+        return code;
     }
 
     private String normalizeYn(String value) {
@@ -215,6 +235,7 @@ public class BidNoticeAdminService implements BidNoticeAdminUseCase {
                 normalized.tpPassYn(),
                 normalized.primeContractor(),
                 normalized.remark(),
+                normalized.submissionStatClientCode(),
                 normalized.refmatYn(),
                 normalized.g2bBidNtceNo(),
                 normalized.g2bBidNtceOrd(),
@@ -256,6 +277,7 @@ public class BidNoticeAdminService implements BidNoticeAdminUseCase {
             String tpPassYn,
             String primeContractor,
             String remark,
+            String submissionStatClientCode,
             String refmatYn,
             String g2bBidNtceNo,
             String g2bBidNtceOrd,

@@ -49,13 +49,22 @@ public class WorkOverlapContractEntity extends AuditEntity {
     @Column(name = "management_service_complete_date", length = 8)
     private String managementServiceCompleteDate;
 
-    @Column(name = "construction_stop_from_date", length = 8)
+    @org.hibernate.annotations.Formula("""
+            (SELECT h.stop_start_date FROM work_overlap_contract_period_histories h
+             WHERE h.contract_no = contract_no ORDER BY h.row_no DESC LIMIT 1)
+            """)
     private String constructionStopFromDate;
 
-    @Column(name = "construction_stop_to_date", length = 8)
+    @org.hibernate.annotations.Formula("""
+            (SELECT h.stop_end_date FROM work_overlap_contract_period_histories h
+             WHERE h.contract_no = contract_no ORDER BY h.row_no DESC LIMIT 1)
+            """)
     private String constructionStopToDate;
 
-    @Column(name = "restart_date", length = 8)
+    @org.hibernate.annotations.Formula("""
+            (SELECT h.restart_date FROM work_overlap_contract_period_histories h
+             WHERE h.contract_no = contract_no ORDER BY h.row_no DESC LIMIT 1)
+            """)
     private String restartDate;
 
     @Column(name = "contract_amount", precision = 18)
@@ -93,9 +102,6 @@ public class WorkOverlapContractEntity extends AuditEntity {
         constructionStartDate = request.constructionStartDate();
         constructionCompleteDate = request.constructionCompleteDate();
         managementServiceCompleteDate = request.managementServiceCompleteDate();
-        constructionStopFromDate = request.constructionStopFromDate();
-        constructionStopToDate = request.constructionStopToDate();
-        restartDate = request.restartDate();
         contractAmount = request.contractAmount();
         shareAmount = request.shareAmount();
         jointContractRatio = request.jointContractRatio();
@@ -105,7 +111,7 @@ public class WorkOverlapContractEntity extends AuditEntity {
         remark = request.remark();
     }
 
-    public WorkOverlapContractResponse toResponse() {
+    public WorkOverlapContractResponse toResponse(Integer remainDate) {
         return new WorkOverlapContractResponse(
                 contractNo,
                 serviceType,
@@ -129,7 +135,8 @@ public class WorkOverlapContractEntity extends AuditEntity {
                 createdAt == null ? null : createdAt.toString(),
                 createdId,
                 lastChangedAt == null ? null : lastChangedAt.toString(),
-                lastChangedId
+                lastChangedId,
+                remainDate
         );
     }
 }

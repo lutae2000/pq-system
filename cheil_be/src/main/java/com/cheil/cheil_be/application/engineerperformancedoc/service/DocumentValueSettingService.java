@@ -37,6 +37,12 @@ public class DocumentValueSettingService implements DocumentValueSettingUseCase 
     }
 
     @Override
+    @Transactional(readOnly = true)
+    public List<Long> findBidSeqsWorkedByCurrentActor() {
+        return repository.findBidSeqsWorkedBy(AuditActorResolver.resolve());
+    }
+
+    @Override
     @Transactional
     public DocumentValueSetting save(SaveDocumentValueSettingCommand command) {
         if (command == null) {

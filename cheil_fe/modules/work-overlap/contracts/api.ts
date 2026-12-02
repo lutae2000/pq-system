@@ -18,6 +18,7 @@ export type WorkOverlapContractRecord = {
   constructionStopFromDate: string | null;
   constructionStopToDate: string | null;
   restartDate: string | null;
+  remainDate?: number | null;
   contractAmount: number | null;
   shareAmount: number | null;
   jointContractRatio?: string | null;
@@ -75,9 +76,8 @@ export type WorkOverlapContractSummaryResponse = {
 export type WorkOverlapContractRequest = Omit<
   WorkOverlapContractRecord,
   "contractNo" | "createdAt" | "createdId" | "lastChangedAt" | "lastChangedId"
-> & {
-  periodChangeReason: string | null;
-};
+  | "constructionStopFromDate" | "constructionStopToDate" | "restartDate" | "remainDate"
+>;
 
 export type WorkOverlapContractEngineerRecord = {
   isNew?: boolean;
@@ -134,15 +134,34 @@ export type WorkOverlapContractEngineerHistoryRecord = {
   changeContent: string | null;
 };
 
-export type WorkOverlapContractPeriodHistoryRecord = {
-  id: number;
-  changedAt: string | null;
-  periodName: string | null;
-  beforeValue: string | null;
-  afterValue: string | null;
-  changeContent: string | null;
-  changeReason: string | null;
+export type WorkOverlapSuspensionInput = {
+  stopStartDate: string;
+  stopEndDate: string | null;
+  restartDate: string | null;
 };
+
+export type WorkOverlapSuspension = Omit<WorkOverlapSuspensionInput, "stopStartDate"> & {
+  id: number;
+  rowNo: number | null;
+  stopStartDate: string | null;
+};
+
+const suspensionsPath = (contractNo: string) =>
+  `${WORK_OVERLAP_CONTRACTS_API}/${encodeURIComponent(contractNo)}/suspensions`;
+
+export function listWorkOverlapSuspensions(contractNo: string) {
+  return apiRequest(apiClient.get<WorkOverlapSuspension[]>(suspensionsPath(contractNo)), "공사 중지 이력을 불러오지 못했습니다.");
+}
+
+export function saveWorkOverlapSuspension(contractNo: string, input: WorkOverlapSuspensionInput, id?: number) {
+  const path = suspensionsPath(contractNo);
+  return apiRequest(id === undefined ? apiClient.post(path, input) : apiClient.put(`${path}/${id}`, input),
+    "공사 중지 이력을 저장하지 못했습니다.");
+}
+
+export function deleteWorkOverlapSuspension(contractNo: string, id: number) {
+  return apiRequest(apiClient.delete(`${suspensionsPath(contractNo)}/${id}`), "공사 중지 이력을 삭제하지 못했습니다.");
+}
 
 export type WorkOverlapContractEngineerCandidate = {
   engineerId: string;
@@ -239,6 +258,17 @@ export async function getWorkOverlapContract(
   );
 }
 
+export function getWorkOverlapRemainingDays(params: {
+  contractNo?: string;
+  constructionCompleteDate?: string;
+  managementServiceCompleteDate?: string;
+}) {
+  return apiRequest(
+    apiClient.get<{ remainDate: number | null }>(`${WORK_OVERLAP_CONTRACTS_API}/remaining-days`, { params }),
+    "잔여일을 계산하지 못했습니다.",
+  );
+}
+
 export async function createWorkOverlapContract(
   requestBody: WorkOverlapContractRequest,
 ): Promise<WorkOverlapContractRecord> {
@@ -297,17 +327,6 @@ export async function listWorkOverlapContractEngineerHistories(
   );
 }
 
-export async function listWorkOverlapContractPeriodHistories(
-  contractNo: string,
-): Promise<WorkOverlapContractPeriodHistoryRecord[]> {
-  return apiRequest(
-    apiClient.get<WorkOverlapContractPeriodHistoryRecord[]>(
-      `${WORK_OVERLAP_CONTRACTS_API}/${encodeURIComponent(contractNo)}/period-histories`,
-    ),
-    "기간정보 변경이력을 불러오지 못했습니다.",
-  );
-}
-
 export async function deleteWorkOverlapContractEngineerHistory(
   contractNo: string,
   historyId: number,
@@ -317,18 +336,6 @@ export async function deleteWorkOverlapContractEngineerHistory(
       `${WORK_OVERLAP_CONTRACTS_API}/${encodeURIComponent(contractNo)}/engineer-histories/${encodeURIComponent(historyId)}`,
     ),
     "참여기술인 변경이력을 삭제하지 못했습니다.",
-  );
-}
-
-export async function deleteWorkOverlapContractPeriodHistory(
-  contractNo: string,
-  historyId: number,
-): Promise<void> {
-  await apiRequest(
-    apiClient.delete(
-      `${WORK_OVERLAP_CONTRACTS_API}/${encodeURIComponent(contractNo)}/period-histories/${encodeURIComponent(historyId)}`,
-    ),
-    "기간정보 변경이력을 삭제하지 못했습니다.",
   );
 }
 

@@ -1,5 +1,9 @@
 package com.cheil.cheil_be.adapter.out.persistence.workoverlap.docs;
 
+import static com.cheil.cheil_be.adapter.out.persistence.workoverlap.WorkOverlapContractEligibilitySql.LATEST_SUSPENSION;
+import static com.cheil.cheil_be.adapter.out.persistence.workoverlap.WorkOverlapContractEligibilitySql.REMAINING_DAYS;
+import static com.cheil.cheil_be.adapter.out.persistence.workoverlap.WorkOverlapContractEligibilitySql.SELECTION_FIELDS;
+
 import com.cheil.cheil_be.application.workoverlap.docs.model.WorkOverlapDocumentContract;
 import com.cheil.cheil_be.application.workoverlap.docs.model.WorkOverlapDocumentContractRow;
 import com.cheil.cheil_be.application.workoverlap.docs.port.out.WorkOverlapDocumentContractQueryRepository;
@@ -39,9 +43,9 @@ public class WorkOverlapDocumentContractQueryRepositoryAdapter
                                contract.construction_start_date,
                                contract.construction_complete_date,
                                contract.management_service_complete_date,
-                               contract.construction_stop_from_date,
-                               contract.construction_stop_to_date,
-                               contract.restart_date,
+                               suspension.stop_start_date AS construction_stop_from_date,
+                               suspension.stop_end_date AS construction_stop_to_date,
+                               suspension.restart_date AS restart_date,
                                contract.contract_amount,
                                contract.share_amount,
                                contract.performance_certification,
@@ -54,19 +58,9 @@ public class WorkOverlapDocumentContractQueryRepositoryAdapter
                                contract.last_changed_id,
                                engineer.participation_type,
                                engineer.pq_target_yn,
-                               CASE
-                                   WHEN contract.construction_complete_date IS NULL THEN NULL
-                                   ELSE to_date(contract.construction_complete_date, 'YYYYMMDD')
-                                        - to_date(:referenceDate, 'YYYYMMDD') + 1
-                               END AS remain_date,
-                               CASE
-                                   WHEN contract.public_contract_yn = false THEN false
-                                   WHEN contract.construction_complete_date IS NULL THEN false
-                                   ELSE to_date(contract.construction_complete_date, 'YYYYMMDD')
-                                        - to_date(:referenceDate, 'YYYYMMDD') + 1 > :remainingDays
-                                        AND contract.service_type = '설계'
-                               END AS check_yn
+                        """ + SELECTION_FIELDS + """
                         FROM work_overlap_contracts contract
+                        """ + LATEST_SUSPENSION + REMAINING_DAYS + """
                         INNER JOIN work_overlap_contract_engineers engineer
                                 ON engineer.contract_no = contract.contract_no
                                AND engineer.engr_id = :engineerId
@@ -109,9 +103,9 @@ public class WorkOverlapDocumentContractQueryRepositoryAdapter
                                contract.construction_start_date,
                                contract.construction_complete_date,
                                contract.management_service_complete_date,
-                               contract.construction_stop_from_date,
-                               contract.construction_stop_to_date,
-                               contract.restart_date,
+                               suspension.stop_start_date AS construction_stop_from_date,
+                               suspension.stop_end_date AS construction_stop_to_date,
+                               suspension.restart_date AS restart_date,
                                contract.contract_amount,
                                contract.share_amount,
                                contract.performance_certification,
@@ -124,21 +118,11 @@ public class WorkOverlapDocumentContractQueryRepositoryAdapter
                                contract.last_changed_id,
                                NULL::VARCHAR AS participation_type,
                                NULL::BOOLEAN AS pq_target_yn,
-                               CASE
-                                   WHEN contract.construction_complete_date IS NULL THEN NULL
-                                   ELSE to_date(contract.construction_complete_date, 'YYYYMMDD')
-                                        - to_date(:referenceDate, 'YYYYMMDD') + 1
-                               END AS remain_date,
-                               CASE
-                                   WHEN contract.public_contract_yn = false THEN false
-                                   WHEN contract.construction_complete_date IS NULL THEN false
-                                   ELSE to_date(contract.construction_complete_date, 'YYYYMMDD')
-                                        - to_date(:referenceDate, 'YYYYMMDD') + 1 > :remainingDays
-                                        AND contract.service_type = '설계'
-                               END AS check_yn
+                        """ + SELECTION_FIELDS + """
                         FROM work_overlap_document_targets target
                         LEFT JOIN work_overlap_contracts contract
                           ON target.contract_no = contract.contract_no
+                        """ + LATEST_SUSPENSION + REMAINING_DAYS + """
                         WHERE target.engr_id = :engineerId
                           AND target.work_duty_id = :workDutyId
                           AND target.bid_seq = :bidSeq

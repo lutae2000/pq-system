@@ -118,6 +118,7 @@ const emptyBidNoticeRecord = (): BidNoticeRecord => ({
   department: "",
   departmentName: "",
   draftNote: "",
+  submissionStatClientCode: "",
   electronicVendor: "",
   endDate: "",
   estimateAmount: 0,
@@ -151,6 +152,7 @@ const emptyBidNoticeRecord = (): BidNoticeRecord => ({
 
 const toBidNoticeRecord = (item: BidNoticeApiRecord): BidNoticeRecord => ({
   ...emptyBidNoticeRecord(),
+  submissionStatClientCode: item.submissionStatClientCode ?? "",
   bidDate: item.bidDate ?? "",
   interviewDate: item.interviewDate ?? "",
   bidMethod: item.bidMethod ?? "",

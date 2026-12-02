@@ -122,7 +122,7 @@ const sectionColumns: Record<
     { field: "deptname", headerName: "참여부서", minWidth: 140 },
     { field: "grade", headerName: "참여직급", minWidth: 110 },
     { field: "duty", headerName: "업무", minWidth: 150 },
-    { field: "returnyn", headerName: "복귀", minWidth: 80 },
+    { field: "returnyn", headerName: "신고", minWidth: 80 },
     { field: "joinyn", headerName: "참여", minWidth: 80 },
     { field: "remark", headerName: "비고", minWidth: 280 },
   ],

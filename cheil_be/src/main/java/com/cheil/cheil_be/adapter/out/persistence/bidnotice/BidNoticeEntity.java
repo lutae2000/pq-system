@@ -121,6 +121,9 @@ class BidNoticeEntity {
     @Column(name = "remark", length = 2000)
     private String remark;
 
+    @Column(name = "submission_stat_client_code", length = 50)
+    private String submissionStatClientCode;
+
     @Column(name = "refmat_yn", length = 1)
     private String refmatYn;
 
@@ -173,6 +176,7 @@ class BidNoticeEntity {
                 .tpPassYn(bidNotice.tpPassYn())
                 .primeContractor(bidNotice.primeContractor())
                 .remark(bidNotice.remark())
+                .submissionStatClientCode(bidNotice.submissionStatClientCode())
                 .refmatYn(bidNotice.refmatYn())
                 .g2bBidNtceNo(bidNotice.g2bBidNtceNo())
                 .g2bBidNtceOrd(bidNotice.g2bBidNtceOrd())
@@ -212,6 +216,7 @@ class BidNoticeEntity {
         tpPassYn = bidNotice.tpPassYn();
         primeContractor = bidNotice.primeContractor();
         remark = bidNotice.remark();
+        submissionStatClientCode = bidNotice.submissionStatClientCode();
         refmatYn = bidNotice.refmatYn();
         g2bBidNtceNo = bidNotice.g2bBidNtceNo();
         g2bBidNtceOrd = bidNotice.g2bBidNtceOrd();
@@ -252,6 +257,7 @@ class BidNoticeEntity {
                 tpPassYn,
                 primeContractor,
                 remark,
+                submissionStatClientCode,
                 refmatYn,
                 g2bBidNtceNo,
                 g2bBidNtceOrd,

@@ -467,6 +467,7 @@ function createEmptyEngineerProfile(nextId: string, filters: EngineerFilterState
       address: "",
       hometown: "",
       age: 0,
+      gender: "M",
       birthDate: "",
       educationException: false,
       educationGrade: "",
@@ -2207,7 +2208,7 @@ export function EngineerPersonalInfoPage() {
                 <Divider sx={{ my: 2 }} />
 
                 <Grid container spacing={1.5}>
-                  <Grid size={{ xs: 12, sm: 4 }}>
+                  <Grid size={{ xs: 12, sm: 3 }}>
                     <TextField
                       fullWidth
                       label="성명"
@@ -2217,7 +2218,7 @@ export function EngineerPersonalInfoPage() {
                       onChange={(event) => updateSelectedEngineerSummaryField("name", event.target.value)}
                     />
                   </Grid>
-                  <Grid size={{ xs: 12, sm: 4 }}>
+                  <Grid size={{ xs: 12, sm: 3 }}>
                     <DateInput
                       fullWidth
                       label="생일"
@@ -2227,7 +2228,7 @@ export function EngineerPersonalInfoPage() {
                       onChange={(value) => updateSelectedEngineerDetailField("birthDate", value)}
                     />
                   </Grid>
-                  <Grid size={{ xs: 12, sm: 4 }}>
+                  <Grid size={{ xs: 12, sm: 3 }}>
                     <TextField
                       fullWidth
                       label="나이"
@@ -2237,7 +2238,15 @@ export function EngineerPersonalInfoPage() {
                       slotProps={{ input: { readOnly: true } }}
                     />
                   </Grid>
-                  <Grid size={{ xs: 12, sm: 4 }}>
+                  <Grid size={{ xs: 12, sm: 3 }}>
+                    <TextField select fullWidth label="성별" size="small" sx={fieldSx}
+                      value={selectedEngineer?.detail.gender || (selectedEngineer?.summary.isNew ? "M" : "")}
+                      onChange={(event) => updateSelectedEngineerDetailField("gender", event.target.value as "M" | "F")}>
+                      <MenuItem value="M">남성</MenuItem>
+                      <MenuItem value="F">여성</MenuItem>
+                    </TextField>
+                  </Grid>
+                  <Grid size={{ xs: 12, sm: 3 }}>
                     <TextField
                       fullWidth
                       label="사번"
@@ -2249,7 +2258,7 @@ export function EngineerPersonalInfoPage() {
                       onChange={(event) => updateSelectedEngineerSummaryField("employeeNo", event.target.value)}
                     />
                   </Grid>
-                  <Grid size={{ xs: 12, sm: 4 }}>
+                  <Grid size={{ xs: 12, sm: 3 }}>
                     <TextField
                       fullWidth
                       label="부서"
@@ -2259,7 +2268,7 @@ export function EngineerPersonalInfoPage() {
                       onChange={(event) => updateSelectedEngineerSummaryField("department", event.target.value)}
                     />
                   </Grid>
-                  <Grid size={{ xs: 12, sm: 4 }}>
+                  <Grid size={{ xs: 12, sm: 3 }}>
                     <TextField
                       fullWidth
                       label="직위"
@@ -2269,27 +2278,17 @@ export function EngineerPersonalInfoPage() {
                       onChange={(event) => updateSelectedEngineerSummaryField("position", event.target.value)}
                     />
                   </Grid>
-                  <Grid size={{ xs: 12, sm: 2 }}>
-                    <FormControlLabel
-                      control={
-                        <Switch
-                          checked={Boolean(selectedEngineer?.detail.educationException)}
-                          onChange={(event) => updateSelectedEngineerDetailField("educationException", event.target.checked)}
-                        />
-                      }
-                      label="교육예외"
-                    />
-                  </Grid>
-                  <Grid size={{ xs: 12, sm: 2 }}>
-                    <FormControlLabel
-                      control={
-                        <Switch
-                          checked={Boolean(selectedEngineer?.detail.retired)}
-                          onChange={(event) => updateSelectedEngineerRetired(event.target.checked)}
-                        />
-                      }
-                      label="퇴직"
-                    />
+                  <Grid size={{ xs: 12 }}>
+                    <Stack direction="row" spacing={2} sx={{ alignItems: "center" }}>
+                      <FormControlLabel
+                        control={<Switch checked={Boolean(selectedEngineer?.detail.educationException)} onChange={(event) => updateSelectedEngineerDetailField("educationException", event.target.checked)} />}
+                        label="교육 예외"
+                      />
+                      <FormControlLabel
+                        control={<Switch checked={Boolean(selectedEngineer?.detail.retired)} onChange={(event) => updateSelectedEngineerRetired(event.target.checked)} />}
+                        label="퇴직"
+                      />
+                    </Stack>
                   </Grid>
                   <Grid size={{ xs: 12 }}>
                     <Divider sx={{ my: 1 }} />

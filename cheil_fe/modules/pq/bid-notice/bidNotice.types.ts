@@ -36,6 +36,7 @@ export type BidNoticeRecord = {
   department: Department;
   departmentName: string;
   draftNote: string;
+  submissionStatClientCode: string;
   electronicVendor: string;
   endDate: string;
   estimateAmount: number;

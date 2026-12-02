@@ -9,6 +9,7 @@ import {
 } from "@/modules/work-overlap/contracts/api";
 import type { WorkOverlapContractSavePayload } from "@/modules/work-overlap/contracts/WorkOverlapContractDetailDialog";
 import { workOverlapContractQueryKeys } from "@/modules/work-overlap/contracts/application/queryKeys";
+import { invalidateOverlapEligibility } from "./invalidateOverlapEligibility";
 
 export function useWorkOverlapContractMutations({
   canCreate,
@@ -24,11 +25,14 @@ export function useWorkOverlapContractMutations({
   canUpdate: boolean;
   onDeleted: () => void;
   onError: (error: unknown, fallback: string) => void;
-  onSaved: () => void;
+  onSaved: (record: WorkOverlapContractRecord) => void;
   toRequest: (payload: WorkOverlapContractSavePayload) => WorkOverlapContractRequest;
 }) {
   const queryClient = useQueryClient();
-  const invalidate = () => queryClient.invalidateQueries({ queryKey: workOverlapContractQueryKeys.all });
+  const invalidate = () => Promise.all([
+    queryClient.invalidateQueries({ queryKey: workOverlapContractQueryKeys.all }),
+    invalidateOverlapEligibility(queryClient),
+  ]);
   const saveMutation = useMutation({
     mutationFn: (payload: WorkOverlapContractSavePayload) => {
       const request = toRequest(payload);
@@ -40,7 +44,11 @@ export function useWorkOverlapContractMutations({
       if (!canCreate) throw new Error("계약 등록 권한이 없습니다.");
       return createWorkOverlapContract(request);
     },
-    onSuccess: () => { onSaved(); void invalidate(); },
+    onSuccess: (record) => {
+      queryClient.setQueryData(workOverlapContractQueryKeys.detail(record.contractNo), record);
+      onSaved(record);
+      void invalidate();
+    },
     onError: (error) => onError(error, "저장에 실패했습니다."),
   });
   const deleteMutation = useMutation({

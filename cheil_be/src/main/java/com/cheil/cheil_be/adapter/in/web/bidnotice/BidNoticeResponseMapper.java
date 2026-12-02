@@ -87,15 +87,15 @@ public class BidNoticeResponseMapper {
     public BidNoticeResponse toResponse(BidNotice bidNotice, BidNoticeResponseLookup lookup) {
         return toResponse(bidNotice, lookup,
                 labelOf(lookup.departmentLabels(), bidNotice.departmentCode()),
-                orderClientName(lookup.clientLabels(), bidNotice));
+                orderClientName(lookup.clientLabels(), bidNotice), false);
     }
 
     public BidNoticeResponse toResponse(BidNoticeListRow row, BidNoticeResponseLookup lookup) {
-        return toResponse(row.bidNotice(), lookup, row.departmentName(), row.orderClientName());
+        return toResponse(row.bidNotice(), lookup, row.departmentName(), row.orderClientName(), row.workedByCurrentUser());
     }
 
     private BidNoticeResponse toResponse(BidNotice bidNotice, BidNoticeResponseLookup lookup,
-                                         String departmentName, String orderClientName) {
+                                         String departmentName, String orderClientName, boolean workedByCurrentUser) {
         return BidNoticeResponse.from(bidNotice, new BidNoticeLabels(
                 departmentName,
                 orderClientName,
@@ -107,7 +107,7 @@ public class BidNoticeResponseMapper {
                 labelOf(lookup.commonCodeLabels(), BUSINESS_SCOPE_GROUP, bidNotice.scopeOfWorkCode()),
                 bidNotice.bidSuccessYn(),
                 labelOf(lookup.commonCodeLabels(), FINAL_PARTICIPATION_GROUP, bidNotice.participateYn())
-        ));
+        ), workedByCurrentUser);
     }
 
     private static <T> Map<String, String> toLabelMap(List<T> items, Function<T, String> keyExtractor, Function<T, String> labelExtractor) {

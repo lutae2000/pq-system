@@ -233,10 +233,10 @@ class BidNoticeControllerRestDocsTest {
                 LocalDateTime.of(2026, 6, 20, 9, 0), "FAK", LocalDateTime.of(2026, 7, 1, 10, 0), LocalDate.of(2026, 7, 2),
                 "Y", "150801", LocalDate.of(2026, 6, 19), "150801", "Y", "CA",
                 LocalDateTime.of(2026, 6, 20, 10, 0), LocalDateTime.of(2026, 6, 30, 18, 0),
-                "DA", "T2A", null, null, null, "Y", "Prime contractor", "Remark", "Y", "G2B-123", "1",
+                "DA", "T2A", null, null, null, "Y", "Prime contractor", "Remark", "STAT-01", "Y", "G2B-123", "1",
                 java.time.Instant.parse("2026-06-18T00:00:00Z"), "system",
                 java.time.Instant.parse("2026-06-18T00:00:00Z"), "system");
-        BidNoticeListRow row = new BidNoticeListRow(bidNotice, "Client name", "Department name");
+        BidNoticeListRow row = new BidNoticeListRow(bidNotice, "Client name", "Department name", false);
         when(bidNoticeAdminUseCase.findDetailByBidSeq(20261072L)).thenReturn(row);
         when(bidNoticeResponseMapper.toResponse(row, null)).thenReturn(response());
 
@@ -283,6 +283,7 @@ class BidNoticeControllerRestDocsTest {
                                 fieldWithPath("tpPassYn").description("Technical proposal pass flag."),
                                 fieldWithPath("primeContractor").description("Prime contractor."),
                                 fieldWithPath("remark").description("Remark."),
+                                fieldWithPath("submissionStatClientCode").description("Submission statistics client code, if assigned.").optional(),
                                 fieldWithPath("refmatYn").description("Reference material flag."),
                                 fieldWithPath("g2bBidNtceNo").description("G2B bid notice number."),
                                 fieldWithPath("g2bBidNtceOrd").description("G2B bid notice order."),
@@ -293,7 +294,8 @@ class BidNoticeControllerRestDocsTest {
                                 fieldWithPath("createdAt").description("Created timestamp."),
                                 fieldWithPath("createdId").description("Created user."),
                                 fieldWithPath("lastChangedAt").description("Last changed timestamp."),
-                                fieldWithPath("lastChangedId").description("Last changed user.")
+                                fieldWithPath("lastChangedId").description("Last changed user."),
+                                fieldWithPath("workedByCurrentUser").description("Whether the current user created or last updated a document value setting for this notice.")
                         )
                 ));
     }
@@ -304,7 +306,7 @@ class BidNoticeControllerRestDocsTest {
                 LocalDateTime.of(2026, 6, 20, 9, 0), "FAK", "Ordering", LocalDateTime.of(2026, 7, 1, 10, 0), LocalDate.of(2026, 7, 2),
                 "Y", "Success", "150801", LocalDate.of(2026, 6, 19), "150801", "Y", "Yes", "CA", "Construction",
                 LocalDateTime.of(2026, 6, 20, 10, 0), LocalDateTime.of(2026, 6, 30, 18, 0), "DA", "Road",
-                "T2A", "Construction management", null, null, null, "Y", "Prime contractor", "Remark", "Y", "G2B-123", "1",
-                "Department", "Client", "Bid type", "Bid method", null, "system", null, null);
+                "T2A", "Construction management", null, null, null, "Y", "Prime contractor", "Remark", "STAT-01", "Y", "G2B-123", "1",
+                "Department", "Client", "Bid type", "Bid method", null, "system", null, null, false);
     }
 }

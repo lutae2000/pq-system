@@ -8,5 +8,7 @@ public interface DocumentValueSettingUseCase {
 
     List<DocumentValueSetting> findByBidSeq(Long bidSeq);
 
+    List<Long> findBidSeqsWorkedByCurrentActor();
+
     DocumentValueSetting save(SaveDocumentValueSettingCommand command);
 }

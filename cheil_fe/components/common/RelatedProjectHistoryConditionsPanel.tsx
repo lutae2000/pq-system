@@ -1,4 +1,4 @@
-"use client";
+﻿"use client";
 
 import SearchOutlinedIcon from "@mui/icons-material/SearchOutlined";
 import { Box, Button, Chip, Typography } from "@mui/material";
@@ -13,8 +13,8 @@ import {
 } from "@/modules/pq/pq-participating-engineers/application/useRelatedProjectHistoryConditions";
 import type { PqParticipatingEngineerProjectHistoryCondition, RelatedProjectHistoryCondition } from "@/modules/pq/pq-participating-engineers/domain/projectHistoryCondition";
 
-const RelatedProjectHistoryConditionDialog = dynamic(
-  () => import("@/modules/pq/pq-participating-engineers/RelatedProjectHistoryConditionDialog").then((module) => module.RelatedProjectHistoryConditionDialog),
+const PqProjectHistoryConditionsDialog = dynamic(
+  () => import("@/modules/pq/pq-participating-engineers/PqProjectHistoryConditionsDialog").then((module) => module.PqProjectHistoryConditionsDialog),
   { ssr: false },
 );
 
@@ -129,7 +129,7 @@ function ConditionSettings({
       </Box>
 
       {openedConditions && (
-        <RelatedProjectHistoryConditionDialog
+        <PqProjectHistoryConditionsDialog
           applyLoading={applying}
           disabled={conditionDisabled || applying}
           onApply={handleApply}
@@ -143,3 +143,5 @@ function ConditionSettings({
     </>
   );
 }
+
+

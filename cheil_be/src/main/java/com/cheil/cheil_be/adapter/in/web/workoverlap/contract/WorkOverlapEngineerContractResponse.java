@@ -1,5 +1,6 @@
 package com.cheil.cheil_be.adapter.in.web.workoverlap.contract;
 
+import com.cheil.cheil_be.application.workoverlap.contract.model.WorkOverlapEngineerContract;
 import java.math.BigDecimal;
 
 public record WorkOverlapEngineerContractResponse(
@@ -33,4 +34,37 @@ public record WorkOverlapEngineerContractResponse(
         String afterEngineerId,
         Boolean engineerHistoryYn
 ) {
+    static WorkOverlapEngineerContractResponse from(WorkOverlapEngineerContract contract) {
+        return new WorkOverlapEngineerContractResponse(
+                contract.contractNo(),
+                contract.serviceType(),
+                contract.clientName(),
+                contract.supervisingDepartmentCode(),
+                contract.publicContractYn(),
+                contract.serviceName(),
+                contract.constructionStartDate(),
+                contract.constructionCompleteDate(),
+                contract.managementServiceCompleteDate(),
+                contract.constructionStopFromDate(),
+                contract.constructionStopToDate(),
+                contract.restartDate(),
+                contract.contractAmount(),
+                contract.shareAmount(),
+                contract.performanceCertification(),
+                contract.participateListDocument(),
+                contract.cemsConfirm(),
+                contract.remark(),
+                contract.createdAt(),
+                contract.createdId(),
+                contract.lastChangedAt(),
+                contract.lastChangedId(),
+                contract.participationType(),
+                contract.pqTargetYn(),
+                contract.remainDate(),
+                contract.checkYn(),
+                contract.beforeEngineerId(),
+                contract.afterEngineerId(),
+                contract.engineerHistoryYn()
+        );
+    }
 }

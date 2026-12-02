@@ -18,7 +18,8 @@ import org.springframework.jdbc.core.simple.JdbcClient;
 
 class WorkOverlapContractServiceTest {
     private final WorkOverlapContractJpaRepository repository = mock(WorkOverlapContractJpaRepository.class);
-    private final WorkOverlapContractService service = new WorkOverlapContractService(repository, mock(JdbcClient.class));
+    private final WorkOverlapContractService service = new WorkOverlapContractService(
+            repository, mock(JdbcClient.class), mock(WorkOverlapRemainingDaysService.class));
 
     @Test
     void appliesDefaultSortToUnsortedRequests() {

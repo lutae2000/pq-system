@@ -45,12 +45,14 @@ export type BidNoticeApiRecord = {
   reasonOfAbsenceCode: string | null;
   refmatYn: string | null;
   remark: string | null;
+  submissionStatClientCode?: string | null;
   scopeOfWorkCode: string | null;
   scopeOfWorkLabel?: string | null;
   siteBriefingDate: string | null;
   superDecideEmpno: string | null;
   tpPassYn: string | null;
   tpSubmitDate: string | null;
+  workedByCurrentUser?: boolean;
 };
 
 // 조회/선택 화면에서 사용하는 API 응답 레코드의 호환 별칭이다.
@@ -88,7 +90,7 @@ export type BidNoticeSearchParams = {
   superDecideEmpno: string;
 };
 
-export type BidNoticeUpsertRequest = Omit<BidNoticeApiRecord, "createdAt" | "lastChangedAt">;
+export type BidNoticeUpsertRequest = Omit<BidNoticeApiRecord, "createdAt" | "lastChangedAt" | "workedByCurrentUser">;
 
 const normalizeQueryValue = (value: string | number | null | undefined) => {
   if (value === undefined || value === null || value === "" || value === "All") {

@@ -49,6 +49,7 @@ public record BidNoticeResponse(
         String tpPassYn,
         String primeContractor,
         String remark,
+        String submissionStatClientCode,
         String refmatYn,
         String g2bBidNtceNo,
         String g2bBidNtceOrd,
@@ -59,7 +60,8 @@ public record BidNoticeResponse(
         Instant createdAt,
         String createdId,
         Instant lastChangedAt,
-        String lastChangedId
+        String lastChangedId,
+        boolean workedByCurrentUser
 ) {
 
     static BidNoticeResponse from(BidNotice bidNotice) {
@@ -67,6 +69,10 @@ public record BidNoticeResponse(
     }
 
     static BidNoticeResponse from(BidNotice bidNotice, BidNoticeLabels labels) {
+        return from(bidNotice, labels, false);
+    }
+
+    static BidNoticeResponse from(BidNotice bidNotice, BidNoticeLabels labels, boolean workedByCurrentUser) {
         return new BidNoticeResponse(
                 bidNotice.bidSeq(),
                 bidNotice.departmentCode(),
@@ -103,6 +109,7 @@ public record BidNoticeResponse(
                 bidNotice.tpPassYn(),
                 bidNotice.primeContractor(),
                 bidNotice.remark(),
+                bidNotice.submissionStatClientCode(),
                 bidNotice.refmatYn(),
                 bidNotice.g2bBidNtceNo(),
                 bidNotice.g2bBidNtceOrd(),
@@ -113,7 +120,8 @@ public record BidNoticeResponse(
                 bidNotice.createdAt(),
                 bidNotice.createdId(),
                 bidNotice.lastChangedAt(),
-                bidNotice.lastChangedId()
+                bidNotice.lastChangedId(),
+                workedByCurrentUser
         );
     }
 }

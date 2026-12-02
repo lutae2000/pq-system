@@ -23,6 +23,7 @@ export type EngineerSummary = {
 export type EngineerDetail = {
   address: string;
   age: number;
+  gender: "M" | "F" | "";
   birthDate: string;
   certificationCount: string;
   educationException: boolean;

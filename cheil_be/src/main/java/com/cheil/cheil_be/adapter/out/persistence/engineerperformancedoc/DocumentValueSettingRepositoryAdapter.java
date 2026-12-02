@@ -33,6 +33,12 @@ public class DocumentValueSettingRepositoryAdapter implements DocumentValueSetti
     }
 
     @Override
+    public List<Long> findBidSeqsWorkedBy(String actor) {
+        return jdbcClient.sql("SELECT DISTINCT bid_seq FROM pq_engineer_document_value_settings WHERE created_id = :actor OR last_changed_id = :actor")
+                .param("actor", actor).query(Long.class).list();
+    }
+
+    @Override
     public boolean existsEducation(Long educationId, String engineerId) {
         return exists("pq_engineer_school", educationId, engineerId);
     }

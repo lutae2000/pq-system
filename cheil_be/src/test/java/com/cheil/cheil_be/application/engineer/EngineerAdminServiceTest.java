@@ -117,7 +117,7 @@ class EngineerAdminServiceTest {
     @Test
     void createUsesDatabaseAllocatedIdInsteadOfSubmittedId() {
         EngineerDtos.Basic submitted = new EngineerDtos.Basic(
-                "E0000001", "new-name", "19800101", "planning", "manager",
+                "E0000001", "new-name", "19800101", null, "planning", "manager",
                 "design-grade", "construction-management-grade", false, "N", "design", "construction", " 00123 "
         );
         when(masterRepository.allocateEngineerId()).thenReturn("E0000002");
@@ -155,6 +155,7 @@ class EngineerAdminServiceTest {
                         "ENG-1",
                         "new-name",
                         "19800101",
+                        null,
                         "planning",
                         "manager",
                         "design-grade",
@@ -182,9 +183,9 @@ class EngineerAdminServiceTest {
         when(masterRepository.findById("ENG-1")).thenReturn(Optional.of(master));
         stubEmptyRelatedProfiles("ENG-1");
 
-        var omitted = new EngineerDtos.Basic("ENG-1", "name", null, null, null,
+        var omitted = new EngineerDtos.Basic("ENG-1", "name", null, null, null, null,
                 null, null, false, "N", null, null, null);
-        var blank = new EngineerDtos.Basic("ENG-1", "name", null, null, null,
+        var blank = new EngineerDtos.Basic("ENG-1", "name", null, null, null, null,
                 null, null, false, "N", null, null, "");
 
         assertThat(service.saveBasic("ENG-1", omitted).basic().employeeNo()).isEqualTo("00123");

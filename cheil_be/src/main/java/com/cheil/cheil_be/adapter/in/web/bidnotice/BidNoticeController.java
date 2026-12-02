@@ -1,5 +1,7 @@
 package com.cheil.cheil_be.adapter.in.web.bidnotice;
 
+import jakarta.validation.Valid;
+
 import java.time.LocalDate;
 import java.time.format.DateTimeFormatter;
 import java.util.List;
@@ -110,7 +112,7 @@ public class BidNoticeController {
      * 입찰공고를 신규 등록한다.
      */
     @PostMapping("/pq/bid-notice")
-    public ResponseEntity<BidNoticeResponse> create(@RequestBody BidNoticeRequest request) {
+    public ResponseEntity<BidNoticeResponse> create(@Valid @RequestBody BidNoticeRequest request) {
         return ResponseEntity.ok(bidNoticeResponseMapper.toResponse(bidNoticeAdminUseCase.create(request.toCommand())));
     }
 
@@ -120,7 +122,7 @@ public class BidNoticeController {
     @PutMapping("/pq/bid-notice/{bidSeq}")
     public ResponseEntity<BidNoticeResponse> update(
             @PathVariable Long bidSeq,
-            @RequestBody BidNoticeRequest request
+            @Valid @RequestBody BidNoticeRequest request
     ) {
         return ResponseEntity.ok(bidNoticeResponseMapper.toResponse(bidNoticeAdminUseCase.update(bidSeq, request.toCommand())));
     }

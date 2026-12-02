@@ -105,6 +105,11 @@ public class EngineerPerformanceDocumentController {
                 .toList());
     }
 
+    @GetMapping("/document-value-settings/worked-bid-seqs")
+    public ResponseEntity<List<Long>> listWorkedBidSeqs() {
+        return ResponseEntity.ok(documentValueSettingUseCase.findBidSeqsWorkedByCurrentActor());
+    }
+
     @PutMapping("/document-value-settings")
     public ResponseEntity<EngineerDocumentValueSettingResponse> saveDocumentValueSetting(
             @RequestBody EngineerDocumentValueSettingRequest request

@@ -79,7 +79,7 @@ export function PerformanceHistoryTab({ canRead, engineerId, performanceRefs }: 
       { field: "deptName", headerName: "참여부서", width: 130, align: "center", headerAlign: "center" },
       { field: "grade", headerName: "참여직급", width: 100, headerAlign: "center" },
       { field: "joinYn", headerName: "참여", width: 70, align: "center", headerAlign: "center" },
-      { field: "returnYn", headerName: "복귀", width: 70, align: "center", headerAlign: "center" },
+      { field: "returnYn", headerName: "신고", width: 70, align: "center", headerAlign: "center" },
       { field: "duty", headerName: "업무", width: 120, align: "center", headerAlign: "center" },
       { field: "jobPart", headerName: "직무분야", width: 130, align: "center", headerAlign: "center" },
       { field: "proPart", headerName: "전문분야", width: 130, align: "center", headerAlign: "center" },

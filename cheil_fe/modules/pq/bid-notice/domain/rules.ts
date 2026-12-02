@@ -25,6 +25,7 @@ export const emptyDraft = (): BidNoticeRecord => ({
   department: "",
   departmentName: "",
   draftNote: "",
+  submissionStatClientCode: "",
   electronicVendor: "",
   endDate: "",
   estimateAmount: 0,

@@ -25,6 +25,7 @@ public record WorkOverlapContractResponse(
         String createdAt,
         String createdId,
         String lastChangedAt,
-        String lastChangedId
+        String lastChangedId,
+        Integer remainDate
 ) {
 }

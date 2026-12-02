@@ -1,8 +1,8 @@
-"use client";
+﻿"use client";
 
 import { useCommonCodeLevel3Options } from "@/modules/common/reference/useReferenceOptions";
 import { usePqEngineerPerformanceQuery } from "@/modules/pq/pq-participating-engineers/application/usePqEngineerRelatedQueries";
-import type { RelatedProjectHistoryCondition } from "@/modules/pq/pq-participating-engineers/RelatedProjectHistoryConditionDialog";
+import type { RelatedProjectHistoryCondition } from "@/modules/pq/pq-participating-engineers/PqProjectHistoryConditionsDialog";
 import { PqEngineerPerformanceGrid } from "./PqEngineerPerformanceGrid";
 
 export function PqEngineerPerformanceSearchTab({ canRead, engineerId, conditions, gridHeight }: { canRead: boolean; engineerId: string; conditions: RelatedProjectHistoryCondition[]; gridHeight: number }) {
@@ -22,3 +22,5 @@ export function PqEngineerPerformanceSearchTab({ canRead, engineerId, conditions
     />
   );
 }
+
+

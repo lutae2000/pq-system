@@ -1,7 +1,9 @@
-import type { WorkOverlapContractRecord, WorkOverlapContractRequest } from "@/modules/work-overlap/contracts/api";
+import type { WorkOverlapContractRecord, WorkOverlapContractRequest, WorkOverlapSuspension } from "@/modules/work-overlap/contracts/api";
 import { toDateInputValueFromDigits } from "@/modules/common/formatters";
 
 const text = (value: string | null | undefined) => value ?? "";
+
+export const workOverlapServiceTypeOptions = ["설계", "감리"].map((value) => ({ value, label: value }));
 
 
 export const defaultWorkOverlapContractRecord = (): WorkOverlapContractRecord => ({
@@ -53,24 +55,41 @@ export const normalizeDateInputValue = (value: string | null | undefined) => {
   return normalized.length === 8 ? normalized : null;
 };
 
-const toLocalDate = (dateKey: string) => new Date(
-  Number(dateKey.slice(0, 4)),
-  Number(dateKey.slice(4, 6)) - 1,
-  Number(dateKey.slice(6, 8)),
-);
+export type WorkOverlapContractStatusDates = Pick<WorkOverlapContractRecord,
+  "constructionCompleteDate" | "constructionStopFromDate" | "constructionStopToDate" | "restartDate"
+>;
 
-export const formatRemainingDays = (
-  constructionCompleteDate: string | null | undefined,
+export type SuspensionDates = Pick<WorkOverlapSuspension, "stopStartDate" | "stopEndDate">;
+
+function resolveLatestSuspension(
+  contract: WorkOverlapContractStatusDates,
+  latestSuspension?: SuspensionDates | null,
+) {
+  if (latestSuspension !== undefined) return latestSuspension;
+
+  const { constructionStopFromDate, constructionStopToDate, restartDate } = contract;
+  // Contract responses include the dates from the last saved history row.
+  return constructionStopFromDate || constructionStopToDate || restartDate
+    ? { stopStartDate: constructionStopFromDate, stopEndDate: constructionStopToDate }
+    : null;
+}
+
+export function getWorkOverlapContractStatus(
+  contract: WorkOverlapContractStatusDates,
   referenceDate: string,
-) => {
-  const completeKey = normalizeDateInputValue(constructionCompleteDate);
-  const baseKey = normalizeDateInputValue(referenceDate);
-  if (!completeKey || !baseKey) return "-";
+  latestSuspension?: SuspensionDates | null,
+) {
+  const suspension = resolveLatestSuspension(contract, latestSuspension);
+  const baseKey = normalizeDateInputValue(referenceDate) ?? "";
+  const stopFromKey = normalizeDateInputValue(suspension?.stopStartDate);
+  const stopToKey = normalizeDateInputValue(suspension?.stopEndDate);
+  const completeKey = normalizeDateInputValue(contract.constructionCompleteDate);
 
-  const msPerDay = 24 * 60 * 60 * 1000;
-  const days = Math.round((toLocalDate(completeKey).getTime() - toLocalDate(baseKey).getTime()) / msPerDay);
-  return `${days}일`;
-};
+  if ((stopFromKey || stopToKey) && (!stopFromKey || stopFromKey <= baseKey) && (!stopToKey || baseKey <= stopToKey)) {
+    return "stopped";
+  }
+  return completeKey && baseKey > completeKey ? "completed" : "progress";
+}
 
 export const formatDateText = (value: string | null | undefined) => {
   const formatted = formatDateInputValue(value);
@@ -85,7 +104,6 @@ export const formatPeriodText = (fromDate: string | null | undefined, toDate: st
 
 export const toWorkOverlapContractRequest = (
   draft: WorkOverlapContractRecord,
-  periodChangeReason: string | null = null,
 ): WorkOverlapContractRequest => ({
 
   serviceType: text(draft.serviceType).trim() || null,
@@ -96,9 +114,6 @@ export const toWorkOverlapContractRequest = (
   constructionStartDate: normalizeDateInputValue(draft.constructionStartDate),
   constructionCompleteDate: normalizeDateInputValue(draft.constructionCompleteDate),
   managementServiceCompleteDate: normalizeDateInputValue(draft.managementServiceCompleteDate),
-  constructionStopFromDate: normalizeDateInputValue(draft.constructionStopFromDate),
-  constructionStopToDate: normalizeDateInputValue(draft.constructionStopToDate),
-  restartDate: normalizeDateInputValue(draft.restartDate),
   contractAmount: draft.contractAmount,
   shareAmount: draft.shareAmount,
   jointContractRatio: text(draft.jointContractRatio).trim() || null,
@@ -106,5 +121,4 @@ export const toWorkOverlapContractRequest = (
   participateListDocument: draft.participateListDocument,
   cemsConfirm: draft.cemsConfirm,
   remark: text(draft.remark).trim() || null,
-  periodChangeReason: text(periodChangeReason).trim() || null,
 });

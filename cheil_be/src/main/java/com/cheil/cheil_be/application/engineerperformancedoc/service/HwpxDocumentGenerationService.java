@@ -210,12 +210,19 @@ public class HwpxDocumentGenerationService {
                        c.contract_amount, c.share_amount,
                        c.joint_contract_ratio,
                        c.construction_start_date, c.construction_complete_date,
-                       c.construction_stop_from_date,
+                       suspension.stop_start_date AS construction_stop_from_date,
                        c.management_service_complete_date,
                        w.display_order,
                        c.remark, e.participation_type, e.pq_target_yn
                 FROM work_overlap_document_targets w
                 JOIN work_overlap_contracts c ON c.contract_no = w.contract_no
+                LEFT JOIN LATERAL (
+                    SELECT h.stop_start_date, h.stop_end_date, h.restart_date
+                    FROM work_overlap_contract_period_histories h
+                    WHERE h.contract_no = c.contract_no
+                    ORDER BY h.row_no DESC
+                    LIMIT 1
+                ) suspension ON TRUE
                 LEFT JOIN pq_engineer_master m ON m.engr_id = w.engr_id
                 LEFT JOIN work_overlap_document_engineers de
                        ON de.bid_seq = w.bid_seq AND de.work_duty_id = w.work_duty_id AND de.engr_id = w.engr_id
@@ -341,6 +348,9 @@ public class HwpxDocumentGenerationService {
         || isJointContractRatioAmountField(fieldName)) {
       return formatJointContractRatioWithTotalContract(fieldName, row);
     }
+    if (isJointContractRatioField(fieldName) || "row.jointContractRatio".equals(path)) {
+      return formatJobRatio(row.getOrDefault("row.jointContractRatio", ""));
+    }
     if (isWorkOverlapDatePath(path)) {
       return formatWorkOverlapDate(row.get(path), fieldName);
     }
@@ -356,6 +366,11 @@ public class HwpxDocumentGenerationService {
             ? ""
             : fieldName.replaceAll("[\\s_\\-./()\\[\\]{}:：]", "").toLowerCase(Locale.ROOT);
     return normalized.contains("pq공동지분내역") && normalized.contains("총계약금액");
+  }
+
+  private boolean isJointContractRatioField(String fieldName) {
+    String normalized = fieldName == null ? "" : fieldName.replaceAll("\\s+", "").toLowerCase(Locale.ROOT);
+    return normalized.contains("pq공동지분내역");
   }
 
   private boolean isWorkOverlapDatePath(String path) {

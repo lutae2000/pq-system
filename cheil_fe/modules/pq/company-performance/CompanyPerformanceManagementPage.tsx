@@ -17,6 +17,7 @@ import { useMemo, useState } from "react";
 
 import { EnterpriseDataGrid } from "@/components/common/EnterpriseDataGrid";
 import { ConfirmDeleteDialog } from "@/components/common/ConfirmActionDialog";
+import { NotificationPreferenceButton } from "@/components/common/NotificationPreferenceButton";
 import { AutoCompleteField } from "@/components/common/AutoCompleteField";
 import { DateRangeField } from "@/components/common/DateRangeField";
 import { standardFieldSx } from "@/components/common/FormControls";
@@ -392,7 +393,7 @@ export function CompanyPerformanceManagementPage() {
 
   return (
     <Box>
-      <PageHeader title="회사 실적 관리" />
+      <PageHeader title="회사 실적 관리" action={<NotificationPreferenceButton menuPath="/pq/company-performance" />} />
 
 
       <SearchPanel

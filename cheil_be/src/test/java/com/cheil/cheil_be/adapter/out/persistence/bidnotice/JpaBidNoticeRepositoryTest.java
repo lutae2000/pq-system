@@ -57,11 +57,13 @@ class JpaBidNoticeRepositoryTest {
         var repository = new JpaBidNoticeRepository(mock(BidNoticeJpaRepository.class), entityManager,
                 new JPAQueryFactory(HQLTemplates.DEFAULT, entityManager));
 
-        repository.findAll(null, PageRequest.of(0, 5));
+        repository.findAll(null, PageRequest.of(0, 5), "EMP-1");
 
         ArgumentCaptor<String> queryText = ArgumentCaptor.forClass(String.class);
         verify(entityManager).createQuery(queryText.capture());
         assertThat(queryText.getValue())
+                .contains("exists (select 1 from pq_engineer_document_value_settings",
+                        "s.created_id = ? or s.last_changed_id = ?")
                 .contains("order by case when length(trim(bidNoticeEntity.pqSubmitDate)) = 12",
                         "pg_input_is_valid", "end asc nulls last, bidNoticeEntity.bidSeq desc");
         verify(query).setMaxResults(5);
@@ -78,7 +80,7 @@ class JpaBidNoticeRepositoryTest {
         var repository = new JpaBidNoticeRepository(mock(BidNoticeJpaRepository.class), entityManager,
                 new JPAQueryFactory(HQLTemplates.DEFAULT, entityManager));
 
-        repository.findAll(null, PageRequest.of(0, 5, Sort.by(direction, "pqSubmitDate")));
+        repository.findAll(null, PageRequest.of(0, 5, Sort.by(direction, "pqSubmitDate")), null);
 
         var queryText = ArgumentCaptor.forClass(String.class);
         verify(entityManager).createQuery(queryText.capture());
@@ -103,7 +105,7 @@ class JpaBidNoticeRepositoryTest {
                 null, null, null, null, null, null, null, List.of(" Y ", "", "N", "Y"));
 
         var pageable = PageRequest.of(1, 5, Sort.by(Sort.Order.asc("pqSubmitDate"), Sort.Order.desc("unknown")));
-        assertThat(repository.findAll(condition, pageable).getTotalElements()).isEqualTo(3);
+        assertThat(repository.findAll(condition, pageable, null).getTotalElements()).isEqualTo(3);
 
         ArgumentCaptor<String> queries = ArgumentCaptor.forClass(String.class);
         verify(entityManager, times(2)).createQuery(queries.capture());

@@ -1,6 +1,6 @@
 ﻿"use client";
 
-import { DateInput } from "@/components/common/DateTimeInput";
+import { DateRangeField } from "@/components/common/DateRangeField";
 import AddOutlinedIcon from "@mui/icons-material/AddOutlined";
 import CheckCircleOutlineOutlinedIcon from "@mui/icons-material/CheckCircleOutlineOutlined";
 import FactCheckOutlinedIcon from "@mui/icons-material/FactCheckOutlined";
@@ -34,15 +34,15 @@ import {
 } from "@/modules/work-overlap/contracts/api";
 import { useWorkOverlapContractMutations } from "@/modules/work-overlap/contracts/application/useWorkOverlapContractMutations";
 import { useWorkOverlapContractQueries } from "@/modules/work-overlap/contracts/application/useWorkOverlapContractQueries";
+import { WorkOverlapContractStatusChip } from "@/modules/work-overlap/contracts/presentation/WorkOverlapContractStatusChip";
 import type { WorkOverlapContractSavePayload } from "@/modules/work-overlap/contracts/WorkOverlapContractDetailDialog";
 import {
   defaultWorkOverlapContractRecord,
   displayText,
   formatDateText,
   formatNumberText,
-  formatRemainingDays,
-  normalizeDateInputValue,
   toWorkOverlapContractRequest,
+  workOverlapServiceTypeOptions,
 } from "@/modules/work-overlap/contracts/workOverlapContractForm";
 
 const WorkOverlapContractDetailDialog = dynamic(
@@ -50,15 +50,12 @@ const WorkOverlapContractDetailDialog = dynamic(
   { ssr: false },
 );
 
-type WorkOverlapContractFilters = Omit<WorkOverlapContractSearchParams, "page" | "size"> & {
+type WorkOverlapContractFilters = Omit<WorkOverlapContractSearchParams, "page" | "size" | "referenceDate"> & {
   cemsConfirm: "" | "true" | "false";
-  referenceDate: string;
 };
 
 const EMPTY_ROWS: WorkOverlapContractRecord[] = [];
 const PAGE_SIZE_OPTIONS = [25, 50, WORK_OVERLAP_CONTRACT_PAGE_SIZE];
-
-const todayInputValue = todayLocalDate;
 
 const DEFAULT_FILTERS: WorkOverlapContractFilters = {
   clientName: "",
@@ -70,7 +67,6 @@ const DEFAULT_FILTERS: WorkOverlapContractFilters = {
   performanceCertification: "",
   status: "",
   keyword: "",
-  referenceDate: todayInputValue(),
   serviceType: "",
 };
 
@@ -169,20 +165,7 @@ const SUMMARY_ITEMS = [
   },
 ] as const;
 
-const normalizeDateKey = (value: string | null | undefined) => normalizeDateInputValue(value) ?? "";
 
-const isBetweenDates = (targetKey: string, fromKey: string, toKey: string) => {
-  if (!targetKey) {
-    return false;
-  }
-  if (fromKey && targetKey < fromKey) {
-    return false;
-  }
-  if (toKey && targetKey > toKey) {
-    return false;
-  }
-  return Boolean(fromKey || toKey);
-};
 
 export function WorkOverlapContractManagementPage() {
   const { canCreate, canDelete, canRead, canUpdate } = useCurrentMenuPermission();
@@ -201,13 +184,15 @@ export function WorkOverlapContractManagementPage() {
   const [pendingSave, setPendingSave] = useState<WorkOverlapContractSavePayload | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<WorkOverlapContractRecord | null>(null);
 
+  const referenceDate = todayLocalDate();
   const searchParams = useMemo<WorkOverlapContractSearchParams>(
     () => ({
       ...appliedFilters,
+      referenceDate,
       page,
       size: pageSize,
     }),
-    [appliedFilters, page, pageSize],
+    [appliedFilters, page, pageSize, referenceDate],
   );
 
   useEffect(() => {
@@ -216,7 +201,6 @@ export function WorkOverlapContractManagementPage() {
   }, [engineerKeyword]);
 
   const pageDataPlaceholder = emptyPage(page, pageSize);
-  const referenceDate = appliedFilters.referenceDate || todayInputValue();
   const summaryParams = useMemo<WorkOverlapContractSummaryParams>(
     () => ({
       clientName: appliedFilters.clientName,
@@ -288,23 +272,6 @@ export function WorkOverlapContractManagementPage() {
     );
   };
 
-  const renderStatusChip = (row: WorkOverlapContractRecord) => {
-    const baseKey = normalizeDateKey(referenceDate);
-    const stopFromKey = normalizeDateKey(row.constructionStopFromDate);
-    const stopToKey = normalizeDateKey(row.constructionStopToDate);
-    const completeKey = normalizeDateKey(row.constructionCompleteDate);
-
-    if (isBetweenDates(baseKey, stopFromKey, stopToKey)) {
-      return <Chip color="warning" label="중지" size="small" variant="filled" />;
-    }
-
-    if (completeKey && baseKey > completeKey) {
-      return <Chip color="success" label="완료" size="small" variant="filled" />;
-    }
-
-    return <Chip color="primary" label="진행" size="small" variant="filled" />;
-  };
-
   const columns: GridColDef<WorkOverlapContractRecord>[] = [
     {
       field: "status",
@@ -312,7 +279,9 @@ export function WorkOverlapContractManagementPage() {
       width: 70,
       align: "center",
       headerAlign: "center",
-      renderCell: ({ row }: GridRenderCellParams<WorkOverlapContractRecord>) => renderStatusChip(row),
+      renderCell: ({ row }: GridRenderCellParams<WorkOverlapContractRecord>) => (
+        <WorkOverlapContractStatusChip contract={row} referenceDate={referenceDate} />
+      ),
     },
     { field: "contractNo", headerName: "관리번호", width: 100, align: "center", headerAlign: "center", valueGetter: (_value, row) => displayText(row.contractNo) },
     { field: "serviceType", headerName: "구분", width: 50, align: "center", headerAlign: "center", valueGetter: (_value, row) => displayText(row.serviceType) },
@@ -375,7 +344,7 @@ export function WorkOverlapContractManagementPage() {
       align: "center",
       headerAlign: "center",
       renderCell: ({ row }: GridRenderCellParams<WorkOverlapContractRecord>) =>
-        formatRemainingDays(row.constructionCompleteDate, referenceDate),
+        row.remainDate == null ? "-" : `${row.remainDate}일`,
     },
     { field: "contractAmount", headerName: "계약금액", width: 135, align: "right", headerAlign: "center", valueFormatter: (value) => formatNumberText(value as number | null) },
     { field: "shareAmount", headerName: "지분금액", width: 135, align: "right", headerAlign: "center", valueFormatter: (value) => formatNumberText(value as number | null) },
@@ -421,13 +390,12 @@ export function WorkOverlapContractManagementPage() {
       setDeleteTarget(null);
       showError(error instanceof Error ? error.message : fallback);
     },
-    onSaved: () => {
-      setDialogOpen(false);
-      setEditingRecord(null);
+    onSaved: (saved) => {
+      setEditingRecord(saved);
       setPendingSave(null);
       showSuccess("계약 정보를 저장했습니다.");
     },
-    toRequest: (payload) => toWorkOverlapContractRequest(payload.record, payload.periodChangeReason),
+    toRequest: (payload) => toWorkOverlapContractRequest(payload.record),
   });
   const paginationModel = useMemo<GridPaginationModel>(() => ({ page, pageSize }), [page, pageSize]);
 
@@ -437,9 +405,8 @@ export function WorkOverlapContractManagementPage() {
   };
 
   const handleReset = () => {
-    const resetFilters = { ...DEFAULT_FILTERS, referenceDate: todayInputValue() };
-    setFilters(resetFilters);
-    setAppliedFilters(resetFilters);
+    setFilters(DEFAULT_FILTERS);
+    setAppliedFilters(DEFAULT_FILTERS);
     setEngineerKeyword("");
     setPage(0);
   };
@@ -469,6 +436,9 @@ export function WorkOverlapContractManagementPage() {
       ) : (
         <Stack spacing={2}>
           <SearchPanel
+            fieldContainerSx={{
+              "& > .MuiAutocomplete-root": { flex: "0 1 180px", minWidth: 140, maxWidth: "100%" },
+            }}
             keyword={filters.keyword}
             keywordLabel="검색어"
             keywordPlaceholder="계약번호, 용역명, 발주처"
@@ -478,13 +448,6 @@ export function WorkOverlapContractManagementPage() {
             resetLabel="초기화"
             searchLabel="조회"
           >
-            <DateInput fullWidth={false}
-              label="기준일"
-              onChange={(value) => setFilters((current) => ({ ...current, referenceDate: value }))}
-              size="small"
-              sx={standardFieldSx}
-              value={filters.referenceDate}
-            />
             <TextField
               select
               label="상태"
@@ -499,10 +462,11 @@ export function WorkOverlapContractManagementPage() {
                 </MenuItem>
               ))}
             </TextField>
-            <TextField
+            <AutoCompleteField
               label="구분"
-              onChange={(event) => setFilters((current) => ({ ...current, serviceType: event.target.value }))}
-              size="small"
+              onChange={(value) => setFilters((current) => ({ ...current, serviceType: value }))}
+              options={workOverlapServiceTypeOptions}
+              placeholder="전체"
               sx={standardFieldSx}
               value={filters.serviceType}
             />
@@ -528,23 +492,18 @@ export function WorkOverlapContractManagementPage() {
                 setFilters((current) => ({ ...current, engineerName: value }));
                 setEngineerKeyword(value);
               }}
-              sx={{ ...standardFieldSx, flex: "1 1 160px", minWidth: 160, width: "100%" }}
+              sx={standardFieldSx}
               value={filters.engineerName}
             />
-            <Box sx={{ flexBasis: "100%", height: 0, m: 0, p: 0 }} />
-            <DateInput fullWidth={false}
-              label="계약시작일 From"
-              onChange={(value) => setFilters((current) => ({ ...current, constructionStartDateFrom: value }))}
-              size="small"
-              sx={standardFieldSx}
-              value={filters.constructionStartDateFrom}
-            />
-            <DateInput fullWidth={false}
-              label="계약시작일 To"
-              onChange={(value) => setFilters((current) => ({ ...current, constructionStartDateTo: value }))}
-              size="small"
-              sx={standardFieldSx}
-              value={filters.constructionStartDateTo}
+            <DateRangeField
+              label="계약시작일"
+              startLabel="From"
+              endLabel="계약시작일 To"
+              startValue={filters.constructionStartDateFrom}
+              endValue={filters.constructionStartDateTo}
+              onStartChange={(value) => setFilters((current) => ({ ...current, constructionStartDateFrom: value }))}
+              onEndChange={(value) => setFilters((current) => ({ ...current, constructionStartDateTo: value }))}
+              sx={{ alignSelf: "center", minWidth: "min(340px, 100%)" }}
             />
             <TextField
               select
@@ -709,7 +668,6 @@ export function WorkOverlapContractManagementPage() {
           onSave={setPendingSave}
           open
           record={editingRecord}
-          referenceDate={referenceDate}
           saveDisabled={editingRecord?.contractNo ? !canUpdate : !canCreate}
           saving={saveMutation.isPending}
         />
@@ -717,6 +675,7 @@ export function WorkOverlapContractManagementPage() {
 
       <ConfirmActionDialog
         confirmLabel="저장"
+        loading={saveMutation.isPending}
         message="선택한 계약을 저장하시겠습니까?"
         open={Boolean(pendingSave)}
         onClose={() => setPendingSave(null)}

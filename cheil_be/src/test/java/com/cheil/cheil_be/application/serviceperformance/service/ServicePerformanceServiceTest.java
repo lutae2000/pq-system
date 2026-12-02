@@ -43,13 +43,13 @@ class ServicePerformanceServiceTest {
         when(repository.findImported(any(), any())).thenReturn(result);
 
         assertThat(service.findImported(new ServicePerformanceImportSearch(
-                ServicePerformanceWorkType.DESIGN, " 발주청 ", " 용역명 ", " 업역분류 ", " 세부분야 "), pageable)).isEqualTo(result);
+                ServicePerformanceWorkType.DESIGN, " 발주청 ", " 용역명 ", " 업역분류 ", " 세부분야 ", null, null), pageable)).isEqualTo(result);
 
         ArgumentCaptor<ServicePerformanceImportSearch> captured =
                 ArgumentCaptor.forClass(ServicePerformanceImportSearch.class);
         verify(repository).findImported(captured.capture(), org.mockito.ArgumentMatchers.same(pageable));
         assertThat(captured.getValue()).isEqualTo(new ServicePerformanceImportSearch(
-                ServicePerformanceWorkType.DESIGN, "발주청", "용역명", "업역분류", "세부분야"));
+                ServicePerformanceWorkType.DESIGN, "발주청", "용역명", "업역분류", "세부분야", null, null));
     }
 
     @Test

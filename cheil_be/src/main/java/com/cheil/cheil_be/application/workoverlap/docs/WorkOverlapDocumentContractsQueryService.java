@@ -1,7 +1,5 @@
 package com.cheil.cheil_be.application.workoverlap.docs;
 
-import com.cheil.cheil_be.application.common.validation.InputValues;
-
 import static com.cheil.cheil_be.application.common.validation.InputValues.requiredPositive;
 import static com.cheil.cheil_be.application.common.validation.InputValues.requiredText;
 
@@ -11,17 +9,15 @@ import com.cheil.cheil_be.adapter.in.web.workoverlap.docs.WorkOverlapDocumentSav
 import com.cheil.cheil_be.application.workoverlap.docs.model.WorkOverlapDocumentContract;
 import com.cheil.cheil_be.application.workoverlap.docs.model.WorkOverlapDocumentContractRow;
 import com.cheil.cheil_be.application.workoverlap.docs.port.out.WorkOverlapDocumentContractQueryRepository;
+import com.cheil.cheil_be.application.workoverlap.model.WorkOverlapContractSelectionCriteria;
 import com.cheil.cheil_be.common.web.PageResponse;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.Pageable;
-import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-import org.springframework.web.server.ResponseStatusException;
 
-import java.time.LocalDate;
-import java.time.format.DateTimeFormatter;
+import java.time.Clock;
 import java.util.Comparator;
 import java.util.List;
 
@@ -29,9 +25,8 @@ import java.util.List;
 @RequiredArgsConstructor
 public class WorkOverlapDocumentContractsQueryService {
 
-    private static final DateTimeFormatter BASIC_DATE_FORMATTER = DateTimeFormatter.BASIC_ISO_DATE;
-
     private final WorkOverlapDocumentContractQueryRepository repository;
+    private final Clock clock;
 
     @Transactional(readOnly = true)
     public WorkOverlapDocumentEngineerContractsResponse findContracts(
@@ -46,21 +41,20 @@ public class WorkOverlapDocumentContractsQueryService {
         String normalizedWorkDutyId = requiredText(workDutyId, "workDutyId");
         requiredPositive(bidSeq, "bidSeq");
 
-        String normalizedReferenceDate = normalizeReferenceDate(referenceDate);
-        int normalizedRemainingDays = positiveInteger(remainingDays, "remainingDays");
+        var criteria = WorkOverlapContractSelectionCriteria.from(referenceDate, remainingDays, clock);
         List<WorkOverlapDocumentContractRow> availableRows = repository.findAvailable(
                 normalizedEngineerId,
                 bidSeq,
                 normalizedWorkDutyId,
-                normalizedReferenceDate,
-                normalizedRemainingDays
+                criteria.referenceDate(),
+                criteria.remainingDays()
         );
         List<WorkOverlapDocumentContractRow> savedRows = repository.findSaved(
                 normalizedEngineerId,
                 bidSeq,
                 normalizedWorkDutyId,
-                normalizedReferenceDate,
-                normalizedRemainingDays
+                criteria.referenceDate(),
+                criteria.remainingDays()
         );
 
         List<WorkOverlapEngineerContractResponse> pageRows = availableRows.stream()
@@ -126,26 +120,4 @@ public class WorkOverlapDocumentContractsQueryService {
         );
     }
 
-    private String normalizeReferenceDate(String value) {
-        String normalized = value == null || value.isBlank()
-                ? LocalDate.now().format(BASIC_DATE_FORMATTER)
-                : value.trim().replace("-", "");
-        if (!normalized.matches("\\d{8}")) {
-            throw new ResponseStatusException(
-                    HttpStatus.BAD_REQUEST,
-                    "referenceDate must be YYYYMMDD."
-            );
-        }
-        return normalized;
-    }
-
-    private int positiveInteger(String value, String fieldName) {
-        if (value == null || !value.matches("\\d+") || Integer.parseInt(value) <= 0) {
-            throw new ResponseStatusException(
-                    HttpStatus.BAD_REQUEST,
-                    fieldName + " must be a positive integer."
-            );
-        }
-        return Integer.parseInt(value);
-    }
 }

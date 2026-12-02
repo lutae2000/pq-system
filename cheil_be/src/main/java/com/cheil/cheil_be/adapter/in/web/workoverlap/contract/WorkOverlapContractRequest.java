@@ -11,16 +11,12 @@ public record WorkOverlapContractRequest(
         String constructionStartDate,
         String constructionCompleteDate,
         String managementServiceCompleteDate,
-        String constructionStopFromDate,
-        String constructionStopToDate,
-        String restartDate,
         BigDecimal contractAmount,
         BigDecimal shareAmount,
         String jointContractRatio,
         Boolean performanceCertification,
         Boolean participateListDocument,
         Boolean cemsConfirm,
-        String remark,
-        String periodChangeReason
+        String remark
 ) {
 }

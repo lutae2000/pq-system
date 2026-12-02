@@ -1,0 +1,18 @@
+-- 실행 예: psql -d cheil_local -f doc/apply-employee-no.psql
+-- cheileng 스키마: psql -d cheileng -v app_schema=cheileng -f doc/apply-employee-no.psql
+-- V107 적용 전이며 Flyway로 변경을 추적하지 않는 DB에 사용한다.
+\set ON_ERROR_STOP on
+\if :{?app_schema}
+\else
+    \set app_schema public
+\endif
+
+BEGIN;
+SET LOCAL search_path TO :"app_schema";
+
+\ir ../src/main/resources/db/migration/V105__auth_users_employee_no_primary_key.sql
+\ir ../src/main/resources/db/migration/V106__audit_actor_employee_no.sql
+\ir ../src/main/resources/db/migration/V107__employee_no_user_references.sql
+\ir ../src/main/resources/db/migration/V108__bid_notice_writer_employee_no.sql
+
+COMMIT;

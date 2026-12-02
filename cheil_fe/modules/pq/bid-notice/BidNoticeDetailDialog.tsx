@@ -5,6 +5,7 @@ import DeleteOutlineOutlinedIcon from "@mui/icons-material/DeleteOutlineOutlined
 import OpenInNewOutlinedIcon from "@mui/icons-material/OpenInNewOutlined";
 import SaveOutlinedIcon from "@mui/icons-material/SaveOutlined";
 import {
+  Autocomplete,
   Box,
   Button,
   Card,
@@ -32,6 +33,8 @@ import { formatMoney, parseDateInput, toCompactDate } from "@/modules/common/for
 import type { BidNoticeAttachmentState, BidNoticeRecord, AttachmentKey } from "@/modules/pq/bid-notice/bidNotice.types";
 import type { G2bBidNoticeCandidateRow } from "@/modules/pq/g2b-bid-notice-candidates/domain/models";
 import { ScheduleTable as G2bScheduleTable } from "@/modules/pq/g2b-bid-notice-candidates/presentation/G2bBidNoticeCandidateDetailDialog";
+import { useTabQueryEnabled } from "@/components/layout/TabActivityContext";
+import { useSubmissionStatClientOptions } from "@/modules/code/submit-stat-clients/application/useSubmissionStatClients";
 import { useCommonCodeLevel2Options } from "@/modules/common/reference/useReferenceOptions";
 
 type BidNoticeDetailDialogProps = {
@@ -102,13 +105,18 @@ function FieldLabel({ children }: { children: ReactNode }) {
 function LabeledField({
   children,
   label,
+  required = false,
 }: {
   children: ReactNode;
   label: string;
+  required?: boolean;
 }) {
   return (
     <Box sx={{ display: "grid", gap: 0.75 }}>
-      <FieldLabel>{label}</FieldLabel>
+      <FieldLabel>
+        {label}
+        {required && <Box component="span" aria-hidden="true" sx={{ color: "error.main", ml: 0.5 }}>*</Box>}
+      </FieldLabel>
       {children}
     </Box>
   );
@@ -296,6 +304,14 @@ export function BidNoticeDetailDialog({
   }, [deferChanges, initialRecord]);
 
   const record = deferChanges ? localRecord : initialRecord;
+  const clientOptionsEnabled = useTabQueryEnabled(open);
+  const clientOptions = useSubmissionStatClientOptions(clientOptionsEnabled);
+  const selectedClient = clientOptions.data?.find((option) => option.code === record.submissionStatClientCode)
+    ?? (record.submissionStatClientCode
+      ? { code: record.submissionStatClientCode, clientName: "", enabled: false }
+      : null);
+  const selectableClients = clientOptions.data?.filter((option) => option.enabled || option.code === selectedClient?.code)
+    ?? (selectedClient ? [selectedClient] : []);
 
   const onFieldChange = <K extends keyof BidNoticeRecord>(field: K, value: BidNoticeRecord[K]) => {
     if (deferChanges) {
@@ -315,9 +331,12 @@ export function BidNoticeDetailDialog({
     }
   }
   const invalidSchedule = Object.keys(parsedSchedule).length !== Object.keys(scheduleEdits).length;
+  const requiresSubmissionStatClient = !readOnly && !record.seqNo;
+  const missingSubmissionStatClient = requiresSubmissionStatClient && !record.submissionStatClientCode.trim();
+  const cannotSave = readOnly || saveDisabled || invalidSchedule || missingSubmissionStatClient;
 
   const handleSave = () => {
-    if (!invalidSchedule) onSave({ ...record, ...parsedSchedule });
+    if (!cannotSave) onSave({ ...record, ...parsedSchedule });
   };
   const participationOption = finalParticipationOptions.options.find((option) => option.value === record.finalParticipationStatus);
   const isAbsent = record.finalParticipationStatus === "N"
@@ -516,18 +535,50 @@ export function BidNoticeDetailDialog({
                   sx={{
                     display: "grid",
                     gap: 1,
-                    gridTemplateColumns: { xs: "1fr", lg: "minmax(0, 1fr)" },
+                    gridTemplateColumns: { xs: "1fr", lg: "repeat(3, minmax(0, 1fr))" },
                   }}
                 >
-                  <TextInputField
-                    label="비고"
-                    multiline
-                    onChange={(value) => onFieldChange("draftNote", value)}
-                    readOnly={readOnly}
-                    rows={4}
-                    value={record.draftNote}
-                  />
+                  <LabeledField label="통계 발주처" required={requiresSubmissionStatClient}>
+                    <Autocomplete
+                      size="small"
+                      options={selectableClients}
+                      value={selectedClient}
+                      readOnly={readOnly}
+                      loading={clientOptions.isFetching}
+                      loadingText="발주처를 불러오는 중입니다."
+                      noOptionsText="선택할 발주처가 없습니다."
+                      getOptionKey={(option) => option.code}
+                      getOptionDisabled={(option) => !option.enabled}
+                      getOptionLabel={(option) => option.clientName
+                        ? `${option.clientName} (${option.code})${option.enabled ? "" : " · 미사용"}`
+                        : option.code}
+                      isOptionEqualToValue={(option, value) => option.code === value.code}
+                      onChange={(_event, option) => onFieldChange("submissionStatClientCode", option?.code ?? "")}
+                      renderInput={(params) => (
+                        <TextField
+                          {...params}
+                          sx={standardFieldSx}
+                          required={requiresSubmissionStatClient}
+                          error={clientOptions.isError || missingSubmissionStatClient}
+                          helperText={clientOptions.isError ? clientOptions.error.message
+                            : missingSubmissionStatClient ? "신규 공고는 통계에 사용할 발주처를 선택해야 합니다." : undefined}
+                          slotProps={{
+                            ...params.slotProps,
+                            htmlInput: { ...params.slotProps.htmlInput, "aria-label": "제출현황 통계 발주처" },
+                          }}
+                        />
+                      )}
+                    />
+                  </LabeledField>
                 </Box>
+                <TextInputField
+                  label="비고"
+                  multiline
+                  onChange={(value) => onFieldChange("draftNote", value)}
+                  readOnly={readOnly}
+                  rows={4}
+                  value={record.draftNote}
+                />
               </Stack>
             </DetailSectionCard>
 
@@ -674,7 +725,7 @@ export function BidNoticeDetailDialog({
               나라장터 공고 바로가기
             </Button>
           ) : null}
-          <Button disabled={saveDisabled || invalidSchedule} onClick={handleSave} startIcon={<SaveOutlinedIcon />} sx={{ display: readOnly ? "none" : undefined }} variant="contained">
+          <Button disabled={cannotSave} onClick={handleSave} startIcon={<SaveOutlinedIcon />} sx={{ display: readOnly ? "none" : undefined }} variant="contained">
             저장
           </Button>
         </Box>

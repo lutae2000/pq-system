@@ -18,6 +18,7 @@ public final class EngineerDtos {
             String engrId,
             String nameKor,
             String birthday,
+            String gender,
             String deptName,
             String grade,
             String designGrade,

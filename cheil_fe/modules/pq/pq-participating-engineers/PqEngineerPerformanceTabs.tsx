@@ -1,11 +1,11 @@
-"use client";
+﻿"use client";
 
 import dynamic from "next/dynamic";
 import { Box, Tab, Tabs } from "@mui/material";
 import { useState } from "react";
 
 import { useTabQueryEnabled } from "@/components/layout/TabActivityContext";
-import type { RelatedProjectHistoryCondition } from "@/modules/pq/pq-participating-engineers/RelatedProjectHistoryConditionDialog";
+import type { RelatedProjectHistoryCondition } from "@/modules/pq/pq-participating-engineers/PqProjectHistoryConditionsDialog";
 
 const SearchTab = dynamic(() => import("./PqEngineerPerformanceSearchTab").then((module) => module.PqEngineerPerformanceSearchTab), { ssr: false });
 const AllTab = dynamic(() => import("./PqEngineerPerformanceAllTab").then((module) => module.PqEngineerPerformanceAllTab), { ssr: false });
@@ -43,3 +43,5 @@ export function PqEngineerPerformanceTabs({ canRead, engineerId, relatedProjectH
     </Box>
   );
 }
+
+

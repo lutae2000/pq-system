@@ -32,6 +32,21 @@ public class MenuPermissionGuard {
         }
     }
 
+    public void requireForPath(String menuPath, MenuPermissionAction action) {
+        ServletRequestAttributes attributes = currentRequestAttributes();
+        if (attributes == null
+                || !(attributes.getRequest().getAttribute("loginId") instanceof String loginId)
+                || loginId.isBlank()) {
+            throw forbidden();
+        }
+        boolean allowed = currentPermissions(loginId).values().stream()
+                .anyMatch(permission -> menuPath.equals(permission.menuPath())
+                        && permission.useYn() && permission.visibleYn() && has(permission, action));
+        if (!allowed) {
+            throw forbidden();
+        }
+    }
+
     public boolean has(String menuCode, MenuPermissionAction action) {
         return has(findPermission(menuCode), action);
     }

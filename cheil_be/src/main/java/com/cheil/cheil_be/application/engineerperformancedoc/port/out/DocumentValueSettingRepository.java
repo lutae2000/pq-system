@@ -9,6 +9,8 @@ public interface DocumentValueSettingRepository {
 
     List<DocumentValueSetting> findByBidSeq(Long bidSeq);
 
+    List<Long> findBidSeqsWorkedBy(String actor);
+
     boolean existsEducation(Long educationId, String engineerId);
 
     boolean existsLicense(Long licenseId, String engineerId);

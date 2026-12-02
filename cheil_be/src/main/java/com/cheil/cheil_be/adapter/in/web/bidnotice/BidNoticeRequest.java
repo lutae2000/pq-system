@@ -4,7 +4,9 @@ import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 
+import com.cheil.cheil_be.application.bidnotice.model.SubmissionStatClient;
 import com.cheil.cheil_be.application.bidnotice.port.in.BidNoticeUpsertCommand;
+import jakarta.validation.constraints.Size;
 
 /**
  * 공고문 생성/수정 요청 DTO이다.
@@ -43,6 +45,8 @@ public record BidNoticeRequest(
         String tpPassYn,
         String primeContractor,
         String remark,
+        @Size(max = SubmissionStatClient.CODE_MAX_LENGTH)
+        String submissionStatClientCode,
         String refmatYn,
         String g2bBidNtceNo,
         String g2bBidNtceOrd,
@@ -81,6 +85,7 @@ public record BidNoticeRequest(
                 tpPassYn,
                 primeContractor,
                 remark,
+                submissionStatClientCode,
                 refmatYn,
                 g2bBidNtceNo,
                 g2bBidNtceOrd,

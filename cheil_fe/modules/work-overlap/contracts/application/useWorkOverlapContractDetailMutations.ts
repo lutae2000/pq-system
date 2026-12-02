@@ -4,15 +4,18 @@ import {
   createWorkOverlapContractEngineer,
   deleteWorkOverlapContractEngineer,
   deleteWorkOverlapContractEngineerHistory,
-  deleteWorkOverlapContractPeriodHistory,
+  deleteWorkOverlapSuspension,
+  saveWorkOverlapSuspension,
   updateWorkOverlapContractEngineer,
   type WorkOverlapContractEngineerChangeRequest,
   type WorkOverlapContractEngineerHistoryRecord,
   type WorkOverlapContractEngineerRecord,
   type WorkOverlapContractEngineerRequest,
-  type WorkOverlapContractPeriodHistoryRecord,
+  type WorkOverlapSuspension,
+  type WorkOverlapSuspensionInput,
 } from "@/modules/work-overlap/contracts/api";
 import { workOverlapContractQueryKeys } from "@/modules/work-overlap/contracts/application/queryKeys";
+import { invalidateOverlapEligibility } from "./invalidateOverlapEligibility";
 
 export function useWorkOverlapContractDetailMutations({
   canCreate,
@@ -36,6 +39,13 @@ export function useWorkOverlapContractDetailMutations({
   onPeriodHistoryDeleted: () => void;
 }) {
   const queryClient = useQueryClient();
+  const invalidateSuspensionData = () => Promise.all([
+    queryClient.invalidateQueries({
+      queryKey: workOverlapContractQueryKeys.all,
+      predicate: (query) => query.queryKey[1] !== "detail",
+    }),
+    invalidateOverlapEligibility(queryClient),
+  ]);
   const invalidateEngineerData = () =>
     Promise.all([
       queryClient.invalidateQueries({
@@ -79,19 +89,26 @@ export function useWorkOverlapContractDetailMutations({
     },
     onSuccess: () => { onHistoryDeleted(); void invalidateEngineerData(); },
   });
+  const savePeriodHistoryMutation = useMutation({
+    mutationFn: ({ input, id }: { input: WorkOverlapSuspensionInput; id?: number }) => {
+      if (!contractNo || !(id === undefined ? canCreate : canUpdate)) {
+        throw new Error("기간정보 변경이력을 저장할 수 없습니다.");
+      }
+      return saveWorkOverlapSuspension(contractNo, input, id);
+    },
+    onSuccess: invalidateSuspensionData,
+  });
   const deletePeriodHistoryMutation = useMutation({
-    mutationFn: (target: WorkOverlapContractPeriodHistoryRecord) => {
+    mutationFn: (target: WorkOverlapSuspension) => {
       if (!canDelete) throw new Error("기간정보 변경이력 삭제 권한이 없습니다.");
       if (!contractNo) throw new Error("업무중복도 계약 저장 후 기간정보 변경이력을 삭제할 수 있습니다.");
-      return deleteWorkOverlapContractPeriodHistory(contractNo, target.id);
+      return deleteWorkOverlapSuspension(contractNo, target.id);
     },
     onSuccess: () => {
       onPeriodHistoryDeleted();
-      void queryClient.invalidateQueries({
-        queryKey: workOverlapContractQueryKeys.periodHistories(contractNo),
-      });
+      return invalidateSuspensionData();
     },
   });
 
-  return { createEngineerMutation, deleteEngineerMutation, deleteHistoryMutation, deletePeriodHistoryMutation, updateEngineerMutation };
+  return { createEngineerMutation, deleteEngineerMutation, deleteHistoryMutation, deletePeriodHistoryMutation, savePeriodHistoryMutation, updateEngineerMutation };
 }

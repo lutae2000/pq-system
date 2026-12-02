@@ -27,7 +27,7 @@ public class WorkOverlapContractEngineerRepositoryAdapter
                         SELECT engr_id,
                                namekor,
                                birthday,
-                               COALESCE(dutypart, propart) AS field
+                               propart AS field
                         FROM pq_engineer_master
                         WHERE COALESCE(retireyn, 'N') <> 'Y'
                           AND (:keyword IS NULL
@@ -55,7 +55,7 @@ public class WorkOverlapContractEngineerRepositoryAdapter
                         SELECT selected.engr_id,
                                engineer.namekor,
                                engineer.birthday,
-                               COALESCE(selected.field, engineer.dutypart, engineer.propart) AS field,
+                               COALESCE(selected.field, engineer.propart) AS field,
                                selected.participation_date,
                                selected.participation_end_date,
                                selected.participation_type,

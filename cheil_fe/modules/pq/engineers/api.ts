@@ -4,6 +4,7 @@ import type { CareerDetailRecord, EngineerProfile, EngineerSummary } from "@/mod
 
 export type BackendEngineerBasic = {
   birthday: string | null;
+  gender: "M" | "F" | null;
   educationException: boolean | null;
   deptName: string | null;
   dutyPart: string | null;
@@ -250,7 +251,7 @@ function mapSummary(basic: BackendEngineerBasic): EngineerSummary {
   };
 }
 
-function mapDetail(profile: BackendEngineerProfile) {
+function mapDetail(profile: BackendEngineerProfile): EngineerProfile["detail"] {
   const certificationCount = profile.licenses.length;
   const participationDays = profile.careerDetails.reduce((sum, item) => sum + (item.selectDay ?? item.partDay ?? 0), 0);
   const latestSchool = profile.schools[0];
@@ -258,6 +259,7 @@ function mapDetail(profile: BackendEngineerProfile) {
   return {
     address: "",
     age: ageFromBirth(profile.basic.birthday),
+    gender: profile.basic.gender ?? "",
     birthDate: formatDisplayDate(profile.basic.birthday),
     certificationCount: String(certificationCount),
     educationException: Boolean(profile.basic.educationException),
@@ -403,6 +405,7 @@ function mapProfileToRequest(profile: EngineerProfileView) {
   return {
     basic: {
       birthday: profile.detail?.birthDate || null,
+      gender: profile.detail?.gender || (summary.isNew ? "M" : ""),
       constructionManagementGrade: profile.detail?.supervisionQualification || null,
       deptName: summary.department || null,
       designGrade: profile.detail?.technicalField || null,

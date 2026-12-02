@@ -41,6 +41,7 @@ public record BidNotice(
         String tpPassYn,
         String primeContractor,
         String remark,
+        String submissionStatClientCode,
         String refmatYn,
         String g2bBidNtceNo,
         String g2bBidNtceOrd,

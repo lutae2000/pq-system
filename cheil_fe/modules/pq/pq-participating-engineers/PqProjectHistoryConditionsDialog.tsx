@@ -1,4 +1,4 @@
-"use client";
+﻿"use client";
 
 import { DateTimeInput } from "@/components/common/DateTimeInput";
 import { parseDateInput } from "@/modules/common/formatters";
@@ -42,7 +42,7 @@ import { describeProjectHistoryConditionGroups, type RelatedProjectHistoryCondit
 
 export type { RelatedProjectHistoryCondition } from "./domain/projectHistoryCondition";
 
-type RelatedProjectHistoryConditionDialogProps = {
+type PqProjectHistoryConditionsDialogProps = {
   applyLoading?: boolean;
   disabled?: boolean;
   onApply: (conditions: RelatedProjectHistoryCondition[]) => void | Promise<void>;
@@ -246,14 +246,14 @@ function buildConstructionRows(records: ConstructionTypeRecord[]): ConstructionK
     );
 }
 
-export function RelatedProjectHistoryConditionDialog({
+export function PqProjectHistoryConditionsDialog({
   applyLoading = false,
   disabled = false,
   onApply,
   onClose,
   open,
   value,
-}: RelatedProjectHistoryConditionDialogProps) {
+}: PqProjectHistoryConditionsDialogProps) {
   const [conditionType, setConditionType] = useState<PqParticipatingEngineerProjectHistoryConditionType>("constructionKind");
   const [keyword, setKeyword] = useState("");
   const [draft, setDraft] = useState<RelatedProjectHistoryCondition[]>(() =>
@@ -262,6 +262,10 @@ export function RelatedProjectHistoryConditionDialog({
       : condition),
   );
   const [selectedOutlineCategoryCode, setSelectedOutlineCategoryCode] = useState("");
+  const [constructionSelection, setConstructionSelection] = useState<GridRowSelectionModel>({
+    type: "include",
+    ids: new Set(),
+  });
 
   const { constructionTypes: constructionTypesQuery, conditionOptions: conditionOptionsQuery, generalConditions: generalConditionsQuery, outlineCodes: outlineCodesQuery } = useRelatedProjectHistoryConditionQueries(open);
 
@@ -276,6 +280,10 @@ export function RelatedProjectHistoryConditionDialog({
   );
 
   const constructionRows = useMemo(() => buildConstructionRows(constructionTypesQuery.data ?? []), [constructionTypesQuery.data]);
+  const checkedConstructionRows = useMemo(
+    () => constructionRows.filter((row) => constructionSelection.ids.has(row.id)),
+    [constructionRows, constructionSelection],
+  );
 
   const outlineCategoryRows = useMemo<OutlineCategoryRow[]>(
     () =>
@@ -346,17 +354,37 @@ export function RelatedProjectHistoryConditionDialog({
     ).rows.map(({ condition }) => condition));
   };
 
-  const addCondition = (condition: RelatedProjectHistoryCondition) => {
+  const addCheckedConstructionConditions = () => {
+    const conditions = checkedConstructionRows.map<RelatedProjectHistoryCondition>((row) => ({
+      conditionType: "constructionKind",
+      id: createConditionId(),
+      label: [
+        optionLabel(row.level1Code, row.level1Name),
+        optionLabel(row.level2Code, row.level2Name),
+        optionLabel(row.level3Code, row.level3Name),
+      ].join(" / "),
+      level1Code: row.level1Code,
+      level2Code: row.level2Code,
+      level3Code: row.level3Code,
+      logicalOperator: "AND",
+      operator: "=",
+      value: row.level3Code,
+      valueType: "code",
+    }));
+
     commitDraft((current) => {
-      const duplicated = current.some((item) => {
-        if (item.conditionType !== condition.conditionType) return false;
-        if (condition.conditionType === "constructionKind") {
-          return item.level1Code === condition.level1Code && item.level2Code === condition.level2Code && item.level3Code === condition.level3Code;
-        }
-        return false;
-      });
-      return duplicated ? current : [...current, condition];
+      const existingPaths = new Set(current
+        .filter((condition) => condition.conditionType === "constructionKind")
+        .map((condition) => constructionTypePathKey(condition.level1Code, condition.level2Code, condition.level3Code)));
+      return [...current, ...conditions.filter((condition) =>
+        !existingPaths.has(constructionTypePathKey(condition.level1Code, condition.level2Code, condition.level3Code)),
+      )];
     });
+    setConstructionSelection({ type: "include", ids: new Set() });
+  };
+
+  const addCondition = (condition: RelatedProjectHistoryCondition) => {
+    commitDraft((current) => [...current, condition]);
   };
 
   const removeCondition = (id: string) => {
@@ -492,35 +520,34 @@ export function RelatedProjectHistoryConditionDialog({
           <Box sx={{ display: "grid", gap: 2, gridTemplateColumns: { xs: "1fr", lg: "minmax(0, 1fr) 460px" } }}>
             <Box>
               {conditionType === "constructionKind" ? (
-                <EnterpriseDataGrid<ConstructionKindRow>
-                  columns={constructionColumns}
-                  getRowId={(row) => row.id}
-                  hideFooterSelectedRowCount
-                  loading={constructionTypesQuery.isLoading || constructionTypesQuery.isFetching}
-                  onRowDoubleClick={(params: GridRowParams<ConstructionKindRow>) =>
-                    addCondition({
-                      conditionType: "constructionKind",
-                      id: createConditionId(),
-                      label: [
-                        optionLabel(params.row.level1Code, params.row.level1Name),
-                        optionLabel(params.row.level2Code, params.row.level2Name),
-                        optionLabel(params.row.level3Code, params.row.level3Name),
-                      ].join(" / "),
-                      level1Code: params.row.level1Code,
-                      level2Code: params.row.level2Code,
-                      level3Code: params.row.level3Code,
-                      logicalOperator: "AND",
-                      operator: "=",
-                      value: params.row.level3Code,
-                      valueType: "code",
-                    })
-                  }
-                  pageSizeOptions={[20, 40, 100]}
-                  rows={filteredConstructionRows}
-                  showCellVerticalBorder
-                  showColumnVerticalBorder
-                  sx={conditionGridSx}
-                />
+                <Stack spacing={1}>
+                  <EnterpriseDataGrid<ConstructionKindRow>
+                    checkboxSelection
+                    columns={constructionColumns}
+                    disableRowSelectionExcludeModel
+                    getRowId={(row) => row.id}
+                    hideFooterSelectedRowCount
+                    keepNonExistentRowsSelected
+                    loading={constructionTypesQuery.isLoading || constructionTypesQuery.isFetching}
+                    onRowSelectionModelChange={setConstructionSelection}
+                    pageSizeOptions={[20, 40, 100]}
+                    rowSelectionModel={constructionSelection}
+                    rows={filteredConstructionRows}
+                    showCellVerticalBorder
+                    showColumnVerticalBorder
+                    sx={conditionGridSx}
+                  />
+                  <Button
+                    disabled={disabled || applyLoading || checkedConstructionRows.length === 0}
+                    onClick={addCheckedConstructionConditions}
+                    size="small"
+                    sx={{ alignSelf: "flex-end" }}
+                    type="button"
+                    variant="outlined"
+                  >
+                    {checkedConstructionRows.length > 0 ? `추가 (${checkedConstructionRows.length})` : "추가"}
+                  </Button>
+                </Stack>
               ) : null}
 
               {conditionType === "general" ? (
@@ -620,7 +647,9 @@ export function RelatedProjectHistoryConditionDialog({
                     }}
                   >
                     <Typography color="text.secondary" variant="body2">
-                      {"조건을 더블클릭해 추가하세요."}
+                      {conditionType === "constructionKind"
+                        ? "공종을 체크하고 추가를 누르세요."
+                        : "조건을 더블클릭해 추가하세요."}
                     </Typography>
                   </Box>
                 ) : (
@@ -818,3 +847,4 @@ export function RelatedProjectHistoryConditionDialog({
     </Dialog>
   );
 }
+

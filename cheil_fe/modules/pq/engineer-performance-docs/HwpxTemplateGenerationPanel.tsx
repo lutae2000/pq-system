@@ -1,4 +1,4 @@
-"use client";
+﻿"use client";
 
 import DownloadOutlinedIcon from "@mui/icons-material/DownloadOutlined";
 import SearchOutlinedIcon from "@mui/icons-material/SearchOutlined";
@@ -12,7 +12,7 @@ import { useCommonCodeGroupOptions } from "@/modules/common/reference/useReferen
 import type { CommonCodeRecord } from "@/modules/code/common-codes/api";
 import type { BidNoticeApiRecord } from "@/modules/pq/bid-notice/bidNoticeApi";
 import type { EngineerProfile } from "@/modules/pq/engineers/EngineerPersonalInfoTypes";
-import type { RelatedProjectHistoryCondition } from "@/modules/pq/pq-participating-engineers/RelatedProjectHistoryConditionDialog";
+import type { RelatedProjectHistoryCondition } from "@/modules/pq/pq-participating-engineers/PqProjectHistoryConditionsDialog";
 import { generateHwpxDocuments, inspectHwpxTemplate, type HwpxTemplateFieldResponse } from "./hwpxApi";
 import { PerformanceCertificateGenerationButton } from "./PerformanceCertificateGenerationButton";
 
@@ -420,3 +420,5 @@ function HwpxTemplateGenerationPanelContent({ bidNotice, profiles, relatedProjec
     </Card>
   );
 }
+
+

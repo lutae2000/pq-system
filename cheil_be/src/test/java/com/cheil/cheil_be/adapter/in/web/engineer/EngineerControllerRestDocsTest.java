@@ -71,7 +71,7 @@ class EngineerControllerRestDocsTest {
 
     @Test
     void masterAcceptsAndReturnsEmployeeNumber() throws Exception {
-        var basic = new EngineerDtos.Basic("E001", "Kim", null, null, null,
+        var basic = new EngineerDtos.Basic("E001", "Kim", null, null, null, null,
                 null, null, false, "N", null, null, "00123");
         when(service.saveBasic(eq("E001"), any()))
                 .thenReturn(new EngineerDtos.Profile(basic, List.of(), List.of(), List.of(), List.of(), List.of(), List.of()));

@@ -304,6 +304,7 @@ export function BidNoticeSelectDialog({ open, onClose, onSelect, stateCacheKey, 
           <EnterpriseDataGrid<BidNoticeRecord>
             columns={columns}
             getRowId={getRowId}
+            getRowClassName={({ row }) => row.workedByCurrentUser ? "worked-by-me-row" : ""}
             hideFooterSelectedRowCount
             loading={bidNoticesQuery.isLoading || bidNoticesQuery.isFetching}
             onRowClick={(params: GridRowParams<BidNoticeRecord>) => setSelectedRecord(params.row)}
@@ -322,6 +323,12 @@ export function BidNoticeSelectDialog({ open, onClose, onSelect, stateCacheKey, 
               height: "56vh",
               minHeight: 400,
               "& .MuiDataGrid-row:hover": { cursor: "pointer" },
+              "& .MuiDataGrid-row.worked-by-me-row, & .MuiDataGrid-row.worked-by-me-row > .MuiDataGrid-cell": {
+                backgroundColor: "#fff3bf !important",
+              },
+              "& .MuiDataGrid-row.worked-by-me-row:hover, & .MuiDataGrid-row.worked-by-me-row:hover > .MuiDataGrid-cell": {
+                backgroundColor: "#ffe69c !important",
+              },
             }}
           />
         </Stack>

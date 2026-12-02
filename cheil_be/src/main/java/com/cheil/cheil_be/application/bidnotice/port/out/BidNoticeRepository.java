@@ -15,7 +15,7 @@ import com.cheil.cheil_be.domain.bidnotice.BidNotice;
 public interface BidNoticeRepository {
 
 
-    Page<BidNoticeListRow> findAll(BidNoticeSearchCondition condition, Pageable pageable);
+    Page<BidNoticeListRow> findAll(BidNoticeSearchCondition condition, Pageable pageable, String employeeNo);
 
     List<BidNoticeCalendarRow> findAllByCalendarDateBetween(LocalDate startDate, LocalDate endDate, String departmentCode);
 

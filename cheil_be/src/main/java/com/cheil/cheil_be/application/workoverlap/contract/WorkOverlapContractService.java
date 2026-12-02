@@ -10,15 +10,10 @@ import static com.cheil.cheil_be.common.text.StringValues.trimToNull;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.format.DateTimeFormatter;
-import java.util.ArrayList;
 import java.util.Locale;
 import java.util.List;
-import java.util.Map;
-import java.util.Objects;
-import java.util.stream.Collectors;
 
 import lombok.RequiredArgsConstructor;
-import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
@@ -27,19 +22,15 @@ import org.springframework.data.jpa.domain.Specification;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-import org.springframework.util.StringUtils;
 
 import com.cheil.cheil_be.adapter.in.web.workoverlap.contract.WorkOverlapContractRequest;
-import com.cheil.cheil_be.adapter.in.web.workoverlap.contract.WorkOverlapContractPeriodHistoryResponse;
 import com.cheil.cheil_be.adapter.in.web.workoverlap.contract.WorkOverlapContractResponse;
 import com.cheil.cheil_be.adapter.in.web.workoverlap.contract.WorkOverlapContractSummaryResponse;
-import com.cheil.cheil_be.adapter.in.web.workoverlap.contract.WorkOverlapEngineerContractResponse;
 import com.cheil.cheil_be.adapter.out.persistence.workoverlap.contract.WorkOverlapContractEntity;
 import com.cheil.cheil_be.adapter.out.persistence.workoverlap.contract.WorkOverlapContractJpaRepository;
-import com.cheil.cheil_be.common.security.AuditActorResolver;
 import com.cheil.cheil_be.common.text.StringValues;
 
-/** 업무중복도 계약의 본문과 계약별 요약·기간 이력을 조회하고 관리하는 서비스. */
+/** 업무중복도 계약의 본문과 계약별 요약을 조회하고 관리하는 서비스. */
 @Service
 @RequiredArgsConstructor
 public class WorkOverlapContractService {
@@ -49,9 +40,7 @@ public class WorkOverlapContractService {
     private static final int CLIENT_NAME_MAX_LENGTH = 300;
     private static final int SERVICE_NAME_MAX_LENGTH = 500;
     private static final int REMARK_MAX_LENGTH = 1000;
-    private static final int PERIOD_CHANGE_REASON_MAX_LENGTH = 500;
     private static final DateTimeFormatter BASIC_DATE_FORMATTER = DateTimeFormatter.BASIC_ISO_DATE;
-    private static final String PERIOD_HISTORY_CHANGE_CONTENT = "기간정보 변경";
     private static final Sort DEFAULT_CONTRACT_SORT = Sort.by(
             Sort.Order.desc("constructionStartDate").nullsLast(),
             Sort.Order.asc("contractNo")
@@ -59,6 +48,7 @@ public class WorkOverlapContractService {
 
     private final WorkOverlapContractJpaRepository repository;
     private final JdbcClient jdbcClient;
+    private final WorkOverlapRemainingDaysService remainingDays;
 
     @Transactional(readOnly = true)
     public Page<WorkOverlapContractResponse> findAll(
@@ -108,10 +98,10 @@ public class WorkOverlapContractService {
                 && normalizedParticipateListDocument == null
                 && normalizedCemsConfirm == null
                 && normalizedStatus == null) {
-            return repository.findAll(contractPageable).map(WorkOverlapContractEntity::toResponse);
+            return withRemainingDays(repository.findAll(contractPageable));
         }
 
-        return repository.findAll(
+        return withRemainingDays(repository.findAll(
                         searchSpec(
                                 normalizedKeyword,
                                 normalizedServiceType,
@@ -126,8 +116,12 @@ public class WorkOverlapContractService {
                                 normalizedReferenceDate
                         ),
                         contractPageable
-                )
-                .map(WorkOverlapContractEntity::toResponse);
+                ));
+    }
+
+    private Page<WorkOverlapContractResponse> withRemainingDays(Page<WorkOverlapContractEntity> contracts) {
+        var days = remainingDays.forContracts(contracts.stream().map(WorkOverlapContractEntity::getContractNo).toList());
+        return contracts.map(contract -> contract.toResponse(days.get(contract.getContractNo())));
     }
 
     @Transactional(readOnly = true)
@@ -231,177 +225,26 @@ public class WorkOverlapContractService {
     }
 
     @Transactional(readOnly = true)
-    public Page<WorkOverlapEngineerContractResponse> findEngineerContracts(
-            String engineerId,
-            String referenceDate,
-            String remainingDays,
-            boolean excludeCompleted,
-            Pageable pageable
-    ) {
-        String normalizedEngineerId = trimToNull(engineerId);
-        if (normalizedEngineerId == null) {
-            throw badRequest("engineerId is required.");
-        }
-        String normalizedReferenceDate = referenceDate(referenceDate);
-        Integer normalizedRemainingDays = positiveInteger(remainingDays, "remainingDays");
-
-        long totalElements = jdbcClient.sql("""
-                        SELECT COUNT(*)
-                        FROM work_overlap_contracts c
-                        WHERE (
-                                EXISTS (
-                                    SELECT 1
-                                    FROM work_overlap_contract_engineers e
-                                    WHERE e.contract_no = c.contract_no
-                                      AND e.engr_id = :engineerId
-                                )
-                                OR EXISTS (
-                                    SELECT 1
-                                    FROM work_overlap_contract_engineer_histories h
-                                    WHERE h.contract_no = c.contract_no
-                                      AND (h.before_engr_id = :engineerId OR h.after_engr_id = :engineerId)
-                                )
-                          )
-                          AND (
-                                :excludeCompleted = FALSE
-                                OR NULLIF(TRIM(c.construction_complete_date), '') IS NULL
-                                OR c.construction_complete_date >= :referenceDate
-                          )
-                        """)
-                .param("engineerId", normalizedEngineerId)
-                .param("excludeCompleted", excludeCompleted)
-                .param("referenceDate", normalizedReferenceDate)
-                .query(Long.class)
-                .single();
-
-        if (totalElements == 0L) {
-            return Page.empty(pageable);
-        }
-
-        int limit = pageable.getPageSize();
-        int offset = Math.toIntExact(pageable.getOffset());
-
-        List<WorkOverlapEngineerContractResponse> rows = jdbcClient.sql("""
-                        SELECT
-                            c.contract_no,
-                            c.service_type,
-                            c.client_name,
-                            c.supervising_department_code,
-                            c.public_contract_yn,
-                            c.service_name,
-                            c.construction_start_date,
-                            c.construction_complete_date,
-                            c.management_service_complete_date,
-                            c.construction_stop_from_date,
-                            c.construction_stop_to_date,
-                            c.restart_date,
-                            c.contract_amount,
-                            c.share_amount,
-                            c.performance_certification,
-                            c.participate_list_document,
-                            c.cems_confirm,
-                            c.remark,
-                            c.created_at,
-                            c.created_id,
-                            c.last_changed_at,
-                            c.last_changed_id,
-                            e.participation_type,
-                            e.pq_target_yn,
-                            h.before_engr_id,
-                            h.after_engr_id,
-                            (h.id IS NOT NULL) AS engineer_history_yn,
-                            CASE
-                                WHEN c.construction_complete_date IS NULL THEN NULL
-                                ELSE to_date(c.construction_complete_date, 'YYYYMMDD') - to_date(:referenceDate, 'YYYYMMDD') + 1
-                            END AS remain_date,
-                            CASE
-                                WHEN c.public_contract_yn = false THEN false
-                                WHEN c.construction_complete_date IS NULL THEN false
-                                ELSE to_date(c.construction_complete_date, 'YYYYMMDD') - to_date(:referenceDate, 'YYYYMMDD') +1 > :remainingDays AND c.service_type = '설계'
-                            END AS check_yn
-                        FROM work_overlap_contracts c
-                        LEFT JOIN work_overlap_contract_engineers e
-                               ON e.contract_no = c.contract_no
-                              AND e.engr_id = :engineerId
-                        LEFT JOIN LATERAL (
-                            SELECT history.id, history.before_engr_id, history.after_engr_id
-                            FROM work_overlap_contract_engineer_histories history
-                            WHERE history.contract_no = c.contract_no
-                              AND (history.before_engr_id = :engineerId OR history.after_engr_id = :engineerId)
-                            ORDER BY history.created_at DESC, history.id DESC
-                            LIMIT 1
-                        ) h ON TRUE
-                        WHERE (e.engr_id IS NOT NULL OR h.id IS NOT NULL)
-                          AND (
-                                :excludeCompleted = FALSE
-                                OR NULLIF(TRIM(c.construction_complete_date), '') IS NULL
-                                OR c.construction_complete_date >= :referenceDate
-                          )
-                        ORDER BY c.contract_no
-                        LIMIT :limit OFFSET :offset
-                        """)
-                .param("engineerId", normalizedEngineerId)
-                .param("excludeCompleted", excludeCompleted)
-                .param("referenceDate", normalizedReferenceDate)
-                .param("remainingDays", normalizedRemainingDays)
-                .param("limit", limit)
-                .param("offset", offset)
-                .query((rs, rowNum) -> new WorkOverlapEngineerContractResponse(
-                        rs.getString("contract_no"),
-                        rs.getString("service_type"),
-                        rs.getString("client_name"),
-                        rs.getString("supervising_department_code"),
-                        rs.getBoolean("public_contract_yn"),
-                        rs.getString("service_name"),
-                        rs.getString("construction_start_date"),
-                        rs.getString("construction_complete_date"),
-                        rs.getString("management_service_complete_date"),
-                        rs.getString("construction_stop_from_date"),
-                        rs.getString("construction_stop_to_date"),
-                        rs.getString("restart_date"),
-                        rs.getBigDecimal("contract_amount"),
-                        rs.getBigDecimal("share_amount"),
-                        rs.getBoolean("performance_certification"),
-                        rs.getBoolean("participate_list_document"),
-                        rs.getBoolean("cems_confirm"),
-                        rs.getString("remark"),
-                        rs.getString("created_at"),
-                        rs.getString("created_id"),
-                        rs.getString("last_changed_at"),
-                        rs.getString("last_changed_id"),
-                        rs.getString("participation_type"),
-                        booleanValue(rs, "pq_target_yn"),
-                        integerValue(rs, "remain_date"),
-                        booleanValue(rs, "check_yn"),
-                        rs.getString("before_engr_id"),
-                        rs.getString("after_engr_id"),
-                        booleanValue(rs, "engineer_history_yn")
-                ))
-                .list();
-
-        return new PageImpl<>(rows, pageable, totalElements);
+    public WorkOverlapContractResponse findByContractNo(String contractNo) {
+        return toResponse(findEntity(contractNo));
     }
 
     @Transactional(readOnly = true)
-    public WorkOverlapContractResponse findByContractNo(String contractNo) {
-        return findEntity(contractNo).toResponse();
+    public void requireContract(String contractNo) {
+        findEntity(contractNo);
     }
 
     @Transactional
     public WorkOverlapContractResponse create(WorkOverlapContractRequest request) {
         WorkOverlapContractEntity saved = repository.save(new WorkOverlapContractEntity(generateContractNo(), normalize(request)));
-        return saved.toResponse();
+        return toResponse(saved);
     }
 
     @Transactional
     public WorkOverlapContractResponse update(String contractNo, WorkOverlapContractRequest request) {
         WorkOverlapContractEntity entity = findEntity(contractNo);
-        WorkOverlapContractRequest normalized = normalize(request);
-        String periodChangeReason = limitedText(normalized.periodChangeReason(), PERIOD_CHANGE_REASON_MAX_LENGTH, "periodChangeReason");
-        List<PeriodHistoryEntry> historyEntries = collectPeriodHistoryEntries(entity, normalized, periodChangeReason);
-        entity.update(normalized);
-        insertPeriodHistories(entity.getContractNo(), historyEntries, periodChangeReason);
-        return entity.toResponse();
+        entity.update(normalize(request));
+        return toResponse(entity);
     }
 
     @Transactional
@@ -409,57 +252,9 @@ public class WorkOverlapContractService {
         repository.delete(findEntity(contractNo));
     }
 
-    @Transactional(readOnly = true)
-    public List<WorkOverlapContractPeriodHistoryResponse> findPeriodHistoriesByContractNo(String contractNo) {
-        String normalizedContractNo = trimToNull(contractNo);
-        if (normalizedContractNo == null) {
-            throw badRequest("contractNo is required.");
-        }
-        findEntity(normalizedContractNo);
-        return jdbcClient.sql("""
-                        SELECT
-                            id,
-                            created_at,
-                            period_name,
-                            before_value,
-                            after_value,
-                            change_content,
-                            change_reason
-                        FROM work_overlap_contract_period_histories
-                        WHERE contract_no = :contractNo
-                        ORDER BY created_at DESC, id DESC
-                        """)
-                .param("contractNo", normalizedContractNo)
-                .query((rs, rowNum) -> new WorkOverlapContractPeriodHistoryResponse(
-                        rs.getLong("id"),
-                        rs.getTimestamp("created_at") == null ? null : rs.getTimestamp("created_at").toInstant().toString(),
-                        rs.getString("period_name"),
-                        rs.getString("before_value"),
-                        rs.getString("after_value"),
-                        rs.getString("change_content"),
-                        rs.getString("change_reason")
-                ))
-                .list();
-    }
-
-    @Transactional
-    public void deletePeriodHistory(String contractNo, long historyId) {
-        String normalizedContractNo = trimToNull(contractNo);
-        if (normalizedContractNo == null) {
-            throw badRequest("contractNo is required.");
-        }
-        findEntity(normalizedContractNo);
-        int deleted = jdbcClient.sql("""
-                        DELETE FROM work_overlap_contract_period_histories
-                        WHERE contract_no = :contractNo
-                          AND id = :historyId
-                        """)
-                .param("contractNo", normalizedContractNo)
-                .param("historyId", historyId)
-                .update();
-        if (deleted != 1) {
-            throw notFound("기간정보 변경이력을 찾을 수 없습니다.");
-        }
+    private WorkOverlapContractResponse toResponse(WorkOverlapContractEntity contract) {
+        return contract.toResponse(remainingDays.forDates(contract.getContractNo(),
+                contract.getConstructionCompleteDate(), contract.getManagementServiceCompleteDate()));
     }
 
     private WorkOverlapContractEntity findEntity(String contractNo) {
@@ -484,17 +279,13 @@ public class WorkOverlapContractService {
                 date(request.constructionStartDate(), "constructionStartDate"),
                 date(request.constructionCompleteDate(), "constructionCompleteDate"),
                 date(request.managementServiceCompleteDate(), "managementServiceCompleteDate"),
-                date(request.constructionStopFromDate(), "constructionStopFromDate"),
-                date(request.constructionStopToDate(), "constructionStopToDate"),
-                date(request.restartDate(), "restartDate"),
                 nonNegative(request.contractAmount(), "contractAmount"),
                 nonNegative(request.shareAmount(), "shareAmount"),
                 limitedText(request.jointContractRatio(), SHORT_TEXT_MAX_LENGTH, "jointContractRatio"),
                 Boolean.TRUE.equals(request.performanceCertification()),
                 Boolean.TRUE.equals(request.participateListDocument()),
                 Boolean.TRUE.equals(request.cemsConfirm()),
-                limitedText(request.remark(), REMARK_MAX_LENGTH, "remark"),
-                limitedText(request.periodChangeReason(), PERIOD_CHANGE_REASON_MAX_LENGTH, "periodChangeReason")
+                limitedText(request.remark(), REMARK_MAX_LENGTH, "remark")
         );
     }
 
@@ -590,10 +381,9 @@ public class WorkOverlapContractService {
         jakarta.persistence.criteria.Expression<String> completeDate = root.get("constructionCompleteDate").as(String.class);
 
         jakarta.persistence.criteria.Predicate stopped = criteriaBuilder.and(
-                criteriaBuilder.isNotNull(stopFrom),
-                criteriaBuilder.isNotNull(stopTo),
-                criteriaBuilder.lessThanOrEqualTo(stopFrom, referenceDate),
-                criteriaBuilder.greaterThanOrEqualTo(stopTo, referenceDate)
+                criteriaBuilder.or(criteriaBuilder.isNotNull(stopFrom), criteriaBuilder.isNotNull(stopTo)),
+                criteriaBuilder.or(criteriaBuilder.isNull(stopFrom), criteriaBuilder.lessThanOrEqualTo(stopFrom, referenceDate)),
+                criteriaBuilder.or(criteriaBuilder.isNull(stopTo), criteriaBuilder.greaterThanOrEqualTo(stopTo, referenceDate))
         );
         jakarta.persistence.criteria.Predicate completed = criteriaBuilder.and(
                 criteriaBuilder.isNotNull(completeDate),
@@ -606,7 +396,7 @@ public class WorkOverlapContractService {
 
         return switch (status) {
             case "stopped" -> stopped;
-            case "completed" -> completed;
+            case "completed" -> criteriaBuilder.and(criteriaBuilder.not(stopped), completed);
             case "progress" -> progress;
             default -> criteriaBuilder.conjunction();
         };
@@ -635,11 +425,6 @@ public class WorkOverlapContractService {
         return compact;
     }
 
-    private String normalizeDate(String value) {
-        String normalized = trimToNull(value);
-        return normalized == null ? null : normalized.replaceAll("\\D", "");
-    }
-
     private String referenceDate(String value) {
         String normalized = trimToNull(value);
         if (normalized == null) {
@@ -662,123 +447,4 @@ public class WorkOverlapContractService {
         return fromKey != null || toKey != null;
     }
 
-    private Boolean booleanValue(java.sql.ResultSet rs, String columnLabel) {
-        try {
-            boolean value = rs.getBoolean(columnLabel);
-            return rs.wasNull() ? null : value;
-        } catch (java.sql.SQLException exception) {
-            throw new IllegalStateException("Failed to read boolean column: " + columnLabel, exception);
-        }
-    }
-
-    private Integer integerValue(java.sql.ResultSet rs, String columnLabel) {
-        try {
-            int value = rs.getInt(columnLabel);
-            return rs.wasNull() ? null : value;
-        } catch (java.sql.SQLException exception) {
-            throw new IllegalStateException("Failed to read integer column: " + columnLabel, exception);
-        }
-    }
-
-    private LocalDate parseDate(String value) {
-        String normalized = trimToNull(value);
-        if (normalized == null) {
-            return null;
-        }
-        String compact = normalized.replace("-", "");
-        if (!compact.matches("\\d{8}")) {
-            return null;
-        }
-        return LocalDate.parse(compact, BASIC_DATE_FORMATTER);
-    }
-
-    private List<PeriodHistoryEntry> collectPeriodHistoryEntries(
-            WorkOverlapContractEntity entity,
-            WorkOverlapContractRequest request,
-            String periodChangeReason
-    ) {
-        List<PeriodHistoryEntry> entries = new ArrayList<>();
-        addPeriodHistoryEntry(entries, "공사시작일", entity.getConstructionStartDate(), request.constructionStartDate());
-        addPeriodHistoryEntry(entries, "공사준공일", entity.getConstructionCompleteDate(), request.constructionCompleteDate());
-        addPeriodHistoryEntry(entries, "관리용역 준공일", entity.getManagementServiceCompleteDate(), request.managementServiceCompleteDate());
-        addPeriodHistoryEntry(entries, "중지 시작일", entity.getConstructionStopFromDate(), request.constructionStopFromDate());
-        addPeriodHistoryEntry(entries, "중지 종료일", entity.getConstructionStopToDate(), request.constructionStopToDate());
-        addPeriodHistoryEntry(entries, "재개일", entity.getRestartDate(), request.restartDate());
-        if (!entries.isEmpty() && !StringUtils.hasText(periodChangeReason)) {
-            // 기간이 실제로 바뀐 경우에만 변경 사유를 요구해 이력의 의미를 보존한다.
-            throw badRequest("기간 정보 변경 사유를 입력해 주세요.");
-        }
-        return entries;
-    }
-
-    private void addPeriodHistoryEntry(
-            List<PeriodHistoryEntry> entries,
-            String periodName,
-            String beforeValue,
-            String afterValue
-    ) {
-        String normalizedBefore = normalizeDate(beforeValue);
-        String normalizedAfter = normalizeDate(afterValue);
-        if (Objects.equals(normalizedBefore, normalizedAfter)) {
-            return;
-        }
-        entries.add(new PeriodHistoryEntry(periodName, normalizedBefore, normalizedAfter));
-    }
-
-    private void insertPeriodHistories(String contractNo, List<PeriodHistoryEntry> entries, String periodChangeReason) {
-        if (entries.isEmpty()) {
-            return;
-        }
-        String actor = AuditActorResolver.resolve();
-        for (PeriodHistoryEntry entry : entries) {
-            jdbcClient.sql("""
-                            INSERT INTO work_overlap_contract_period_histories (
-                                contract_no,
-                                period_name,
-                                before_value,
-                                after_value,
-                                change_content,
-                                change_reason,
-                                created_id,
-                                last_changed_id
-                            )
-                            VALUES (
-                                :contractNo,
-                                :periodName,
-                                :beforeValue,
-                                :afterValue,
-                                :changeContent,
-                                :changeReason,
-                                :actor,
-                                :actor
-                            )
-                            """)
-                    .param("contractNo", contractNo)
-                    .param("periodName", entry.periodName())
-                    .param("beforeValue", entry.beforeValue())
-                    .param("afterValue", entry.afterValue())
-                    .param("changeContent", PERIOD_HISTORY_CHANGE_CONTENT)
-                    .param("changeReason", periodChangeReason)
-                    .param("actor", actor)
-                    .update();
-        }
-    }
-
-    private Integer positiveInteger(String value, String fieldName) {
-        String normalized = trimToNull(value);
-        if (normalized == null) {
-            throw badRequest(fieldName + " is required.");
-        }
-        if (!normalized.matches("\\d+")) {
-            throw badRequest(fieldName + " must be a positive integer.");
-        }
-        int parsed = Integer.parseInt(normalized);
-        if (parsed <= 0) {
-            throw badRequest(fieldName + " must be greater than 0.");
-        }
-        return parsed;
-    }
-
-    private record PeriodHistoryEntry(String periodName, String beforeValue, String afterValue) {
-    }
 }
