@@ -83,7 +83,8 @@ public class JdbcWorkOverlapEngineerContractQueryRepository implements WorkOverl
                     h.after_engr_id,
                     (h.id IS NOT NULL) AS engineer_history_yn,
                 """ + SELECTION_FIELDS + SOURCE + """
-                ORDER BY contract.contract_no
+                ORDER BY NULLIF(BTRIM(contract.construction_start_date), '') ASC NULLS LAST,
+                         contract.contract_no ASC
                 LIMIT :limit OFFSET :offset
                 """, engineerId, referenceDate, excludeCompleted)
                 .param("remainingDays", remainingDays)

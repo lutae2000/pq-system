@@ -15,7 +15,7 @@ import UploadFileOutlinedIcon from "@mui/icons-material/UploadFileOutlined";
 import OpenInNewOutlinedIcon from "@mui/icons-material/OpenInNewOutlined";
 import type { GridColDef } from "@mui/x-data-grid";
 import { AutoCompleteField } from "@/components/common/AutoCompleteField";
-import { DateInput } from "@/components/common/DateTimeInput";
+import { DateRangeField } from "@/components/common/DateRangeField";
 import { EnterpriseDataGrid } from "@/components/common/EnterpriseDataGrid";
 import { ConfirmActionDialog } from "@/components/common/ConfirmActionDialog";
 import { PageHeader } from "@/components/common/PageHeader";
@@ -263,13 +263,16 @@ export function ServicePerformanceManagementPage() {
                 }
               />
             ))}
-            <DateInput label="평가종료일 시작" size="small"
-              sx={{ flexBasis: "100% !important", marginLeft: "0 !important" }}
-              value={draftFilters.evaluationEndDateFrom}
-              onChange={(value) => setDraftFilters((current) => ({ ...current, evaluationEndDateFrom: value }))} />
-            <DateInput label="평가종료일 종료" size="small"
-              value={draftFilters.evaluationEndDateTo}
-              onChange={(value) => setDraftFilters((current) => ({ ...current, evaluationEndDateTo: value }))} />
+            <DateRangeField
+              label="평가종료일"
+              startLabel="시작"
+              endLabel="평가종료일 종료"
+              startValue={draftFilters.evaluationEndDateFrom}
+              endValue={draftFilters.evaluationEndDateTo}
+              onStartChange={(value) => setDraftFilters((current) => ({ ...current, evaluationEndDateFrom: value }))}
+              onEndChange={(value) => setDraftFilters((current) => ({ ...current, evaluationEndDateTo: value }))}
+              sx={{ alignSelf: "center", minWidth: "min(340px, 100%)" }}
+            />
           </SearchPanel>
           <Card>
             <CardContent>

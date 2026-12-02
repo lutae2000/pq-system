@@ -182,9 +182,6 @@ export function CompanyPerformanceDetailDialog({
       <DialogTitle sx={{ alignItems: "center", display: "flex", gap: 2, justifyContent: "space-between", px: 2, py: 1.25 }}>
         <Box sx={{ minWidth: 0 }}>
           <Typography sx={{ fontSize: 18, fontWeight: 800 }}>회사 실적 상세</Typography>
-          <Typography color="text.secondary" noWrap variant="body2">
-            {record.seq ? record.jobName || "-" : "신규 회사 실적"}
-          </Typography>
         </Box>
         <IconButton onClick={onClose} size="small">
           <CloseOutlinedIcon />

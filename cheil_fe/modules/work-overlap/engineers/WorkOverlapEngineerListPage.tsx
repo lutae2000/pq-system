@@ -813,7 +813,7 @@ export function WorkOverlapEngineerListPage() {
   return (
     <Box>
       <PageHeader
-        title="기술인 목록 조회"
+        title="기술인 조회"
       />
 
       {!canRead ? (
