@@ -1,8 +1,8 @@
 import type { SubmissionStatClientDto, SubmissionStatClientOptionDto } from "../api";
 import type { SubmissionStatClient, SubmissionStatClientOption } from "../domain/models";
 
-export function toClient({ code, clientName, sortOrder, enabled }: SubmissionStatClientDto): SubmissionStatClient {
-  return { code, clientName, sortOrder, enabled };
+export function toClient({ code, clientName, sortOrder, enabled, createdAt, createdId, lastChangedAt, lastChangedId }: SubmissionStatClientDto): SubmissionStatClient {
+  return { code, clientName, sortOrder, enabled, createdAt, createdId, lastChangedAt, lastChangedId };
 }
 
 export function toClientOption({ code, clientName, enabled }: SubmissionStatClientOptionDto): SubmissionStatClientOption {

@@ -263,6 +263,35 @@ export function ClientCodesManagementPage() {
     setDeleteTarget(draft);
   };
 
+  const listGrid = useMemo(
+    () => (
+      <EnterpriseDataGrid<ClientCodeRecord>
+        columns={columns}
+        getRowId={(row) => row.clientCode}
+        hideFooterSelectedRowCount
+        loading={clientCodesQuery.isLoading || clientCodesQuery.isFetching}
+        onPaginationModelChange={setPaginationModel}
+        onRowClick={(params) => {
+          setSelectedClientCode(params.row.clientCode);
+          setDraft(params.row);
+        }}
+        pageSizeOptions={PAGE_SIZE_OPTIONS}
+        paginationMode="server"
+        paginationModel={paginationModel}
+        rowCount={totalClients}
+        rowSelectionModel={selectedRowModel}
+        rows={rows}
+        showToolbar={false}
+        wrapperMinHeight="clamp(360px, calc(100dvh - 340px), 640px)"
+        sx={{
+          border: 0,
+          "& .MuiDataGrid-row:hover": { cursor: "pointer" },
+        }}
+      />
+    ),
+    [clientCodesQuery.isFetching, clientCodesQuery.isLoading, columns, paginationModel, rows, selectedRowModel, totalClients],
+  );
+
   return (
     <Box>
       <PageHeader title="발주처 관리"/>
@@ -337,29 +366,7 @@ export function ClientCodesManagementPage() {
               {clientCodesQuery.error.message}
             </Alert>
           )}
-          <EnterpriseDataGrid<ClientCodeRecord>
-            columns={columns}
-            getRowId={(row) => row.clientCode}
-            hideFooterSelectedRowCount
-            loading={clientCodesQuery.isLoading || clientCodesQuery.isFetching}
-            onPaginationModelChange={setPaginationModel}
-            onRowClick={(params) => {
-              setSelectedClientCode(params.row.clientCode);
-              setDraft(params.row);
-            }}
-            pageSizeOptions={PAGE_SIZE_OPTIONS}
-            paginationMode="server"
-            paginationModel={paginationModel}
-            rowCount={totalClients}
-            rowSelectionModel={selectedRowModel}
-            rows={rows}
-            showToolbar={false}
-            wrapperMinHeight="clamp(360px, calc(100dvh - 340px), 640px)"
-            sx={{
-              border: 0,
-              "& .MuiDataGrid-row:hover": { cursor: "pointer" },
-            }}
-          />
+          {listGrid}
         </Box>
 
         <Box sx={{ bgcolor: "background.paper", border: "1px solid", borderColor: "divider", borderRadius: 1, minWidth: 0, p: 2 }}>

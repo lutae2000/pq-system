@@ -5,6 +5,7 @@ import java.util.Optional;
 
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Repository;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.transaction.annotation.Transactional;
 
 import com.cheil.cheil_be.application.department.port.out.DepartmentRepository;
@@ -15,6 +16,12 @@ import com.cheil.cheil_be.domain.department.Department;
 public class DepartmentJpaRepository implements DepartmentRepository {
 
     private final JpaDepartmentRepository jpaDepartmentRepository;
+    private final JdbcTemplate jdbcTemplate;
+
+    @Override
+    public void lockForHierarchyWrite() {
+        jdbcTemplate.execute("LOCK TABLE department IN SHARE ROW EXCLUSIVE MODE");
+    }
 
     @Override
     public List<Department> findAll() {

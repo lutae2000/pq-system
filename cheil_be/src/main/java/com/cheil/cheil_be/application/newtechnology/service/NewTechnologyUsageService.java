@@ -4,6 +4,8 @@ import static com.cheil.cheil_be.application.common.validation.InputValues.basic
 import static com.cheil.cheil_be.application.common.validation.InputValues.nonNegative;
 import static com.cheil.cheil_be.common.text.StringValues.trimToNull;
 
+import java.math.BigDecimal;
+
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
@@ -27,6 +29,7 @@ public class NewTechnologyUsageService implements NewTechnologyUsageUseCase {
 
     private static final int CODE_MAX_LENGTH = 100;
     private static final int TITLE_MAX_LENGTH = 500;
+    private static final BigDecimal USAGE_COUNT_UPPER_BOUND = BigDecimal.TEN.pow(10);
     private static final String ATTACHMENT_OWNER_TYPE = "NEW_TECHNOLOGY_USAGE";
 
     private final CurrentActorPort currentActorPort;
@@ -103,7 +106,11 @@ public class NewTechnologyUsageService implements NewTechnologyUsageUseCase {
             throw ApplicationException.badRequest("technologyType은 신기술, 특허 중 하나여야 합니다.");
         }
         InputValues.validateMaxLength(StringValues.normalize(command.client()), 300, "client");
-        nonNegative(command.usageCount(), "usageCount");
+        BigDecimal usageCount = command.usageCount();
+        if (usageCount != null && (usageCount.signum() <= 0 || usageCount.scale() > 1
+                || usageCount.compareTo(USAGE_COUNT_UPPER_BOUND) >= 0)) {
+            throw ApplicationException.badRequest("건수는 정수부 10자리, 소수점 한 자리까지의 양수여야 합니다.");
+        }
         nonNegative(command.amountThousand(), "amountThousand");
         nonNegative(command.score(), "score");
         nonNegative(command.weight(), "weight");
@@ -119,7 +126,7 @@ public class NewTechnologyUsageService implements NewTechnologyUsageUseCase {
                 technologyType,
                 basicDate(command.noticeDate(), "noticeDate", false),
                 basicDate(command.usageExpirationDate(), "usageExpirationDate", false),
-                command.usageCount(),
+                usageCount,
                 command.amountThousand(),
                 command.score(),
                 trimToNull(command.summary()),

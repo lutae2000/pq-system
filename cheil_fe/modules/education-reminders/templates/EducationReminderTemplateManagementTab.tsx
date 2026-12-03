@@ -176,6 +176,28 @@ export function EducationReminderTemplateManagementTab() {
     [],
   );
 
+  const listGrid = useMemo(
+    () => (
+      <EnterpriseDataGrid<EducationReminderTemplateRecord>
+        columns={columns}
+        getRowId={(row) => row.id}
+        hideFooterSelectedRowCount
+        onRowClick={(params: GridRowParams<EducationReminderTemplateRecord>) => {
+          setSelectedId(params.row.id);
+          setIsCreating(false);
+          setEditingRecord(toTemplateRequest(params.row));
+        }}
+        pageSizeOptions={PAGE_SIZE_OPTIONS}
+        rows={filteredRows}
+        showPageNumbers
+        showXlsxExportButton
+        wrapperMinHeight={860}
+        sx={{ height: 620, minWidth: 0, width: "100%", "& .MuiDataGrid-row:hover": { cursor: "pointer" } }}
+      />
+    ),
+    [columns, filteredRows],
+  );
+
   if (!canRead) {
     return <Alert severity="warning">교육 알림 템플릿을 조회할 권한이 없습니다.</Alert>;
   }
@@ -286,22 +308,7 @@ export function EducationReminderTemplateManagementTab() {
 
             <Box sx={{ display: "grid", gap: 2, gridTemplateColumns: { xs: "1fr", xl: "minmax(0, 1.35fr) minmax(320px, 0.65fr)" } }}>
               <Box sx={{ minWidth: 0 }}>
-                <EnterpriseDataGrid<EducationReminderTemplateRecord>
-                  columns={columns}
-                  getRowId={(row) => row.id}
-                  hideFooterSelectedRowCount
-                  onRowClick={(params: GridRowParams<EducationReminderTemplateRecord>) => {
-                    setSelectedId(params.row.id);
-                    setIsCreating(false);
-                    setEditingRecord(toTemplateRequest(params.row));
-                  }}
-                  pageSizeOptions={PAGE_SIZE_OPTIONS}
-                  rows={filteredRows}
-                  showPageNumbers
-                  showXlsxExportButton
-                  wrapperMinHeight={860}
-                  sx={{ height: 620, minWidth: 0, width: "100%", "& .MuiDataGrid-row:hover": { cursor: "pointer" } }}
-                />
+                {listGrid}
               </Box>
 
               <Card variant="outlined" sx={{ minWidth: 0 }}>

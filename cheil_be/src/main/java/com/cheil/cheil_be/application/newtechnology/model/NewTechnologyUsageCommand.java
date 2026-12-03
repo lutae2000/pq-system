@@ -13,7 +13,7 @@ public record NewTechnologyUsageCommand(
         String technologyType,
         String noticeDate,
         String usageExpirationDate,
-        Integer usageCount,
+        BigDecimal usageCount,
         BigDecimal amountThousand,
         BigDecimal score,
         String summary,

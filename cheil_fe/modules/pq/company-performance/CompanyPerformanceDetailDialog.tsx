@@ -21,7 +21,7 @@ import {
   Typography,
 } from "@mui/material";
 import { useQuery } from "@tanstack/react-query";
-import { useMemo, type ReactNode } from "react";
+import { useMemo, useRef, type ReactNode } from "react";
 
 import { standardFieldSx } from "@/components/common/FormControls";
 import { AutoCompleteField } from "@/components/common/AutoCompleteField";
@@ -43,12 +43,13 @@ type DetailDialogProps = {
   jobFinishOptions: CompanyPerformanceCodeOption[];
   deleteDisabled: boolean;
   onClose: () => void;
-  onDelete: () => void;
+  onDelete: (record: CompanyPerformanceRecord) => void;
   onFieldChange: <K extends keyof CompanyPerformanceRecord>(field: K, value: CompanyPerformanceRecord[K]) => void;
-  onSave: () => void;
+  onSave: (record: CompanyPerformanceRecord) => void;
   open: boolean;
   record: CompanyPerformanceRecord;
   saveDisabled: boolean;
+  textInputVersion?: number;
   showDeleteButton?: boolean;
   showSaveButton?: boolean;
   readOnly?: boolean;
@@ -160,9 +161,22 @@ export function CompanyPerformanceDetailDialog({
   saveDisabled,
   showDeleteButton = true,
   showSaveButton = true,
+  textInputVersion = 0,
 }: DetailDialogProps) {
   const showStopDate = isStoppedStatus(record.jobFinishYn);
   const serviceTypeReferences = useCommonCodeLevel2Options("ST", { useYn: "Y" }, { enabled: open });
+  const jobNameInput = useRef<HTMLInputElement>(null);
+  const remarkInput = useRef<HTMLTextAreaElement>(null);
+  const summaryInput = useRef<HTMLTextAreaElement>(null);
+  const inputKey = `${record.seq}:${textInputVersion}`;
+
+  // Read the text directly at submission so typing does not rerender the parent grid and detail tabs.
+  const readEditedRecord = (): CompanyPerformanceRecord => ({
+    ...record,
+    jobName: jobNameInput.current?.value ?? record.jobName,
+    remark: remarkInput.current?.value ?? record.remark,
+    summary: summaryInput.current?.value ?? record.summary,
+  });
 
   return (
     <Dialog
@@ -195,7 +209,15 @@ export function CompanyPerformanceDetailDialog({
               <Group title="기본">
                 <Box sx={{ display: "grid", gap: 0.75, gridTemplateColumns: { xs: "1fr", md: "minmax(0, 1fr) 180px" } }}>
                   <Field label="용역명">
-                    <TextField disabled={readOnly} onChange={(event) => onFieldChange("jobName", event.target.value)} size="small" sx={standardFieldSx} value={text(record.jobName)} />
+                    <TextField
+                      key={`${inputKey}:jobName:${text(record.jobName)}`}
+                      defaultValue={text(record.jobName)}
+                      disabled={readOnly}
+                      inputRef={jobNameInput}
+                      size="small"
+                      slotProps={{ htmlInput: { "aria-label": "용역명" } }}
+                      sx={standardFieldSx}
+                    />
                   </Field>
                   <Field label="용역차수">
                     <TextField
@@ -341,7 +363,16 @@ export function CompanyPerformanceDetailDialog({
 
               <Group title="기타">
                 <Field label="비고">
-                  <TextField disabled={readOnly} minRows={2} multiline onChange={(event) => onFieldChange("remark", event.target.value)} sx={standardFieldSx} value={text(record.remark)} />
+                  <TextField
+                    key={`${inputKey}:remark:${text(record.remark)}`}
+                    defaultValue={text(record.remark)}
+                    disabled={readOnly}
+                    inputRef={remarkInput}
+                    minRows={2}
+                    multiline
+                    slotProps={{ htmlInput: { "aria-label": "비고" } }}
+                    sx={standardFieldSx}
+                  />
                 </Field>
               </Group>
             </Box>
@@ -349,10 +380,13 @@ export function CompanyPerformanceDetailDialog({
 
           <Panel fillHeight title="공사개요">
             <TextField
+              key={`${inputKey}:summary:${text(record.summary)}`}
+              defaultValue={text(record.summary)}
               disabled={readOnly}
               fullWidth
+              inputRef={summaryInput}
               multiline
-              onChange={(event) => onFieldChange("summary", event.target.value)}
+              slotProps={{ htmlInput: { "aria-label": "공사개요" } }}
               sx={{
                 ...standardFieldSx,
                 flex: 1,
@@ -366,7 +400,6 @@ export function CompanyPerformanceDetailDialog({
                   overflowY: "auto !important",
                 },
               }}
-              value={text(record.summary)}
             />
           </Panel>
         </Box>
@@ -375,14 +408,14 @@ export function CompanyPerformanceDetailDialog({
       </DialogContent>
 
       <DialogActions sx={{ p: 1.5 }}>
-        <Button color="error" disabled={deleteDisabled} onClick={onDelete} startIcon={<DeleteOutlineOutlinedIcon />} sx={{ display: showDeleteButton ? undefined : "none" }} variant="outlined">
+        <Button color="error" disabled={deleteDisabled} onClick={() => onDelete(readEditedRecord())} startIcon={<DeleteOutlineOutlinedIcon />} sx={{ display: showDeleteButton ? undefined : "none" }} variant="outlined">
           삭제
         </Button>
         <Box sx={{ flex: 1 }} />
         <Button onClick={onClose} variant="outlined">
           닫기
         </Button>
-        <Button disabled={saveDisabled} onClick={onSave} startIcon={<SaveOutlinedIcon />} sx={{ display: showSaveButton ? undefined : "none" }} variant="contained">
+        <Button disabled={saveDisabled} onClick={() => onSave(readEditedRecord())} startIcon={<SaveOutlinedIcon />} sx={{ display: showSaveButton ? undefined : "none" }} variant="contained">
           저장
         </Button>
       </DialogActions>

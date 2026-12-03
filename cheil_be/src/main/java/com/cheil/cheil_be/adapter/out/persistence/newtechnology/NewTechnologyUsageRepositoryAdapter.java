@@ -170,7 +170,7 @@ public class NewTechnologyUsageRepositoryAdapter implements NewTechnologyUsageRe
         rs.getString("technology_type"),
         rs.getString("notice_date"),
         rs.getString("usage_expiration_date"),
-        nullableInt(rs, "usage_count"),
+        rs.getBigDecimal("usage_count"),
         rs.getBigDecimal("amount_thousand"),
         rs.getBigDecimal("score"),
         rs.getString("summary"),
@@ -181,11 +181,6 @@ public class NewTechnologyUsageRepositoryAdapter implements NewTechnologyUsageRe
         rs.getString("created_id"),
         instant(rs.getTimestamp("last_changed_at")),
         rs.getString("last_changed_id"));
-  }
-
-  private Integer nullableInt(ResultSet rs, String column) throws SQLException {
-    int value = rs.getInt(column);
-    return rs.wasNull() ? null : value;
   }
 
   private java.time.Instant instant(Timestamp value) {

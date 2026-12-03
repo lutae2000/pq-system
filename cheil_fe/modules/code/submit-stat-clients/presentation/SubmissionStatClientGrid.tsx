@@ -63,7 +63,7 @@ export function SubmissionStatClientGrid({
       rowSelectionModel={selection}
       rows={clients}
       showToolbar={false}
-      wrapperMinHeight="clamp(360px, calc(100dvh - 340px), 640px)"
+      wrapperMinHeight="clamp(440px, calc(100dvh - 280px), 760px)"
       sx={{ "& .MuiDataGrid-row:hover": { cursor: "pointer" } }}
     />
   );

@@ -15,13 +15,15 @@ import org.springframework.stereotype.Repository;
 @RequiredArgsConstructor
 public class JdbcSubmissionStatClientRepository implements SubmissionStatClientRepository {
     private static final String SELECT = """
-            SELECT code, client_name, sort_order, enabled
+            SELECT code, client_name, sort_order, enabled, created_at, created_id, last_changed_at, last_changed_id
             FROM submission_stat_clients
             ORDER BY sort_order, code
             """;
 
     private static final RowMapper<SubmissionStatClient> ROW_MAPPER = (rs, rowNum) -> new SubmissionStatClient(
-            rs.getString("code"), rs.getString("client_name"), rs.getInt("sort_order"), rs.getBoolean("enabled"));
+            rs.getString("code"), rs.getString("client_name"), rs.getInt("sort_order"), rs.getBoolean("enabled"),
+            rs.getTimestamp("created_at").toInstant(), rs.getString("created_id"),
+            rs.getTimestamp("last_changed_at").toInstant(), rs.getString("last_changed_id"));
 
     private final JdbcClient jdbcClient;
 
@@ -44,8 +46,8 @@ public class JdbcSubmissionStatClientRepository implements SubmissionStatClientR
     @Override
     public boolean insert(SubmissionStatClient client) {
         return bind("""
-                INSERT INTO submission_stat_clients (code, client_name, sort_order, enabled)
-                VALUES (:code, :clientName, :sortOrder, :enabled)
+                INSERT INTO submission_stat_clients (code, client_name, sort_order, enabled, created_id, last_changed_id)
+                VALUES (:code, :clientName, :sortOrder, :enabled, :actor, :actor)
                 ON CONFLICT (code) DO NOTHING
                 """, client).update() == 1;
     }
@@ -54,7 +56,8 @@ public class JdbcSubmissionStatClientRepository implements SubmissionStatClientR
     public boolean update(SubmissionStatClient client) {
         return bind("""
                 UPDATE submission_stat_clients
-                SET client_name = :clientName, sort_order = :sortOrder, enabled = :enabled
+                SET client_name = :clientName, sort_order = :sortOrder, enabled = :enabled,
+                    last_changed_at = CURRENT_TIMESTAMP, last_changed_id = :actor
                 WHERE code = :code
                 """, client).update() == 1;
     }
@@ -75,6 +78,7 @@ public class JdbcSubmissionStatClientRepository implements SubmissionStatClientR
                 .param("code", client.code())
                 .param("clientName", client.clientName())
                 .param("sortOrder", client.sortOrder())
-                .param("enabled", client.enabled());
+                .param("enabled", client.enabled())
+                .param("actor", client.lastChangedId());
     }
 }

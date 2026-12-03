@@ -80,3 +80,16 @@ export async function updateDepartment(deptCode: string, request: DepartmentUpse
     "부서를 저장하지 못했습니다.",
   );
 }
+
+export type DepartmentPosition = {
+  parentCode: string | null;
+  siblingCode?: string;
+  after?: boolean;
+};
+
+export function moveDepartment(deptCode: string, position: DepartmentPosition) {
+  return apiRequest(
+    apiClient.put<void>(`/code/department/${encodeURIComponent(deptCode)}/position`, position),
+    "부서 위치를 변경하지 못했습니다.",
+  );
+}

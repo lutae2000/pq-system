@@ -1,39 +1,37 @@
 ﻿"use client";
 
-import { DateInput } from "@/components/common/DateTimeInput";
 import AddOutlinedIcon from "@mui/icons-material/AddOutlined";
-import ChevronRightOutlinedIcon from "@mui/icons-material/ChevronRightOutlined";
-import ExpandMoreOutlinedIcon from "@mui/icons-material/ExpandMoreOutlined";
 import SaveOutlinedIcon from "@mui/icons-material/SaveOutlined";
 import {
   Box,
   Button,
   Card,
   CardContent,
-  Chip,
   Divider,
   FormControlLabel,
-  IconButton,
   Stack,
   Switch,
   TextField,
   Typography,
 } from "@mui/material";
-import type { GridColDef } from "@mui/x-data-grid";
 import { useCallback, useEffect, useMemo, useState } from "react";
 
 import { AutoCompleteField } from "@/components/common/AutoCompleteField";
-import { EnterpriseDataGrid } from "@/components/common/EnterpriseDataGrid";
+import { ConfirmActionDialog } from "@/components/common/ConfirmActionDialog";
 import { standardFieldSx } from "@/components/common/FormControls";
 import { SearchPanel } from "@/components/common/SearchPanel";
 import { useCurrentMenuPermission } from "@/lib/permissions/useCurrentMenuPermission";
 import { useAppSnackbar } from "@/lib/providers/AppSnackbarProvider";
 import { useDepartmentReferenceInvalidation } from "@/modules/system/departments/application/useDepartmentReferenceInvalidation";
+import { useMoveDepartment } from "./application/useMoveDepartment";
+import { getDepartmentPlacementError, indexDepartmentTree, type DepartmentTreeNode, type DropPlacement } from "./domain/hierarchy";
+import { DepartmentOrganizationTree } from "./presentation/DepartmentOrganizationTree";
 import {
   createDepartment,
   getDepartment,
   listDepartments,
   type DepartmentRecord,
+  type DepartmentPosition,
   type DepartmentSearchParams,
   type DepartmentUpsertRequest,
   updateDepartment,
@@ -46,19 +44,15 @@ type DepartmentFilters = {
 
 const initialFilters: DepartmentFilters = {
   keyword: "",
-  useYn: "true",
+  useYn: "",
 };
 
 type DepartmentFormState = {
-  chgDate: string;
-  chgDutyId: string;
   costDept: string;
   deptCode: string;
   deptDiv: string;
   deptName: string;
   headquarterCode: string;
-  inputDate: string;
-  inputDutyId: string;
   mhYn: boolean;
   projDiv: string;
   sortSeq: string;
@@ -66,32 +60,12 @@ type DepartmentFormState = {
   useYn: boolean;
 };
 
-type DepartmentTreeNode = {
-  children: DepartmentTreeNode[];
-  record: DepartmentRecord;
-};
-
-type DepartmentTreeRow = {
-  depth: number;
-  node: DepartmentTreeNode;
-};
-
-type DepartmentGridRow = DepartmentRecord & {
-  depth: number;
-  hasChildren: boolean;
-  isExpanded: boolean;
-};
-
-const defaultForm = (headquarterCode = "100"): DepartmentFormState => ({
-  chgDate: "",
-  chgDutyId: "",
+const defaultForm = (): DepartmentFormState => ({
   costDept: "",
   deptCode: "",
   deptDiv: "1",
   deptName: "",
-  headquarterCode,
-  inputDate: "",
-  inputDutyId: "",
+  headquarterCode: "",
   mhYn: false,
   projDiv: "20",
   sortSeq: "0001",
@@ -100,15 +74,11 @@ const defaultForm = (headquarterCode = "100"): DepartmentFormState => ({
 });
 
 const toFormState = (record: DepartmentRecord): DepartmentFormState => ({
-  chgDate: record.chgDate ?? "",
-  chgDutyId: record.chgDutyId ?? "",
   costDept: record.costDept ?? "",
   deptCode: record.deptCode,
   deptDiv: record.deptDiv,
   deptName: record.deptName,
   headquarterCode: record.headquarterCode,
-  inputDate: record.inputDate ?? "",
-  inputDutyId: record.inputDutyId ?? "",
   mhYn: record.mhYn,
   projDiv: record.projDiv,
   sortSeq: record.sortSeq,
@@ -121,7 +91,7 @@ const buildRequest = (form: DepartmentFormState): DepartmentUpsertRequest => ({
   deptCode: form.deptCode.trim(),
   deptDiv: form.deptDiv.trim(),
   deptName: form.deptName.trim(),
-  headquarterCode: form.headquarterCode.trim(),
+  headquarterCode: form.headquarterCode.trim() || form.deptCode.trim(),
   mhYn: form.mhYn,
   projDiv: form.projDiv.trim(),
   sortSeq: form.sortSeq.trim(),
@@ -140,19 +110,20 @@ const toBooleanFilter = (value: string) => {
 };
 
 const compareDepartments = (left: DepartmentRecord, right: DepartmentRecord) => {
-  const leftSort = Number(left.sortSeq);
-  const rightSort = Number(right.sortSeq);
-  if (Number.isFinite(leftSort) && Number.isFinite(rightSort) && leftSort !== rightSort) {
+  const order = (value: string) => /^[+-]?\d+$/.test(value.trim()) ? Number(value) : Infinity;
+  const leftSort = order(left.sortSeq);
+  const rightSort = order(right.sortSeq);
+  if (leftSort !== rightSort) {
     return leftSort - rightSort;
   }
   return left.sortSeq.localeCompare(right.sortSeq) || left.deptCode.localeCompare(right.deptCode);
 };
 
-const buildDepartmentTree = (records: DepartmentRecord[]): DepartmentTreeNode[] => {
-  const nodes = new Map<string, DepartmentTreeNode>(
+const buildDepartmentTree = (records: DepartmentRecord[]): DepartmentTreeNode<DepartmentRecord>[] => {
+  const nodes = new Map<string, DepartmentTreeNode<DepartmentRecord>>(
     records.map((record) => [record.deptCode, { record, children: [] }]),
   );
-  const roots: DepartmentTreeNode[] = [];
+  const roots: DepartmentTreeNode<DepartmentRecord>[] = [];
 
   records.forEach((record) => {
     const node = nodes.get(record.deptCode);
@@ -175,27 +146,13 @@ const buildDepartmentTree = (records: DepartmentRecord[]): DepartmentTreeNode[] 
     parentNode.children.push(node);
   });
 
-  const sortTree = (treeNode: DepartmentTreeNode): DepartmentTreeNode => ({
+  const sortTree = (treeNode: DepartmentTreeNode<DepartmentRecord>): DepartmentTreeNode<DepartmentRecord> => ({
     ...treeNode,
     children: [...treeNode.children].sort((left, right) => compareDepartments(left.record, right.record)).map(sortTree),
   });
 
   return roots.sort((left, right) => compareDepartments(left.record, right.record)).map(sortTree);
 };
-
-const flattenDepartmentTree = (
-  nodes: DepartmentTreeNode[],
-  expandedDeptCodes: Set<string>,
-  depth = 0,
-): DepartmentTreeRow[] =>
-  nodes.flatMap((node) => {
-    const currentRow: DepartmentTreeRow = { depth, node };
-    if (!node.children.length || !expandedDeptCodes.has(node.record.deptCode)) {
-      return [currentRow];
-    }
-
-    return [currentRow, ...flattenDepartmentTree(node.children, expandedDeptCodes, depth + 1)];
-  });
 
 const collectAncestorCodes = (deptCode: string | null, parentByCode: Map<string, string | null>) => {
   const ancestors: string[] = [];
@@ -223,137 +180,91 @@ const useYnOptions = [
 
 export function DepartmentManagementPage() {
   const invalidateDepartmentReferences = useDepartmentReferenceInvalidation();
+  const moveDepartment = useMoveDepartment();
   const { canCreate, canRead, canUpdate } = useCurrentMenuPermission();
   const [records, setRecords] = useState<DepartmentRecord[]>([]);
+  const [visibleCodes, setVisibleCodes] = useState<Set<string> | null>(null);
+  const [pendingMove, setPendingMove] = useState<{ deptCode: string; position: DepartmentPosition; label: string } | null>(null);
+  const [confirmSave, setConfirmSave] = useState(false);
   const [filters, setFilters] = useState<DepartmentFilters>(initialFilters);
   const [appliedFilters, setAppliedFilters] = useState<DepartmentFilters>(initialFilters);
   const [selectedDeptCode, setSelectedDeptCode] = useState<string | null>(null);
-  const [manualExpandedDeptCodes, setManualExpandedDeptCodes] = useState<string[]>([]);
+  const [collapsedDeptCodes, setCollapsedDeptCodes] = useState<string[]>([]);
   const [draft, setDraft] = useState<DepartmentFormState>(() => defaultForm());
   const [isNewDepartment, setIsNewDepartment] = useState(false);
   const [loading, setLoading] = useState(false);
   const [saving, setSaving] = useState(false);
   const { showError, showSuccess } = useAppSnackbar();
   const canSave = isNewDepartment ? canCreate : canUpdate;
+  const canDrag = canRead && canUpdate && !visibleCodes && !loading && !saving && !moveDepartment.isPending;
 
   const selectedDepartment = useMemo(
     () => records.find((item) => item.deptCode === selectedDeptCode) ?? null,
     [records, selectedDeptCode],
   );
 
-  const departmentTree = useMemo(() => buildDepartmentTree(records), [records]);
-  const rootDeptCodes = useMemo(() => departmentTree.map((node) => node.record.deptCode), [departmentTree]);
+  const fullDepartmentTree = useMemo(() => buildDepartmentTree(records), [records]);
+  const departmentTree = useMemo(
+    () => visibleCodes ? buildDepartmentTree(records.filter((item) => visibleCodes.has(item.deptCode))) : fullDepartmentTree,
+    [fullDepartmentTree, records, visibleCodes],
+  );
+  const departmentPositions = useMemo(() => indexDepartmentTree(fullDepartmentTree), [fullDepartmentTree]);
+  const draftCode = draft.deptCode.trim();
+  const draftBranchHeight = isNewDepartment ? 1 : departmentPositions.get(draftCode)?.height ?? 1;
+  const parentOptions = useMemo(() => records.flatMap((record) => {
+    const position = departmentPositions.get(record.deptCode);
+    if (!position || getDepartmentPlacementError(draftCode, draftBranchHeight, position)) return [];
+    return [{ label: `${record.deptName} (${record.deptCode})`, value: record.deptCode }];
+  }), [departmentPositions, draftBranchHeight, draftCode, records]);
 
   const parentByCode = useMemo(
     () =>
       new Map(
         records.map((record) => [
           record.deptCode,
-          record.headquarterCode && record.headquarterCode !== record.deptCode ? record.headquarterCode : null,
+          record.headquarterCode?.trim() && record.headquarterCode.trim() !== record.deptCode ? record.headquarterCode.trim() : null,
         ]),
       ),
     [records],
   );
 
-  const autoExpandedDeptCodes = useMemo(
-    () => [...rootDeptCodes, ...collectAncestorCodes(selectedDeptCode, parentByCode)],
-    [parentByCode, rootDeptCodes, selectedDeptCode],
-  );
-
-  const expandedDeptCodeSet = useMemo(
-    () => new Set([...autoExpandedDeptCodes, ...manualExpandedDeptCodes]),
-    [autoExpandedDeptCodes, manualExpandedDeptCodes],
-  );
+  const collapsedDeptCodeSet = useMemo(() => new Set(collapsedDeptCodes), [collapsedDeptCodes]);
+  const selectedPath = useMemo(() => {
+    if (!selectedDepartment) return [];
+    const namesByCode = new Map(records.map((item) => [item.deptCode, item.deptName]));
+    const ancestors = collectAncestorCodes(selectedDepartment.deptCode, parentByCode).reverse();
+    return [...ancestors, selectedDepartment.deptCode].flatMap((code) => {
+      const name = namesByCode.get(code);
+      return name ? [name] : [];
+    });
+  }, [parentByCode, records, selectedDepartment]);
 
   const handleToggleExpand = useCallback((deptCode: string) => {
-    setManualExpandedDeptCodes((current) =>
-      current.includes(deptCode) ? current.filter((code) => code !== deptCode) : [...current, deptCode],
-    );
+    setCollapsedDeptCodes((current) => current.includes(deptCode)
+      ? current.filter((code) => code !== deptCode)
+      : [...current, deptCode]);
   }, []);
 
-  const visibleTreeRows = useMemo(
-    () => flattenDepartmentTree(departmentTree, expandedDeptCodeSet),
-    [departmentTree, expandedDeptCodeSet],
-  );
-
-  const departmentGridRows = useMemo<DepartmentGridRow[]>(
-    () =>
-      visibleTreeRows.map(({ depth, node }) => ({
-        ...node.record,
-        depth,
-        hasChildren: node.children.length > 0,
-        isExpanded: expandedDeptCodeSet.has(node.record.deptCode),
-      })),
-    [expandedDeptCodeSet, visibleTreeRows],
-  );
-
-  const departmentColumns = useMemo<GridColDef<DepartmentGridRow>[]>(
-    () => [
-      {
-        field: "deptCode",
-        headerName: "부서코드",
-        width: 140,
-        align: "center",
-        headerAlign: "center",
-      },
-      {
-        field: "deptName",
-        headerName: "부서명",
-        flex: 1,
-        minWidth: 220,
-        align: "center",
-        headerAlign: "center",
-        renderCell: (params) => (
-          <Box sx={{ display: "flex", alignItems: "center", justifyContent: "center", minWidth: 0, pl: `${params.row.depth * 20}px`, width: "100%" }}>
-            {params.row.hasChildren ? (
-              <IconButton
-                size="small"
-                onClick={(event) => {
-                  event.stopPropagation();
-                  handleToggleExpand(params.row.deptCode);
-                }}
-                sx={{ mr: 0.5 }}
-              >
-                {params.row.isExpanded ? (
-                  <ExpandMoreOutlinedIcon fontSize="inherit" />
-                ) : (
-                  <ChevronRightOutlinedIcon fontSize="inherit" />
-                )}
-              </IconButton>
-            ) : (
-              <Box sx={{ width: 30, flexShrink: 0 }} />
-            )}
-            <Typography noWrap sx={{ color: "#0f172a", fontSize: 13, fontWeight: params.row.deptCode === selectedDeptCode ? 700 : 500 }}>
-              {params.row.deptName}
-            </Typography>
-          </Box>
-        ),
-      },
-      {
-        field: "useYn",
-        headerName: "사용 여부",
-        width: 110,
-        align: "center",
-        headerAlign: "center",
-        renderCell: (params) => (
-          <Chip
-            color={params.value ? "success" : "default"}
-            label={params.value ? "Y" : "N"}
-            size="small"
-            variant={params.value ? "filled" : "outlined"}
-          />
-        ),
-      },
-    ],
-    [handleToggleExpand, selectedDeptCode],
-  );
-
-  const departmentSelectionModel = useMemo(
-    () => ({ type: "include" as const, ids: new Set(selectedDeptCode ? [selectedDeptCode] : []) }),
-    [selectedDeptCode],
-  );
+  const queueMove = useCallback((deptCode: string, target?: DepartmentRecord, placement: DropPlacement = "inside") => {
+    if (!canDrag) return;
+    const source = records.find((item) => item.deptCode === deptCode);
+    if (!source) return;
+    const targetParent = target ? parentByCode.get(target.deptCode) : null;
+    const position: DepartmentPosition = placement === "inside"
+      ? { parentCode: target?.deptCode ?? null }
+      : {
+          parentCode: records.some((item) => item.deptCode === targetParent) ? targetParent ?? null : null,
+          siblingCode: target?.deptCode,
+          after: placement === "after",
+        };
+    const destination = !target ? "최상위" : placement === "inside"
+      ? `${target.deptName} 하위`
+      : `${target.deptName} ${placement === "before" ? "앞" : "뒤"}`;
+    setPendingMove({ deptCode, position, label: `${source.deptName} → ${destination}` });
+  }, [canDrag, parentByCode, records]);
 
   const loadDepartments = useCallback(async (criteria: DepartmentFilters, preferredDeptCode?: string | null) => {
+      if (!canRead) return;
       setLoading(true);
       try {
         const params: DepartmentSearchParams = {
@@ -361,12 +272,26 @@ export function DepartmentManagementPage() {
           useYn: toBooleanFilter(criteria.useYn),
         };
 
-        const data = await listDepartments(params);
+        const filtered = Boolean(params.keyword || params.useYn !== null);
+        const [data, matches] = await Promise.all([
+          listDepartments(),
+          filtered ? listDepartments(params) : Promise.resolve(null),
+        ]);
         const sorted = [...data].sort(compareDepartments);
 
         setRecords(sorted);
+        const parents = new Map(sorted.map((item) => [item.deptCode, item.headquarterCode.trim()]));
+        const ancestors = matches?.flatMap((item) => collectAncestorCodes(item.deptCode, parents)) ?? [];
+        setVisibleCodes(matches ? new Set([...matches.map((item) => item.deptCode), ...ancestors]) : null);
 
-        const nextSelected = preferredDeptCode ? sorted.find((item) => item.deptCode === preferredDeptCode) : sorted[0];
+        const selectable = matches ?? sorted;
+        const nextSelected = selectable.find((item) => item.deptCode === preferredDeptCode) ?? selectable[0];
+        if (preferredDeptCode && nextSelected && !matches) {
+          const openCodes = new Set(collectAncestorCodes(nextSelected.deptCode, parents));
+          setCollapsedDeptCodes((current) => current.filter((code) => !openCodes.has(code)));
+        } else {
+          setCollapsedDeptCodes([]);
+        }
         if (nextSelected) {
           setSelectedDeptCode(nextSelected.deptCode);
           setDraft(toFormState(nextSelected));
@@ -382,7 +307,7 @@ export function DepartmentManagementPage() {
         setLoading(false);
       }
     },
-    [showError],
+    [canRead, showError],
   );
 
   useEffect(() => {
@@ -393,7 +318,7 @@ export function DepartmentManagementPage() {
     return () => window.clearTimeout(timer);
   }, [loadDepartments]);
 
-  const handleSelect = async (deptCode: string) => {
+  const handleSelect = useCallback(async (deptCode: string) => {
     try {
       const record = await getDepartment(deptCode);
       setSelectedDeptCode(record.deptCode);
@@ -402,14 +327,27 @@ export function DepartmentManagementPage() {
     } catch (error) {
       showError(error instanceof Error ? error.message : "부서 상세 정보를 불러오지 못했습니다.");
     }
-  };
+  }, [showError]);
 
   const handleNewDepartment = () => {
-    const baseHeadquarter = records[0]?.headquarterCode ?? "100";
-
     setSelectedDeptCode(null);
-    setDraft(defaultForm(baseHeadquarter));
+    setDraft(defaultForm());
     setIsNewDepartment(true);
+  };
+
+  const handleMove = async () => {
+    if (!pendingMove || !canDrag) return;
+    setSaving(true);
+    try {
+      await moveDepartment.mutateAsync(pendingMove);
+      await loadDepartments(appliedFilters, pendingMove.deptCode);
+      showSuccess("부서 위치가 변경되었습니다.");
+    } catch (error) {
+      showError(error instanceof Error ? error.message : "부서 위치를 변경하지 못했습니다.");
+    } finally {
+      setSaving(false);
+      setPendingMove(null);
+    }
   };
 
   const handleSearch = (keyword: string) => {
@@ -420,6 +358,7 @@ export function DepartmentManagementPage() {
   };
 
   const handleSave = async () => {
+    setConfirmSave(false);
     if (!draft.deptCode.trim() || !draft.deptName.trim()) {
       showError("부서코드와 부서명은 필수입니다.");
       return;
@@ -441,6 +380,20 @@ export function DepartmentManagementPage() {
       setSaving(false);
     }
   };
+
+  const organizationTree = useMemo(() => (
+    <DepartmentOrganizationTree
+      nodes={departmentTree}
+      selectedCode={selectedDeptCode}
+      collapsedCodes={collapsedDeptCodeSet}
+      loading={loading}
+      canDrag={canDrag}
+      onSelect={(code) => void handleSelect(code)}
+      onToggle={handleToggleExpand}
+      onSetCollapsed={setCollapsedDeptCodes}
+      onMove={queueMove}
+    />
+  ), [canDrag, collapsedDeptCodeSet, departmentTree, handleSelect, handleToggleExpand, loading, queueMove, selectedDeptCode]);
 
   return (
     <Box>
@@ -476,7 +429,7 @@ export function DepartmentManagementPage() {
         sx={{
           display: "grid",
           gap: 2,
-          gridTemplateColumns: { xs: "1fr", xl: "minmax(0, 5fr) minmax(0, 7fr)" },
+          gridTemplateColumns: { xs: "minmax(0, 1fr)", lg: "minmax(0, 7fr) minmax(0, 5fr)" },
           alignItems: "start",
         }}
       >
@@ -485,35 +438,22 @@ export function DepartmentManagementPage() {
             <Box sx={{ display: "flex", alignItems: "center", justifyContent: "space-between", mb: 1.5 }}>
               <Box>
                 <Typography sx={{ fontWeight: 800 }} variant="h6">
-                  부서 목록
+                  조직도
                 </Typography>
                 <Typography color="text.secondary" variant="body2">
-                  총 {records.length}건
+                  총 {visibleCodes ? records.filter((item) => visibleCodes.has(item.deptCode)).length : records.length}건
                 </Typography>
               </Box>
               <Button disabled={!canCreate} onClick={handleNewDepartment} startIcon={<AddOutlinedIcon />} size="small" variant="outlined">
                 신규 부서 추가
               </Button>
             </Box>
-
-            <EnterpriseDataGrid<DepartmentGridRow>
-              columns={departmentColumns}
-              getRowId={(row) => row.deptCode}
-              hideFooterSelectedRowCount
-              initialState={{ pagination: { paginationModel: { page: 0, pageSize: 100 } } }}
-              loading={loading}
-              localeText={{ noRowsLabel: "조회된 부서가 없습니다." }}
-              onRowClick={(params) => void handleSelect(params.row.deptCode)}
-              pageSizeOptions={[10, 20, 40, 100]}
-              rowSelectionModel={departmentSelectionModel}
-              rows={departmentGridRows}
-              showPageNumbers
-              showToolbar={false}
-              wrapperMinHeight={{ xs: 520, lg: "clamp(560px, calc(100vh - 300px), 720px)" }}
-              sx={{
-                "& .MuiDataGrid-row:hover": { cursor: "pointer" },
-              }}
-            />
+            {canUpdate && visibleCodes && (
+              <Typography variant="body2" color="text.secondary">
+                전체 조회에서 조직도를 드래그하여 편집할 수 있습니다.
+              </Typography>
+            )}
+            {organizationTree}
           </CardContent>
         </Card>
 
@@ -527,13 +467,13 @@ export function DepartmentManagementPage() {
                   </Typography>
                   <Typography color="text.secondary" variant="body2">
                     {selectedDepartment
-                      ? `${selectedDepartment.deptCode} ${selectedDepartment.deptName}`
+                      ? selectedPath.join(" › ")
                       : isNewDepartment
                         ? "신규 부서를 입력하는 중입니다."
                         : "부서를 선택해 주세요."}
                   </Typography>
                 </Box>
-                <Button onClick={handleSave} startIcon={<SaveOutlinedIcon />} variant="contained" disabled={!canSave || saving}>
+                <Button onClick={() => isNewDepartment ? void handleSave() : setConfirmSave(true)} startIcon={<SaveOutlinedIcon />} variant="contained" disabled={!canSave || saving || loading}>
                   저장
                 </Button>
               </Box>
@@ -558,29 +498,15 @@ export function DepartmentManagementPage() {
                   sx={standardFieldSx}
                   value={draft.deptName}
                 />
-                <TextField
-                  fullWidth
-                  label="부서구분"
-                  onChange={(event) => setDraft((current) => ({ ...current, deptDiv: event.target.value }))}
-                  size="small"
-                  sx={standardFieldSx}
-                  value={draft.deptDiv}
-                />
-                <TextField
-                  fullWidth
-                  label="프로젝트 구분"
-                  onChange={(event) => setDraft((current) => ({ ...current, projDiv: event.target.value }))}
-                  size="small"
-                  sx={standardFieldSx}
-                  value={draft.projDiv}
-                />
-                <TextField
-                  fullWidth
+                <AutoCompleteField
+                  mode="select"
                   label="상위 부서"
-                  onChange={(event) => setDraft((current) => ({ ...current, headquarterCode: event.target.value }))}
-                  size="small"
+                  onChange={(value) => setDraft((current) => ({ ...current, headquarterCode: value ?? "" }))}
+                  options={parentOptions}
+                  placeholder="최상위"
+                  placeholderDisabled={false}
                   sx={standardFieldSx}
-                  value={draft.headquarterCode}
+                  value={draft.headquarterCode === draft.deptCode ? "" : draft.headquarterCode}
                 />
                 <TextField
                   fullWidth
@@ -590,39 +516,7 @@ export function DepartmentManagementPage() {
                   sx={standardFieldSx}
                   value={draft.sortSeq}
                 />
-                <TextField
-                  fullWidth
-                  label="마감 부서"
-                  onChange={(event) => setDraft((current) => ({ ...current, costDept: event.target.value }))}
-                  size="small"
-                  sx={standardFieldSx}
-                  value={draft.costDept}
-                />
-                <TextField
-                  fullWidth
-                  label="입력 담당"
-                  slotProps={{ input: { readOnly: true } }}
-                  size="small"
-                  sx={standardFieldSx}
-                  value={draft.inputDutyId}
-                />
-                <TextField
-                  fullWidth
-                  label="수정 담당"
-                  slotProps={{ input: { readOnly: true } }}
-                  size="small"
-                  sx={standardFieldSx}
-                  value={draft.chgDutyId}
-                />
-                <DateInput
-                  fullWidth
-                  label="종료일"
-                  onChange={(value) => setDraft((current) => ({ ...current, terminateDate: value }))}
-                  size="small"
-                  sx={standardFieldSx}
-                  value={draft.terminateDate}
-                />
-                <Box sx={{ display: "flex", alignItems: "center", minHeight: 40, gap: 1, flexWrap: "wrap" }}>
+                <Box sx={{ display: "flex", alignItems: "center", minHeight: 40 }}>
                   <FormControlLabel
                     control={
                       <Switch
@@ -632,18 +526,7 @@ export function DepartmentManagementPage() {
                     }
                     label={draft.useYn ? "사용" : "미사용"}
                   />
-                  <FormControlLabel
-                    control={
-                      <Switch
-                        checked={draft.mhYn}
-                        onChange={(_, checked) => setDraft((current) => ({ ...current, mhYn: checked }))}
-                      />
-                    }
-                    label={draft.mhYn ? "MH 사용" : "MH 미사용"}
-                  />
                 </Box>
-                <TextField fullWidth label="입력일시" size="small" sx={standardFieldSx} value={draft.inputDate} disabled />
-                <TextField fullWidth label="수정일시" size="small" sx={standardFieldSx} value={draft.chgDate} disabled />
               </Box>
             </CardContent>
           </Card>
@@ -651,6 +534,28 @@ export function DepartmentManagementPage() {
         </Stack>
       </Box>
 
+      {pendingMove && (
+        <ConfirmActionDialog
+          open
+          title="부서 이동"
+          message="선택한 위치로 부서를 이동합니다. 하위 부서도 함께 이동합니다."
+          targetLabel={pendingMove.label}
+          loading={saving}
+          confirmDisabled={!canDrag}
+          onClose={() => setPendingMove(null)}
+          onConfirm={() => void handleMove()}
+        />
+      )}
+      {confirmSave && (
+        <ConfirmActionDialog
+          open
+          title="부서 정보 저장"
+          message="수정한 부서 정보를 저장하시겠습니까?"
+          confirmDisabled={!canSave || saving}
+          onClose={() => setConfirmSave(false)}
+          onConfirm={() => void handleSave()}
+        />
+      )}
     </Box>
   );
 }

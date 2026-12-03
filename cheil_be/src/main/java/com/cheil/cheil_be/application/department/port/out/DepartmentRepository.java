@@ -14,4 +14,6 @@ public interface DepartmentRepository {
     boolean existsByDeptCode(String deptCode);
 
     Department save(Department department);
+
+    void lockForHierarchyWrite();
 }

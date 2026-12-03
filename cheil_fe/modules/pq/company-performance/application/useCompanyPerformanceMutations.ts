@@ -9,6 +9,8 @@ import {
   type CompanyPerformanceUpsertRequest,
 } from "@/modules/pq/company-performance/api";
 import { companyPerformanceQueryKeys } from "@/modules/pq/company-performance/application/queryKeys";
+import { createTechnologyNotice } from "@/modules/system/notices/api";
+import { noticeQueryKeys } from "@/modules/system/notices/application/queryKeys";
 
 type Params = {
   canCreate: boolean;
@@ -19,6 +21,7 @@ type Params = {
   onDetailLoaded: (detail: CompanyPerformanceRecord) => void;
   onError: (error: unknown, fallbackMessage: string) => void;
   onSaved: (saved: CompanyPerformanceRecord) => void;
+  onWarning: (message: string) => void;
 };
 
 export function useCompanyPerformanceMutations({
@@ -30,6 +33,7 @@ export function useCompanyPerformanceMutations({
   onDetailLoaded,
   onError,
   onSaved,
+  onWarning,
 }: Params) {
   const queryClient = useQueryClient();
   const invalidateList = () => queryClient.invalidateQueries({ queryKey: companyPerformanceQueryKeys.all });
@@ -41,18 +45,36 @@ export function useCompanyPerformanceMutations({
   });
 
   const saveMutation = useMutation({
-    mutationFn: (requestBody: CompanyPerformanceUpsertRequest) => {
+    mutationFn: async (requestBody: CompanyPerformanceUpsertRequest) => {
       if (draftSeq && !canUpdate) {
         throw new Error("수정 권한이 없습니다.");
       }
       if (!draftSeq && !canCreate) {
         throw new Error("등록 권한이 없습니다.");
       }
-      return draftSeq ? updateCompanyPerformance(draftSeq, requestBody) : createCompanyPerformance(requestBody);
+      const created = !draftSeq;
+      const saved = created
+        ? await createCompanyPerformance(requestBody)
+        : await updateCompanyPerformance(draftSeq, requestBody);
+      return { created, saved };
     },
-    onSuccess: async (saved) => {
+    onSuccess: async ({ created, saved }) => {
       await invalidateList();
       onSaved(saved);
+
+      if (created) {
+        try {
+          await createTechnologyNotice({
+            title: "회사 실적 신규 등록",
+            content: `${saved.jobName} 회사 실적이 등록되었습니다.`,
+            targetPath: "/pq/company-performance",
+            type: "CP",
+          });
+          await queryClient.invalidateQueries({ queryKey: noticeQueryKeys.all });
+        } catch {
+          onWarning("회사 실적은 저장되었지만 알림 생성에 실패했습니다.");
+        }
+      }
     },
     onError: (error) => onError(error, "회사 실적 저장에 실패했습니다."),
   });

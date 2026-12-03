@@ -8,6 +8,10 @@ export type SubmissionStatClientDto = {
   clientName: string;
   sortOrder: number;
   enabled: boolean;
+  createdAt?: string | null;
+  createdId?: string | null;
+  lastChangedAt?: string | null;
+  lastChangedId?: string | null;
 };
 
 export type SubmissionStatClientOptionDto = Pick<SubmissionStatClientDto, "code" | "clientName" | "enabled">;

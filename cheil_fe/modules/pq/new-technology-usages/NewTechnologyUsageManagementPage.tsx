@@ -38,7 +38,9 @@ const EMPTY_ROWS: NewTechnologyUsageRecord[] = [];
 const WORK_CATEGORIES = ["설계", "감리", "건축"] as const;
 const TECHNOLOGY_TYPES = ["신기술", "특허"] as const;
 
-const emptyDraft = (): NewTechnologyUsageRecord => ({
+type UsageDraft = Omit<NewTechnologyUsageRecord, "usageCount"> & { usageCount: string };
+
+const emptyDraft = (): UsageDraft => ({
   id: 0,
   designationNo: "",
   title: "",
@@ -49,7 +51,7 @@ const emptyDraft = (): NewTechnologyUsageRecord => ({
   technologyType: "",
   noticeDate: "",
   usageExpirationDate: "",
-  usageCount: null,
+  usageCount: "",
   amountThousand: null,
   score: null,
   summary: "",
@@ -73,6 +75,12 @@ const emptyPage = (page: number, size: number): NewTechnologyUsagePageResponse =
 const text = (value: string | null | undefined) => value ?? "";
 const display = (value: string | null | undefined) => (value?.trim() ? value : "-");
 const numberValue = (value: number | null | undefined) => (value === null || value === undefined ? "" : String(value));
+const toUsageDraft = (record: NewTechnologyUsageRecord): UsageDraft => ({
+  ...record,
+  usageCount: numberValue(record.usageCount),
+});
+const isValidUsageCount = (value: string) =>
+  value === "" || (/^(?:\d{1,10}(?:\.\d)?|\.\d)$/.test(value) && Number(value) > 0);
 const compactDateValue = (value: string | null | undefined) => text(value).replaceAll("-", "").replace(/\D/g, "").slice(0, 8);
 const formatCompactDate = (value: string | null | undefined) => {
   const compact = compactDateValue(value);
@@ -100,7 +108,7 @@ const calculateEvaluationScore = (workCategory: string | null | undefined, score
 };
 const formatInteger = (value: number | null | undefined) =>
   value === null || value === undefined ? "-" : Number(value).toLocaleString("ko-KR");
-const toUsageRequest = (draft: NewTechnologyUsageRecord): NewTechnologyUsageRequest => ({
+const toUsageRequest = (draft: UsageDraft): NewTechnologyUsageRequest => ({
   amountThousand: draft.amountThousand,
   client: text(draft.client).trim(),
   workCategory: text(draft.workCategory).trim(),
@@ -115,7 +123,7 @@ const toUsageRequest = (draft: NewTechnologyUsageRecord): NewTechnologyUsageRequ
   summary: text(draft.summary).trim(),
   weight: draft.weight,
   title: text(draft.title).trim(),
-  usageCount: draft.usageCount,
+  usageCount: draft.usageCount === "" ? null : Number(draft.usageCount),
   usageExpirationDate: compactDateValue(draft.usageExpirationDate),
 });
 
@@ -137,14 +145,15 @@ export function NewTechnologyUsageManagementPage() {
   const [detailsVisible, setDetailsVisible] = useState(true);
   const [page, setPage] = useState(0);
   const [pageSize, setPageSize] = useState(100);
-  const [draft, setDraft] = useState<NewTechnologyUsageRecord>(() => emptyDraft());
+  const [draft, setDraft] = useState<UsageDraft>(() => emptyDraft());
+  const invalidUsageCount = !isValidUsageCount(draft.usageCount);
 
   useEffect(() => {
     if (!hasDesignGroup) return;
     setWorkCategory("설계");
     setDraft((current) => current.id === 0 ? { ...current, workCategory: "설계" } : current);
   }, [hasDesignGroup]);
-  const [deleteTarget, setDeleteTarget] = useState<NewTechnologyUsageRecord | null>(null);
+  const [deleteTarget, setDeleteTarget] = useState<Pick<NewTechnologyUsageRecord, "id" | "title"> | null>(null);
   const [saveConfirmOpen, setSaveConfirmOpen] = useState(false);
   const { showSnackbar } = useAppSnackbar();
 
@@ -175,7 +184,7 @@ export function NewTechnologyUsageManagementPage() {
     },
     onError: (error, fallbackMessage) => showSnackbar({ message: error instanceof Error ? error.message : fallbackMessage, severity: "error" }),
     onSaved: (saved) => {
-      setDraft(saved);
+      setDraft(toUsageDraft(saved));
       setSaveConfirmOpen(false);
       showSnackbar({ message: "신인도 사용실적이 저장되었습니다.", severity: "success" });
     },
@@ -192,7 +201,8 @@ export function NewTechnologyUsageManagementPage() {
       { field: "client", headerName: "발주청", width: 150, valueGetter: (_value, row) => display(row.client) },
       { field: "noticeDate", headerName: "고시일", width: 115, align: "center", headerAlign: "center", valueGetter: (_value, row) => formatCompactDate(row.noticeDate) },
       { field: "usageExpirationDate", headerName: "사용 만료일", width: 120, align: "center", headerAlign: "center", valueGetter: (_value, row) => formatCompactDate(row.usageExpirationDate) },
-      { field: "usageCount", headerName: "건수", width: 80, align: "right", headerAlign: "center", valueFormatter: (value) => formatInteger(value as number | null) },
+      { field: "usageCount", headerName: "건수", type: "number", width: 80, align: "right", headerAlign: "center", valueFormatter: (value) =>
+        value == null ? "-" : Number(value).toLocaleString("ko-KR", { maximumFractionDigits: 1 }) },
       { field: "amountThousand", headerName: "금액", width: 120, align: "right", headerAlign: "center", valueFormatter: (value) => formatInteger(value as number | null) },
       { field: "score", headerName: "기준점수", width: 90, align: "right", headerAlign: "center", valueFormatter: (value) => formatNumber(value as number | null, 2) },
       { field: "weight", headerName: "가중치", width: 95, align: "right", headerAlign: "center", valueFormatter: (value) => formatNumber(value as number | null, 2) },
@@ -211,12 +221,12 @@ export function NewTechnologyUsageManagementPage() {
     [],
   );
 
-  const updateDraft = (field: keyof NewTechnologyUsageRecord, value: string | number | null) => {
+  const updateDraft = (field: keyof UsageDraft, value: string | number | null) => {
     setDraft((current) => ({ ...current, [field]: value }));
   };
 
-  const updateNumberDraft = (field: keyof NewTechnologyUsageRecord, value: string, integerOnly = false) => {
-    updateDraft(field, value === "" ? null : integerOnly ? Math.trunc(Number(value)) : Number(value));
+  const updateNumberDraft = (field: keyof Omit<UsageDraft, "usageCount">, value: string) => {
+    updateDraft(field, value === "" ? null : Number(value));
   };
 
   const updateDateDraft = (field: keyof NewTechnologyUsageRecord, value: string) => {
@@ -283,6 +293,7 @@ export function NewTechnologyUsageManagementPage() {
   };
 
   const handleSaveClick = () => {
+    if (invalidUsageCount) return;
     if (draft.id > 0 && !canUpdate) {
       showSnackbar({ message: "신인도 사용실적 수정 권한이 없습니다.", severity: "error" });
       return;
@@ -295,10 +306,36 @@ export function NewTechnologyUsageManagementPage() {
   };
 
   const handleSaveConfirm = () => {
+    if (invalidUsageCount) return;
     saveMutation.mutate(toUsageRequest(draft));
   };
 
   const canSave = draft.id > 0 ? canUpdate : canCreate;
+
+  const listGrid = useMemo(
+    () => (
+      <EnterpriseDataGrid<NewTechnologyUsageRecord>
+        columns={columns}
+        getRowId={(row) => row.id}
+        loading={usagesQuery.isLoading || usagesQuery.isFetching}
+        onPaginationModelChange={(model) => {
+          setPage((currentPage) => (currentPage === model.page ? currentPage : model.page));
+          setPageSize((currentPageSize) => (currentPageSize === model.pageSize ? currentPageSize : model.pageSize));
+        }}
+        onRowClick={(params: GridRowParams<NewTechnologyUsageRecord>) => setDraft(toUsageDraft(params.row))}
+        paginationMode="server"
+        paginationModel={paginationModel}
+        rowCount={pageData.totalElements}
+        rows={pageData.content ?? EMPTY_ROWS}
+        pageSizeOptions={[25, 50, 100]}
+        showXlsxExportButton
+        showPageNumbers
+        wrapperMinHeight={{ xs: 760, lg: "clamp(900px, calc(100vh - 120px), 1300px)" }}
+        sx={{ height: { xs: 760, lg: "clamp(900px, calc(100vh - 120px), 1300px)" }, "& .MuiDataGrid-row:hover": { cursor: "pointer" } }}
+      />
+    ),
+    [columns, pageData.content, pageData.totalElements, paginationModel, usagesQuery.isFetching, usagesQuery.isLoading],
+  );
 
   return (
     <Box>
@@ -356,25 +393,7 @@ export function NewTechnologyUsageManagementPage() {
                     </IconButton>
                   </Stack>
                 </Box>
-                <EnterpriseDataGrid<NewTechnologyUsageRecord>
-                  columns={columns}
-                  getRowId={(row) => row.id}
-                  loading={usagesQuery.isLoading || usagesQuery.isFetching}
-                  onPaginationModelChange={(model) => {
-                    setPage((currentPage) => (currentPage === model.page ? currentPage : model.page));
-                    setPageSize((currentPageSize) => (currentPageSize === model.pageSize ? currentPageSize : model.pageSize));
-                  }}
-                  onRowClick={(params: GridRowParams<NewTechnologyUsageRecord>) => setDraft(params.row)}
-                  paginationMode="server"
-                  paginationModel={paginationModel}
-                  rowCount={pageData.totalElements}
-                  rows={pageData.content ?? EMPTY_ROWS}
-                  pageSizeOptions={[25, 50, 100]}
-                  showXlsxExportButton
-                  showPageNumbers
-                  wrapperMinHeight={{ xs: 760, lg: "clamp(900px, calc(100vh - 120px), 1300px)" }}
-                  sx={{ height: { xs: 760, lg: "clamp(900px, calc(100vh - 120px), 1300px)" }, "& .MuiDataGrid-row:hover": { cursor: "pointer" } }}
-                />
+                {listGrid}
               </CardContent>
             </Card>
 
@@ -389,7 +408,7 @@ export function NewTechnologyUsageManagementPage() {
                     <Button disabled={!canCreate} onClick={handleNew} startIcon={<AddOutlinedIcon />} variant="outlined">
                       신규
                     </Button>
-                    <Button disabled={!canSave || saveMutation.isPending} onClick={handleSaveClick} startIcon={<SaveOutlinedIcon />} variant="contained">
+                    <Button disabled={!canSave || invalidUsageCount || saveMutation.isPending} onClick={handleSaveClick} startIcon={<SaveOutlinedIcon />} variant="contained">
                       저장
                     </Button>
                     <Button
@@ -418,7 +437,16 @@ export function NewTechnologyUsageManagementPage() {
                   <TextField label="공사명" onChange={(event) => updateDraft("projectName", event.target.value)} size="small" sx={{ ...standardFieldSx, gridColumn: "1 / -1" }} value={text(draft.projectName)} />
                   <DateInput fullWidth={false} label="고시일" onChange={(value) => updateDateDraft("noticeDate", value)} size="small" sx={standardFieldSx} value={formatCompactDate(draft.noticeDate)} />
                   <DateInput fullWidth={false} label="사용 만료일" onChange={(value) => updateDateDraft("usageExpirationDate", value)} size="small" sx={standardFieldSx} value={formatCompactDate(draft.usageExpirationDate)} />
-                  <TextField label="건수" onChange={(event) => updateNumberDraft("usageCount", event.target.value, true)} size="small" sx={standardFieldSx} type="number" value={numberValue(draft.usageCount)} />
+                  <TextField
+                    label="건수"
+                    onChange={(event) => setDraft((current) => ({ ...current, usageCount: event.target.value }))}
+                    size="small"
+                    sx={standardFieldSx}
+                    slotProps={{ htmlInput: { inputMode: "decimal" } }}
+                    value={draft.usageCount}
+                    error={invalidUsageCount}
+                    helperText={invalidUsageCount ? "소수점 한 자리까지 입력 가능합니다." : undefined}
+                  />
                   <TextField label="금액" onChange={(event) => updateNumberDraft("amountThousand", event.target.value)} size="small" sx={standardFieldSx} type="number" value={numberValue(draft.amountThousand)} />
                   <TextField label="기준점수" onChange={(event) => updateNumberDraft("score", event.target.value)} size="small" sx={standardFieldSx} type="number" value={numberValue(draft.score)} />
                   <TextField label="가중치" onChange={(event) => updateNumberDraft("weight", event.target.value)} size="small" sx={standardFieldSx} type="number" value={numberValue(draft.weight)} />

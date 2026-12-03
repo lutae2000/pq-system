@@ -22,4 +22,8 @@ public record Department(
         boolean mhYn,
         String costDept
 ) {
+    public Department withPosition(String parentCode, String sequence, Instant now, String actor) {
+        return new Department(deptCode, deptName, deptDiv, projDiv, useYn, terminateDate, parentCode,
+                inputDutyId, inputDate, actor, now, sequence, mhYn, costDept);
+    }
 }

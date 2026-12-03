@@ -13,4 +13,6 @@ public interface DepartmentUseCase {
     Department create(DepartmentUpsertCommand command);
 
     Department update(String deptCode, DepartmentUpsertCommand command);
+
+    void move(String deptCode, String parentCode, String siblingCode, boolean after);
 }

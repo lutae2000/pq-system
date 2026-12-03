@@ -2,6 +2,7 @@ package com.cheil.cheil_be.adapter.out.persistence.department;
 
 import java.time.Instant;
 import java.time.LocalDate;
+import java.util.Objects;
 
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
@@ -49,6 +50,9 @@ class DepartmentEntity {
     @Column(name = "headquater_code", nullable = false, length = 20)
     private String headquarterCode;
 
+    @Column(name = "parent_dept_code", length = 20)
+    private String parentDeptCode;
+
     @Column(name = "input_duty_id", length = 20)
     private String inputDutyId;
 
@@ -79,6 +83,7 @@ class DepartmentEntity {
                 .useYn(department.useYn())
                 .terminateDate(department.terminateDate())
                 .headquarterCode(department.headquarterCode())
+                .parentDeptCode(parentCodeOf(department))
                 .inputDutyId(department.inputDutyId())
                 .inputDate(department.inputDate())
                 .chgDutyId(department.chgDutyId())
@@ -95,7 +100,11 @@ class DepartmentEntity {
         projDiv = department.projDiv();
         useYn = department.useYn();
         terminateDate = department.terminateDate();
-        headquarterCode = department.headquarterCode();
+        String newParent = parentCodeOf(department);
+        if (!Objects.equals(parentDeptCode, newParent)) {
+            parentDeptCode = newParent;
+            headquarterCode = department.headquarterCode();
+        }
         inputDutyId = department.inputDutyId();
         inputDate = department.inputDate();
         chgDutyId = department.chgDutyId();
@@ -113,7 +122,7 @@ class DepartmentEntity {
                 projDiv,
                 useYn,
                 terminateDate,
-                headquarterCode,
+                parentDeptCode == null ? deptCode : parentDeptCode,
                 inputDutyId,
                 inputDate,
                 chgDutyId,
@@ -122,5 +131,9 @@ class DepartmentEntity {
                 mhYn,
                 costDept
         );
+    }
+
+    private static String parentCodeOf(Department department) {
+        return department.deptCode().equals(department.headquarterCode()) ? null : department.headquarterCode();
     }
 }

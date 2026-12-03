@@ -371,6 +371,27 @@ export function ShinindoManagementPage() {
   const notAppliedCount = pageData.content.filter((row) => row.appliedYn === "N").length;
   const expiringSoonCount = pageData.content.filter((row) => isExpiringSoon(row.validUntil, referenceDate) && row.appliedYn === "Y").length;
 
+  const listGrid = useMemo(
+    () => (
+      <EnterpriseDataGrid<ShinindoManagementRecord>
+        columns={columns}
+        getRowId={(row) => row.id}
+        loading={managementsQuery.isLoading || managementsQuery.isFetching}
+        onPaginationModelChange={setPaginationModel}
+        onRowClick={(params: GridRowParams<ShinindoManagementRecord>) => setDraft(params.row)}
+        pageSizeOptions={[25, 50, 100]}
+        paginationMode="server"
+        paginationModel={paginationModel}
+        rowCount={pageData.totalElements}
+        rows={pageData.content ?? EMPTY_ROWS}
+        showXlsxExportButton
+        wrapperMinHeight={620}
+        sx={{ height: 620, "& .MuiDataGrid-row:hover": { cursor: "pointer" } }}
+      />
+    ),
+    [columns, managementsQuery.isFetching, managementsQuery.isLoading, pageData.content, pageData.totalElements, paginationModel],
+  );
+
   return (
     <Box>
       <PageHeader title={T.managementTitle} />
@@ -414,21 +435,7 @@ export function ShinindoManagementPage() {
                   </Typography>
                   <Chip label={`총 ${totalCount.toLocaleString("ko-KR")}건`} size="small" variant="outlined" />
                 </Box>
-                <EnterpriseDataGrid<ShinindoManagementRecord>
-                  columns={columns}
-                  getRowId={(row) => row.id}
-                  loading={managementsQuery.isLoading || managementsQuery.isFetching}
-                  onPaginationModelChange={setPaginationModel}
-                  onRowClick={(params: GridRowParams<ShinindoManagementRecord>) => setDraft(params.row)}
-                  pageSizeOptions={[25, 50, 100]}
-                  paginationMode="server"
-                  paginationModel={paginationModel}
-                  rowCount={pageData.totalElements}
-                  rows={pageData.content ?? EMPTY_ROWS}
-                  showXlsxExportButton
-                  wrapperMinHeight={620}
-                  sx={{ height: 620, "& .MuiDataGrid-row:hover": { cursor: "pointer" } }}
-                />
+                {listGrid}
               </CardContent>
             </Card>
 

@@ -3,9 +3,6 @@ package com.cheil.cheil_be.application.department.service;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.catchThrowable;
 import static org.mockito.Mockito.mock;
-import static org.mockito.Mockito.when;
-import static org.mockito.Mockito.doNothing;
-import static org.mockito.ArgumentMatchers.any;
 
 import java.time.Clock;
 import java.time.Instant;
@@ -14,16 +11,13 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
-import java.util.function.Supplier;
 
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.junit.jupiter.MockitoExtension;
 
 import com.cheil.cheil_be.application.common.exception.ApplicationErrorType;
 import com.cheil.cheil_be.application.common.exception.ApplicationException;
-import com.cheil.cheil_be.application.common.port.out.CurrentActorPort;
 import com.cheil.cheil_be.application.department.port.in.DepartmentUpsertCommand;
 import com.cheil.cheil_be.application.department.port.out.DepartmentRepository;
 import com.cheil.cheil_be.domain.department.Department;
@@ -39,21 +33,6 @@ class DepartmentAdminServiceTest {
             Clock.fixed(Instant.parse("2026-06-18T00:00:00Z"), ZoneOffset.UTC),
             () -> "E0001"
     );
-
-    @BeforeEach
-    void setUp() {
-        when(departmentCacheService.getOrLoadAll(any())).thenAnswer(invocation -> {
-            @SuppressWarnings("unchecked")
-            Supplier<List<Department>> loader = invocation.getArgument(0);
-            return loader.get();
-        });
-        when(departmentCacheService.getOrLoadByDeptCode(any(), any())).thenAnswer(invocation -> {
-            @SuppressWarnings("unchecked")
-            Supplier<Optional<Department>> loader = invocation.getArgument(1);
-            return loader.get();
-        });
-        doNothing().when(departmentCacheService).refreshAfterCommit(any(), any());
-    }
 
     @Test
     void createRejectsOverlongValuesBeforeJpaCommit() {
@@ -88,7 +67,7 @@ class DepartmentAdminServiceTest {
                 "20",
                 true,
                 "2999-12-31",
-                "100",
+                "D001",
                 "admin",
                 "admin",
                 "0001",
@@ -98,6 +77,40 @@ class DepartmentAdminServiceTest {
 
         assertThat(created.deptCode()).isEqualTo("D001");
         assertThat(repository.savedCount()).isEqualTo(1);
+    }
+
+    @Test
+    void moveReordersSiblingsAndPreservesTheMovedSubtree() {
+        putDepartment("A", "A", "1");
+        putDepartment("B", "B", "2");
+        putDepartment("B1", "B", "8");
+        putDepartment("A1", "A", "4");
+
+        service.move("B", "A", "A1", false);
+
+        assertThat(repository.departments.get("B").headquarterCode()).isEqualTo("A");
+        assertThat(repository.departments.get("B").sortSeq()).isEqualTo("0001");
+        assertThat(repository.departments.get("A1").sortSeq()).isEqualTo("0002");
+        assertThat(repository.departments.get("B1").headquarterCode()).isEqualTo("B");
+    }
+
+    @Test
+    void moveRejectsCyclesAndBranchesThatWouldExceedThreeLevels() {
+        putDepartment("A", "A", "1");
+        putDepartment("A1", "A", "1");
+        putDepartment("B", "B", "2");
+        putDepartment("B1", "B", "1");
+
+        assertThat(catchThrowable(() -> service.move("A", "A1", null, false)))
+                .isInstanceOf(ApplicationException.class).hasMessageContaining("순환");
+        assertThat(catchThrowable(() -> service.move("B", "A1", null, false)))
+                .isInstanceOf(ApplicationException.class).hasMessageContaining("3단계");
+        assertThat(repository.departments.get("B").headquarterCode()).isEqualTo("B");
+    }
+
+    private void putDepartment(String code, String parent, String order) {
+        repository.put(new Department(code, code, "1", "20", true, null, parent, null, null,
+                null, null, order, false, null));
     }
 
     @Test
@@ -180,6 +193,10 @@ class DepartmentAdminServiceTest {
     private static final class InMemoryDepartmentRepository implements DepartmentRepository {
 
         private final Map<String, Department> departments = new HashMap<>();
+
+        @Override
+        public void lockForHierarchyWrite() {
+        }
 
         @Override
         public List<Department> findAll() {

@@ -2,7 +2,9 @@ package com.cheil.cheil_be.adapter.in.web.newtechnology;
 
 import java.math.BigDecimal;
 
+import jakarta.validation.constraints.Digits;
 import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.Positive;
 import jakarta.validation.constraints.PositiveOrZero;
 import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
@@ -19,7 +21,7 @@ public record NewTechnologyUsageRequest(
         @Pattern(regexp = "신기술|특허") String technologyType,
         String noticeDate,
         String usageExpirationDate,
-        @PositiveOrZero Integer usageCount,
+        @Positive @Digits(integer = 10, fraction = 1) BigDecimal usageCount,
         @PositiveOrZero BigDecimal amountThousand,
         @PositiveOrZero BigDecimal score,
         String summary,

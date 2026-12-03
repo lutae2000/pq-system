@@ -491,6 +491,7 @@ export function ConstructionProjectPerformanceManagementPage() {
 
       {dialogOpen && editingRecord ? (
         <ConstructionProjectPerformanceDialog
+          key={editingRecord.id ?? "new"}
           deleting={deleteMutation.isPending}
           deleteDisabled={deleteMutation.isPending}
           onClose={() => {
@@ -501,7 +502,6 @@ export function ConstructionProjectPerformanceManagementPage() {
             setEditingRecord(null);
           }}
           onDelete={(record) => setDeleteTarget(record)}
-          onFieldChange={(field, value) => setEditingRecord((current) => (current ? { ...current, [field]: value } : current))}
           onSave={(record) => saveMutation.mutate(record)}
           open
           permissions={{ canCreate, canDelete, canUpdate }}

@@ -8,6 +8,8 @@ import com.cheil.cheil_be.application.bidnotice.model.SubmissionStatClient;
 import com.cheil.cheil_be.application.bidnotice.port.in.SubmissionStatClientUseCase;
 import com.cheil.cheil_be.application.bidnotice.port.out.SubmissionStatClientRepository;
 import com.cheil.cheil_be.application.common.exception.ApplicationException;
+import com.cheil.cheil_be.application.common.port.out.CurrentActorPort;
+import java.time.Clock;
 import java.util.List;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
@@ -19,6 +21,8 @@ import org.springframework.transaction.annotation.Transactional;
 @RequiredArgsConstructor
 public class SubmissionStatClientService implements SubmissionStatClientUseCase {
     private final SubmissionStatClientRepository repository;
+    private final CurrentActorPort currentActorPort;
+    private final Clock clock;
 
     @Override
     @Transactional(readOnly = true)
@@ -35,7 +39,11 @@ public class SubmissionStatClientService implements SubmissionStatClientUseCase 
     @Override
     @Transactional
     public void create(SubmissionStatClient client) {
-        if (!repository.insert(normalize(client))) {
+        var normalized = normalize(client);
+        var now = clock.instant();
+        var actor = currentActorPort.currentActor();
+        if (!repository.insert(new SubmissionStatClient(normalized.code(), normalized.clientName(), normalized.sortOrder(), normalized.enabled(),
+                now, actor, now, actor))) {
             throw ApplicationException.conflict("이미 등록된 발주처 코드입니다.");
         }
     }
@@ -43,7 +51,9 @@ public class SubmissionStatClientService implements SubmissionStatClientUseCase 
     @Override
     @Transactional
     public void update(SubmissionStatClient client) {
-        if (!repository.update(normalize(client))) {
+        var normalized = normalize(client);
+        if (!repository.update(new SubmissionStatClient(normalized.code(), normalized.clientName(), normalized.sortOrder(), normalized.enabled(),
+                null, null, null, currentActorPort.currentActor()))) {
             throw ApplicationException.notFound("제출현황 통계 발주처를 찾을 수 없습니다.");
         }
     }

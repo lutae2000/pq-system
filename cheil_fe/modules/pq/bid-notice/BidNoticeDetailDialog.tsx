@@ -124,33 +124,40 @@ function LabeledField({
 
 function TextInputField({
   disabled = false,
+  error = false,
   label,
   multiline,
   onChange,
   rows,
   readOnly = false,
+  required = false,
   value,
 }: {
   disabled?: boolean;
+  error?: boolean;
   label: string;
   multiline?: boolean;
   onChange: (value: string) => void;
   readOnly?: boolean;
+  required?: boolean;
   rows?: number;
   value: string;
 }) {
   return (
-    <LabeledField label={label}>
+    <LabeledField label={label} required={required}>
       <TextField
         disabled={disabled}
+        error={error}
         fullWidth
         multiline={multiline}
         onChange={(event) => onChange(event.target.value)}
+        required={required}
         rows={rows}
         size="small"
         sx={standardFieldSx}
         slotProps={{
           htmlInput: {
+            "aria-label": label,
             readOnly,
           },
         }}
@@ -331,9 +338,11 @@ export function BidNoticeDetailDialog({
     }
   }
   const invalidSchedule = Object.keys(parsedSchedule).length !== Object.keys(scheduleEdits).length;
+  const missingProjectName = !readOnly && !record.projectName.trim();
+  const missingProcurementMethod = !readOnly && !record.procurementMethod.trim();
   const requiresSubmissionStatClient = !readOnly && !record.seqNo;
   const missingSubmissionStatClient = requiresSubmissionStatClient && !record.submissionStatClientCode.trim();
-  const cannotSave = readOnly || saveDisabled || invalidSchedule || missingSubmissionStatClient;
+  const cannotSave = readOnly || saveDisabled || invalidSchedule || missingProjectName || missingProcurementMethod || missingSubmissionStatClient;
 
   const handleSave = () => {
     if (!cannotSave) onSave({ ...record, ...parsedSchedule });
@@ -419,7 +428,14 @@ export function BidNoticeDetailDialog({
                       readOnly
                       value={record.bidNo}
                     />
-                    <TextInputField label="사업명" onChange={(value) => onFieldChange("projectName", value)} readOnly={readOnly} value={record.projectName} />
+                    <TextInputField
+                      label="사업명"
+                      error={missingProjectName}
+                      onChange={(value) => onFieldChange("projectName", value)}
+                      readOnly={readOnly}
+                      required={!readOnly}
+                      value={record.projectName}
+                    />
                   </Box>
 
                   <Box sx={{ display: "grid", gap: 1, gridTemplateColumns: { xs: "1fr", lg: "repeat(3, minmax(0, 1fr))" } }}>
@@ -451,12 +467,18 @@ export function BidNoticeDetailDialog({
                     <LabeledField label="설계금액">
                       <MoneyInputField hideZero integerOnly onChange={(value) => onFieldChange("estimateAmount", value ?? 0)} placeholder="0" readOnly={readOnly} value={record.estimateAmount} />
                     </LabeledField>
-                    <AutoCompleteField source={{ type: "common-code-level2", level1Code: "FA", sort: "level2Code" }} labelPlacement="top" enabled={open}
-                      label="발주방법"
-                      onChange={(value) => onFieldChange("procurementMethod", value)}
-                      readOnly={readOnly}
-                      value={record.procurementMethod}
-                    />
+                    <LabeledField label="발주방법" required={!readOnly}>
+                      <AutoCompleteField
+                        source={{ type: "common-code-level2", level1Code: "FA", sort: "level2Code" }}
+                        disabled={readOnly}
+                        enabled={open}
+                        error={missingProcurementMethod}
+                        onChange={(value) => onFieldChange("procurementMethod", value)}
+                        readOnly={readOnly}
+                        required={!readOnly}
+                        value={record.procurementMethod}
+                      />
+                    </LabeledField>
                     <AutoCompleteField source={{ type: "common-code-level2", level1Code: "YA" }} labelPlacement="top" enabled={open}
                       label="최종참여 여부"
                       onChange={(value) => {
@@ -560,8 +582,7 @@ export function BidNoticeDetailDialog({
                           sx={standardFieldSx}
                           required={requiresSubmissionStatClient}
                           error={clientOptions.isError || missingSubmissionStatClient}
-                          helperText={clientOptions.isError ? clientOptions.error.message
-                            : missingSubmissionStatClient ? "신규 공고는 통계에 사용할 발주처를 선택해야 합니다." : undefined}
+                          helperText={clientOptions.isError ? clientOptions.error.message : undefined}
                           slotProps={{
                             ...params.slotProps,
                             htmlInput: { ...params.slotProps.htmlInput, "aria-label": "제출현황 통계 발주처" },

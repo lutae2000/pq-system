@@ -426,6 +426,32 @@ export function NewEmploymentRateManagementPage() {
     setDraft((current) => ({ ...current, [field]: value }));
   };
 
+  const listGrid = useMemo(
+    () => (
+      <EnterpriseDataGrid<NewEmploymentEmployeeRecord>
+        columns={employeeColumns}
+        getRowId={(row) => row.id}
+        loading={employeesQuery.isLoading || employeesQuery.isFetching}
+        onPaginationModelChange={setPaginationModel}
+        onRowClick={(params: GridRowParams<NewEmploymentEmployeeRecord>) => {
+          setDraft(params.row);
+          setSelectedYearMonth(params.row.baseYearMonth);
+        }}
+        pageSizeOptions={[25, 50, 100]}
+        paginationMode="server"
+        paginationModel={paginationModel}
+        rowCount={employeePage.totalElements}
+        rows={employeePage.content ?? EMPTY_EMPLOYEES}
+        showPageInfo
+        showPageNumbers
+        showXlsxExportButton
+        sx={{ height: 640, "& .MuiDataGrid-row:hover": { cursor: "pointer" } }}
+        wrapperMinHeight={640}
+      />
+    ),
+    [employeeColumns, employeePage.content, employeePage.totalElements, employeesQuery.isFetching, employeesQuery.isLoading, paginationModel],
+  );
+
   if (!canRead) {
     return <Alert severity="warning">신규 고용자 정보를 조회할 권한이 없습니다.</Alert>;
   }
@@ -566,26 +592,7 @@ export function NewEmploymentRateManagementPage() {
                 </Typography>
                 <Chip label={`${selectedYearMonthLabel} / ${employeePage.totalElements.toLocaleString("ko-KR")}건`} size="small" variant="outlined" />
               </Box>
-              <EnterpriseDataGrid<NewEmploymentEmployeeRecord>
-                columns={employeeColumns}
-                getRowId={(row) => row.id}
-                loading={employeesQuery.isLoading || employeesQuery.isFetching}
-                onPaginationModelChange={setPaginationModel}
-                onRowClick={(params: GridRowParams<NewEmploymentEmployeeRecord>) => {
-                  setDraft(params.row);
-                  setSelectedYearMonth(params.row.baseYearMonth);
-                }}
-                pageSizeOptions={[25, 50, 100]}
-                paginationMode="server"
-                paginationModel={paginationModel}
-                rowCount={employeePage.totalElements}
-                rows={employeePage.content ?? EMPTY_EMPLOYEES}
-                showPageInfo
-                showPageNumbers
-                showXlsxExportButton
-                sx={{ height: 640, "& .MuiDataGrid-row:hover": { cursor: "pointer" } }}
-                wrapperMinHeight={640}
-              />
+              {listGrid}
             </CardContent>
           </Card>
 

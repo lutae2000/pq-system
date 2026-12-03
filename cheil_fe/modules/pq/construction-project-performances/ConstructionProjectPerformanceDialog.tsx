@@ -10,7 +10,7 @@ import NotesOutlinedIcon from "@mui/icons-material/NotesOutlined";
 import PaymentsOutlinedIcon from "@mui/icons-material/PaymentsOutlined";
 import SaveOutlinedIcon from "@mui/icons-material/SaveOutlined";
 import { Box, Button, Dialog, DialogActions, DialogContent, DialogTitle, Stack, TextField, Typography } from "@mui/material";
-import type { ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 
 import { AuditFields } from "@/components/common/AuditFields";
 import { FileActionCard } from "@/components/common/FileActionCard";
@@ -18,7 +18,6 @@ import { standardFieldSx } from "@/components/common/FormControls";
 import {
   calculateAppliedAmount,
   calculateRecentThreeYearPeriodRange,
-  defaultConstructionProjectPerformanceRecord,
   formatDateInputValue,
   formatNumberInputValue,
   formatNumberText,
@@ -32,7 +31,6 @@ type ConstructionProjectPerformanceDialogProps = {
   deleteDisabled?: boolean;
   onClose: () => void;
   onDelete?: (record: ConstructionProjectPerformanceRecord) => void;
-  onFieldChange: <K extends keyof ConstructionProjectPerformanceRecord>(field: K, value: ConstructionProjectPerformanceRecord[K]) => void;
   onSave: (record: ConstructionProjectPerformanceRecord) => void;
   open: boolean;
   permissions: {
@@ -41,7 +39,7 @@ type ConstructionProjectPerformanceDialogProps = {
     canUpdate: boolean;
   };
   referenceDate: string;
-  record: ConstructionProjectPerformanceRecord | null;
+  record: ConstructionProjectPerformanceRecord;
   saveDisabled?: boolean;
   saving?: boolean;
 };
@@ -91,7 +89,6 @@ export function ConstructionProjectPerformanceDialog({
   deleteDisabled = false,
   onClose,
   onDelete,
-  onFieldChange,
   onSave,
   open,
   permissions,
@@ -100,7 +97,10 @@ export function ConstructionProjectPerformanceDialog({
   saveDisabled = false,
   saving = false,
 }: ConstructionProjectPerformanceDialogProps) {
-  const draft = record ?? defaultConstructionProjectPerformanceRecord();
+  const [draft, setDraft] = useState(record);
+  const onFieldChange = <K extends keyof ConstructionProjectPerformanceRecord>(field: K, value: ConstructionProjectPerformanceRecord[K]) => {
+    setDraft((current) => ({ ...current, [field]: value }));
+  };
   const fileOwnerId = draft.id ?? "";
   const isNew = draft.id === null;
   const canSave = isNew ? permissions.canCreate : permissions.canUpdate;

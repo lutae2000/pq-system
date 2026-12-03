@@ -1,9 +1,10 @@
 import AddOutlinedIcon from "@mui/icons-material/AddOutlined";
 import SaveOutlinedIcon from "@mui/icons-material/SaveOutlined";
-import { Button, FormControlLabel, Stack, Switch, TextField, Typography } from "@mui/material";
+import { Box, Button, FormControlLabel, Stack, Switch, TextField, Typography } from "@mui/material";
 import { useState } from "react";
 import { ConfirmActionDialog } from "@/components/common/ConfirmActionDialog";
 import { DetailSectionCard } from "@/components/common/DetailSectionCard";
+import { AuditFields } from "@/components/common/AuditFields";
 import { standardFieldSx } from "@/components/common/FormControls";
 import type { SubmissionStatClient } from "../domain/models";
 
@@ -32,7 +33,7 @@ export function SubmissionStatClientDetails({
   const valid = Boolean(code.trim() && clientName.trim()) && !invalidSortOrder;
 
   return (
-    <>
+    <Stack spacing={1.5}>
       <form onSubmit={(event) => {
         event.preventDefault();
         if (!hasSelection || readOnly || !valid) return;
@@ -68,7 +69,7 @@ export function SubmissionStatClientDetails({
           )}
         >
           {hasSelection ? (
-            <Stack spacing={1.5} sx={{ p: 1 }}>
+            <Box sx={{ p: 1, display: "grid", gridTemplateColumns: "repeat(2, minmax(0, 1fr))", gap: 1.5, alignItems: "center" }}>
               <TextField
                 label="코드"
                 value={code}
@@ -102,7 +103,7 @@ export function SubmissionStatClientDetails({
                 control={<Switch checked={enabled} disabled={readOnly} onChange={(_event, checked) => setEnabled(checked)} />}
                 label="사용여부"
               />
-            </Stack>
+            </Box>
           ) : (
             <Typography variant="body2" color="text.secondary" sx={{ p: 1 }}>
               상세를 볼 발주처를 선택해 주세요.
@@ -110,6 +111,14 @@ export function SubmissionStatClientDetails({
           )}
         </DetailSectionCard>
       </form>
+      {client && (
+        <AuditFields
+          createdAt={client.createdAt}
+          createdBy={client.createdId}
+          updatedAt={client.lastChangedAt}
+          updatedBy={client.lastChangedId}
+        />
+      )}
       {pendingUpdate && (
         <ConfirmActionDialog
           open
@@ -126,6 +135,6 @@ export function SubmissionStatClientDetails({
           }}
         />
       )}
-    </>
+    </Stack>
   );
 }

@@ -3,6 +3,7 @@ package com.cheil.cheil_be.adapter.in.web.department;
 import java.util.List;
 
 import jakarta.validation.Valid;
+import jakarta.validation.constraints.Size;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -16,6 +17,8 @@ import org.springframework.web.bind.annotation.RestController;
 
 import com.cheil.cheil_be.application.department.port.in.DepartmentSearchCondition;
 import com.cheil.cheil_be.application.department.port.in.DepartmentUseCase;
+import com.cheil.cheil_be.common.security.MenuPermissionAction;
+import com.cheil.cheil_be.common.security.MenuPermissionGuard;
 
 /**
  * 부서 코드 조회 및 관리 API.
@@ -26,6 +29,17 @@ import com.cheil.cheil_be.application.department.port.in.DepartmentUseCase;
 public class DepartmentController {
 
     private final DepartmentUseCase departmentUseCase;
+    private final MenuPermissionGuard menuPermissionGuard;
+
+    @PutMapping("/{deptCode}/position")
+    public ResponseEntity<Void> move(@PathVariable String deptCode, @Valid @RequestBody PositionRequest request) {
+        menuPermissionGuard.requireForPath("/system/departments", MenuPermissionAction.UPDATE);
+        departmentUseCase.move(deptCode, request.parentCode(), request.siblingCode(), request.after());
+        return ResponseEntity.noContent().build();
+    }
+
+    public record PositionRequest(@Size(max = 20) String parentCode, @Size(max = 20) String siblingCode, boolean after) {
+    }
 
     /**
      * 부서 코드 목록을 조회한다.

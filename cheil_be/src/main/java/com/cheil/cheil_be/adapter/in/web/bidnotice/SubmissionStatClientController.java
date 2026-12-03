@@ -62,9 +62,12 @@ public class SubmissionStatClientController {
         }
     }
 
-    public record ClientResponse(String code, String clientName, int sortOrder, boolean enabled) {
+    public record ClientResponse(String code, String clientName, int sortOrder, boolean enabled,
+                                 java.time.Instant createdAt, String createdId,
+                                 java.time.Instant lastChangedAt, String lastChangedId) {
         static ClientResponse from(SubmissionStatClient client) {
-            return new ClientResponse(client.code(), client.clientName(), client.sortOrder(), client.enabled());
+            return new ClientResponse(client.code(), client.clientName(), client.sortOrder(), client.enabled(),
+                    client.createdAt(), client.createdId(), client.lastChangedAt(), client.lastChangedId());
         }
     }
 }

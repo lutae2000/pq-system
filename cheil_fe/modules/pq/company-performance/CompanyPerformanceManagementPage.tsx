@@ -160,8 +160,9 @@ export function CompanyPerformanceManagementPage() {
   const [pageSize, setPageSize] = useState(COMPANY_PERFORMANCE_PAGE_SIZE);
   const [detailOpen, setDetailOpen] = useState(false);
   const [draft, setDraft] = useState<CompanyPerformanceRecord>(() => emptyDraft());
+  const [textInputVersion, setTextInputVersion] = useState(0);
   const [deleteTarget, setDeleteTarget] = useState<CompanyPerformanceRecord | null>(null);
-  const { showError, showSuccess } = useAppSnackbar();
+  const { showError, showSuccess, showWarning } = useAppSnackbar();
 
   const businessTypeReferences = useCommonCodeLevel2Options("CA");
   const jobFinishReferences = useCommonCodeLevel2Options("VA");
@@ -319,9 +320,11 @@ export function CompanyPerformanceManagementPage() {
     },
     onSaved: (saved) => {
       setDraft(saved);
+      setTextInputVersion((version) => version + 1);
       setDetailOpen(true);
       showSuccess("회사 실적 정보를 저장했습니다.");
     },
+    onWarning: showWarning,
   });
 
   const handleSearch = (nextKeyword: string) => {
@@ -375,20 +378,20 @@ export function CompanyPerformanceManagementPage() {
     setDetailOpen(true);
   };
 
-  const handleSave = () => {
-    if (draft.seq && !canUpdate) {
+  const handleSave = (editedRecord: CompanyPerformanceRecord) => {
+    if (editedRecord.seq && !canUpdate) {
       showError("수정 권한이 없습니다.");
       return;
     }
-    if (!draft.seq && !canCreate) {
+    if (!editedRecord.seq && !canCreate) {
       showError("등록 권한이 없습니다.");
       return;
     }
-    if (!text(draft.jobName).trim()) {
+    if (!text(editedRecord.jobName).trim()) {
       showError("용역명은 필수입니다.");
       return;
     }
-    saveMutation.mutate(toRequest(draft));
+    saveMutation.mutate(toRequest(editedRecord));
   };
 
   return (
@@ -491,18 +494,19 @@ export function CompanyPerformanceManagementPage() {
         jobFinishOptions={jobFinishOptions}
         deleteDisabled={!draft.seq || !canDelete || deleteMutation.isPending}
         onClose={() => setDetailOpen(false)}
-        onDelete={() => {
+        onDelete={(editedRecord) => {
           if (!canDelete) {
             showError("삭제 권한이 없습니다.");
             return;
           }
-          setDeleteTarget(draft);
+          setDeleteTarget(editedRecord);
         }}
         onFieldChange={(field, value) => setDraft((current) => ({ ...current, [field]: value }))}
         onSave={handleSave}
         open={detailOpen}
         record={draft}
         saveDisabled={saveMutation.isPending || detailMutation.isPending || (draft.seq ? !canUpdate : !canCreate)}
+        textInputVersion={textInputVersion}
       /> : null}
 
       <ConfirmDeleteDialog

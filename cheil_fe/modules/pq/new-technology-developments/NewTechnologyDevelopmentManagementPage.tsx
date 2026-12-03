@@ -273,6 +273,31 @@ export function NewTechnologyDevelopmentManagementPage() {
 
   const canSave = draft.id > 0 ? canUpdate : canCreate;
 
+  const listGrid = useMemo(
+    () => (
+      <EnterpriseDataGrid<NewTechnologyDevelopmentRecord>
+        columns={columns}
+        getRowId={(row) => row.id}
+        loading={developmentsQuery.isLoading || developmentsQuery.isFetching}
+        onPaginationModelChange={(model) => {
+          setPage((currentPage) => (currentPage === model.page ? currentPage : model.page));
+          setPageSize((currentPageSize) => (currentPageSize === model.pageSize ? currentPageSize : model.pageSize));
+        }}
+        onRowClick={(params: GridRowParams<NewTechnologyDevelopmentRecord>) => setDraft(params.row)}
+        paginationMode="server"
+        paginationModel={paginationModel}
+        rowCount={pageData.totalElements}
+        rows={pageData.content ?? EMPTY_ROWS}
+        pageSizeOptions={[25, 50, 100]}
+        showXlsxExportButton
+        showPageNumbers
+        wrapperMinHeight={{ xs: 760, lg: "clamp(900px, calc(100vh - 120px), 1300px)" }}
+        sx={{ height: { xs: 760, lg: "clamp(900px, calc(100vh - 120px), 1300px)" }, "& .MuiDataGrid-row:hover": { cursor: "pointer" } }}
+      />
+    ),
+    [columns, developmentsQuery.isFetching, developmentsQuery.isLoading, pageData.content, pageData.totalElements, paginationModel],
+  );
+
   return (
     <Box>
       <PageHeader title="신기술 개발실적" action={<NotificationPreferenceButton menuPath="/pq/new-technology-developments" />} />
@@ -352,25 +377,7 @@ export function NewTechnologyDevelopmentManagementPage() {
                     </IconButton>
                   </Stack>
                 </Box>
-                <EnterpriseDataGrid<NewTechnologyDevelopmentRecord>
-                  columns={columns}
-                  getRowId={(row) => row.id}
-                  loading={developmentsQuery.isLoading || developmentsQuery.isFetching}
-                  onPaginationModelChange={(model) => {
-                    setPage((currentPage) => (currentPage === model.page ? currentPage : model.page));
-                    setPageSize((currentPageSize) => (currentPageSize === model.pageSize ? currentPageSize : model.pageSize));
-                  }}
-                  onRowClick={(params: GridRowParams<NewTechnologyDevelopmentRecord>) => setDraft(params.row)}
-                  paginationMode="server"
-                  paginationModel={paginationModel}
-                  rowCount={pageData.totalElements}
-                  rows={pageData.content ?? EMPTY_ROWS}
-                  pageSizeOptions={[25, 50, 100]}
-                  showXlsxExportButton
-                  showPageNumbers
-                  wrapperMinHeight={{ xs: 760, lg: "clamp(900px, calc(100vh - 120px), 1300px)" }}
-                  sx={{ height: { xs: 760, lg: "clamp(900px, calc(100vh - 120px), 1300px)" }, "& .MuiDataGrid-row:hover": { cursor: "pointer" } }}
-                />
+                {listGrid}
               </CardContent>
             </Card>
 
