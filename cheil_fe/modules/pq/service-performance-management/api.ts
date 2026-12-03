@@ -146,6 +146,12 @@ export type ServicePerformanceImportPage = {
   totalPages: number;
 };
 
+export type ServicePerformanceLatestUpload = {
+  workType: ServicePerformanceWorkType;
+  uploadedAt: string | null;
+  uploadedBy: string | null;
+};
+
 export type ServicePerformanceImportFilters = {
   workType: ServicePerformanceWorkType | "";
   client: string;
@@ -171,4 +177,11 @@ export async function replaceImportedServicePerformances(
 ): Promise<number> {
   return apiRequest(apiClient.post<number>(`${SERVICE_PERFORMANCES_API}/import`, rows, { params: { workType } }),
     "용역 수행성과 엑셀 등록에 실패했습니다.");
+}
+
+export function listLatestServicePerformanceUploads() {
+  return apiRequest(
+    apiClient.get<ServicePerformanceLatestUpload[]>(`${SERVICE_PERFORMANCES_API}/imports/latest`),
+    "업무 구분별 업로드 정보를 불러오지 못했습니다.",
+  );
 }

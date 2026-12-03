@@ -7,6 +7,8 @@ import com.cheil.cheil_be.common.paging.PageRequests;
 import com.cheil.cheil_be.common.web.PageResponse;
 import com.cheil.cheil_be.domain.serviceperformance.ServicePerformanceWorkType;
 import jakarta.validation.Valid;
+import java.time.Instant;
+import java.util.List;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.web.PageableDefault;
@@ -49,6 +51,16 @@ public class ServicePerformanceController {
             @Valid @RequestBody java.util.List<@Valid ServicePerformanceImportRequest> rows) {
         return ResponseEntity.ok(servicePerformanceUseCase.replaceImported(
                 workType, rows.stream().map(ServicePerformanceImportRequest::toRow).toList()));
+    }
+
+    @GetMapping("/imports/latest")
+    public List<LatestUploadResponse> latestUploads() {
+        return servicePerformanceUseCase.findLatestUploads().stream()
+                .map(upload -> new LatestUploadResponse(upload.workType(), upload.uploadedAt(), upload.uploadedBy()))
+                .toList();
+    }
+
+    public record LatestUploadResponse(ServicePerformanceWorkType workType, Instant uploadedAt, String uploadedBy) {
     }
 
     @GetMapping

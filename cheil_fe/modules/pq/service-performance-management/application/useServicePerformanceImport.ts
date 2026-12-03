@@ -2,6 +2,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useTabQueryEnabled } from "@/components/layout/TabActivityContext";
 import {
   listImportedServicePerformances,
+  listLatestServicePerformanceUploads,
   replaceImportedServicePerformances,
   type ServicePerformanceImportFilters,
   type ServicePerformanceImportRow,
@@ -17,10 +18,16 @@ export function useServicePerformanceImport(
   canCreate: boolean,
 ) {
   const queryClient = useQueryClient();
+  const enabled = useTabQueryEnabled(canRead);
   const query = useQuery({
     queryKey: servicePerformanceQueryKeys.imported(page, size, filters),
     queryFn: () => listImportedServicePerformances(page, size, filters),
-    enabled: useTabQueryEnabled(canRead),
+    enabled,
+  });
+  const latestUploads = useQuery({
+    queryKey: servicePerformanceQueryKeys.latestUploads(),
+    queryFn: listLatestServicePerformanceUploads,
+    enabled,
   });
   const replacement = useMutation({
     mutationFn: ({ workType, rows }: {
@@ -32,5 +39,5 @@ export function useServicePerformanceImport(
     },
     onSuccess: () => queryClient.invalidateQueries({ queryKey: servicePerformanceQueryKeys.all }),
   });
-  return { query, replacement };
+  return { query, latestUploads, replacement };
 }

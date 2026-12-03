@@ -28,6 +28,7 @@ import java.util.Locale;
 import java.util.List;
 import com.cheil.cheil_be.application.serviceperformance.model.ServicePerformanceImportRow;
 import com.cheil.cheil_be.application.serviceperformance.model.ServicePerformanceImportView;
+import com.cheil.cheil_be.application.serviceperformance.model.ServicePerformanceUpload;
 import com.cheil.cheil_be.application.serviceperformance.model.ServicePerformanceImportSearch;
 import static com.cheil.cheil_be.application.common.validation.InputValues.nonNegative;
 
@@ -84,6 +85,12 @@ public class ServicePerformanceService implements ServicePerformanceUseCase {
         }
         repository.replaceImported(workType, normalized, currentActorPort.currentActor());
         return normalized.size();
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public List<ServicePerformanceUpload> findLatestUploads() {
+        return repository.findLatestUploads();
     }
 
     @Override

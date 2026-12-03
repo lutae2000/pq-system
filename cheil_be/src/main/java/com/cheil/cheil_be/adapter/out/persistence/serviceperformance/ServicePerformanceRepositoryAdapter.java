@@ -6,6 +6,7 @@ import com.cheil.cheil_be.application.serviceperformance.model.ServicePerformanc
 import com.cheil.cheil_be.application.serviceperformance.model.ServicePerformanceImportRow;
 import com.cheil.cheil_be.application.serviceperformance.model.ServicePerformanceImportView;
 import com.cheil.cheil_be.application.serviceperformance.model.ServicePerformanceImportSearch;
+import com.cheil.cheil_be.application.serviceperformance.model.ServicePerformanceUpload;
 import com.cheil.cheil_be.application.serviceperformance.port.out.ServicePerformanceRepository;
 import com.cheil.cheil_be.domain.serviceperformance.ServicePerformanceWorkType;
 import java.sql.ResultSet;
@@ -25,6 +26,13 @@ import org.springframework.stereotype.Repository;
 public class ServicePerformanceRepositoryAdapter implements ServicePerformanceRepository {
 
   private static final String TABLE = "service_performances";
+  private static final String LATEST_IMPORTS = """
+      SELECT DISTINCT ON (work_type) work_type AS upload_work_type,
+             created_at AS uploaded_at, created_id AS uploaded_by
+      FROM service_performances
+      WHERE construction_no IS NOT NULL
+      ORDER BY work_type, created_at DESC NULLS LAST, id DESC
+      """;
   private static final String SEARCH_WHERE = """
       WHERE (CAST(:keyword AS VARCHAR) IS NULL
              OR LOWER(COALESCE(p.client_code, '')) LIKE CAST(:keyword AS VARCHAR)
@@ -45,13 +53,12 @@ public class ServicePerformanceRepositoryAdapter implements ServicePerformanceRe
 
   @Override
   public Page<ServicePerformanceImportView> findImported(ServicePerformanceImportSearch search, Pageable pageable) {
-    StringBuilder scope = new StringBuilder(" WHERE construction_no IS NOT NULL");
+    StringBuilder where = new StringBuilder(" WHERE construction_no IS NOT NULL");
     Map<String, Object> params = new LinkedHashMap<>();
     if (search.workType() != null) {
-      scope.append(" AND work_type = :workType");
+      where.append(" AND work_type = :workType");
       params.put("workType", search.workType().name());
     }
-    StringBuilder where = new StringBuilder(scope);
     addImportedFilter(where, params, "client", search.client());
     addImportedFilter(where, params, "service_name", search.serviceName());
     addImportedFilter(where, params, "service_category", search.serviceCategory());
@@ -71,11 +78,12 @@ public class ServicePerformanceRepositoryAdapter implements ServicePerformanceRe
         SELECT id, work_type, construction_no, client, service_name, service_category, detail_field,
                service_fee_thousand, service_start_date, service_end_date, share_rate,
                service_amount_million, score, evaluation_end_date,
-               latest.created_at AS uploaded_at, latest.created_id AS uploaded_by
+               latest.uploaded_at, latest.uploaded_by
         FROM service_performances
-        CROSS JOIN (
-            SELECT created_at, created_id FROM service_performances
-        """ + scope + " ORDER BY created_at DESC, id DESC LIMIT 1) latest" +
+        LEFT JOIN (
+        """ + LATEST_IMPORTS + """
+        ) latest ON latest.upload_work_type IS NOT DISTINCT FROM service_performances.work_type
+        """ +
         where + " ORDER BY evaluation_end_date DESC NULLS LAST, id DESC LIMIT :limit OFFSET :offset"), listParams)
         .query((rs, rowNum) -> {
           String workType = rs.getString("work_type");
@@ -93,6 +101,17 @@ public class ServicePerformanceRepositoryAdapter implements ServicePerformanceRe
     long total = bindImported(jdbcClient.sql("SELECT COUNT(*) FROM service_performances" + where), params)
         .query(Long.class).single();
     return new PageImpl<>(content, pageable, total);
+  }
+
+  @Override
+  public List<ServicePerformanceUpload> findLatestUploads() {
+    return jdbcClient.sql("SELECT * FROM (" + LATEST_IMPORTS + ") latest WHERE upload_work_type IS NOT NULL")
+        .query((rs, rowNum) -> {
+          Timestamp uploadedAt = rs.getTimestamp("uploaded_at");
+          return new ServicePerformanceUpload(ServicePerformanceWorkType.valueOf(rs.getString("upload_work_type")),
+              uploadedAt == null ? null : uploadedAt.toInstant(), rs.getString("uploaded_by"));
+        })
+        .list();
   }
 
   private void addImportedFilter(StringBuilder where, Map<String, Object> params, String column, String value) {
