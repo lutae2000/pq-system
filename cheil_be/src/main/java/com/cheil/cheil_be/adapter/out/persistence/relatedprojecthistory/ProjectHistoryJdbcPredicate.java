@@ -49,9 +49,9 @@ public final class ProjectHistoryJdbcPredicate {
         addEquals(predicates, params, "k.level2_code", "historyLevel2Code" + index, condition.level2Code());
         addEquals(predicates, params, "k.level3_code", "historyLevel3Code" + index, condition.level3Code());
         return """
-                EXISTS (
-                    SELECT 1 FROM company_performance_construction_kinds k
-                    WHERE k.seq = h.seq AND %s
+                h.seq IN (
+                    SELECT k.seq FROM company_performance_construction_kinds k
+                    WHERE %s
                 )
                 """.formatted(String.join(" AND ", predicates));
     }
@@ -63,7 +63,7 @@ public final class ProjectHistoryJdbcPredicate {
             return comparisonPredicate("h." + metadata.column(), condition, params, index, metadata.valueType());
         }
         String predicate = comparisonPredicate("target." + metadata.column(), condition, params, index, metadata.valueType());
-        return existsForProject(metadata.table(), predicate);
+        return projectMembership(metadata.table(), predicate);
     }
 
     private static String outlineCondition(ProjectHistoryCondition condition, Map<String, Object> params, int index,
@@ -75,14 +75,14 @@ public final class ProjectHistoryJdbcPredicate {
         addEquals(predicates, params, "target.cate_code", "outlineCategoryCode" + index, categoryCode);
         addEquals(predicates, params, "target.subcate_code", "outlineSubcategoryCode" + index, subcategoryCode);
         predicates.add(comparisonPredicate("target." + metadata.column(), condition, params, index, metadata.valueType()));
-        return existsForProject(metadata.table(), String.join(" AND ", predicates));
+        return projectMembership(metadata.table(), String.join(" AND ", predicates));
     }
 
-    private static String existsForProject(String table, String predicate) {
+    private static String projectMembership(String table, String predicate) {
         return """
-                EXISTS (
-                    SELECT 1 FROM %s target
-                    WHERE target.seq = h.seq AND %s
+                h.seq IN (
+                    SELECT target.seq FROM %s target
+                    WHERE %s
                 )
                 """.formatted(table, predicate);
     }

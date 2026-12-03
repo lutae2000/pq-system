@@ -55,11 +55,14 @@ class CandidateEngineerJdbcRepositoryTest {
         verify(jdbcClient, org.mockito.Mockito.times(2)).sql(queries.capture());
         assertThat(queries.getAllValues()).allSatisfy(sql -> {
             assertThat(sql).containsOnlyOnce("FROM pq_engineer_project_history h")
-                    .contains("WHERE h.engr_id = m.engr_id", "k.seq = h.seq", "AND h.joinyn = :historyValue1)", "OR EXISTS", "target.seq = h.seq");
+                    .doesNotContain("WHERE h.engr_id = m.engr_id", "OR EXISTS");
             assertThat(sql).contains("FROM pq_find_engr_info s", "s.bid_seq = :excludeBidSeq",
                     "s.work_duty_id = :excludeWorkDutyId", "m.engr_id <> ALL (:draftEngineerIds)");
             assertThat(sql.replaceAll("\\s+", " "))
-                    .contains("LOWER(CAST(target.job_name AS TEXT)) LIKE :historyValue2 ) ) AND h.joinyn = :historyValue3");
+                    .contains("m.engr_id IN ( SELECT h.engr_id FROM pq_engineer_project_history h WHERE (",
+                            "h.seq IN ( SELECT k.seq FROM company_performance_construction_kinds k WHERE k.level1_code = :historyLevel1Code0 )",
+                            "AND h.joinyn = :historyValue1) OR h.seq IN ( SELECT target.seq FROM company_performances target",
+                            "LOWER(CAST(target.job_name AS TEXT)) LIKE :historyValue2 ) ) AND h.joinyn = :historyValue3");
         });
         verify(statement, org.mockito.Mockito.times(2)).params(argThat((Map<String, ?> params) ->
                 "%road%".equals(params.get("historyValue2")) && params.get("draftEngineerIds") instanceof SqlArrayValue));

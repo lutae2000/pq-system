@@ -340,11 +340,12 @@ export function WorkOverlapContractManagementPage() {
     {
       field: "remainingDays",
       headerName: "잔여일",
+      type: "number",
       width: 90,
       align: "center",
       headerAlign: "center",
-      renderCell: ({ row }: GridRenderCellParams<WorkOverlapContractRecord>) =>
-        row.remainDate == null ? "-" : `${row.remainDate}일`,
+      valueGetter: (_value, row) => row.remainDate ?? null,
+      valueFormatter: (value: number | null) => value == null ? "-" : String(value),
     },
     { field: "contractAmount", headerName: "계약금액", width: 135, align: "right", headerAlign: "center", valueFormatter: (value) => formatNumberText(value as number | null) },
     { field: "shareAmount", headerName: "지분금액", width: 135, align: "right", headerAlign: "center", valueFormatter: (value) => formatNumberText(value as number | null) },

@@ -26,14 +26,15 @@ const engineerEditableFields = [
 export const toInlineEngineerUpdate = (
   updatedRow: WorkOverlapContractEngineerRecord,
   originalRow: WorkOverlapContractEngineerRecord,
-  originalFieldLabel: string,
+  fieldLabel: (value: string | null) => string,
 ): WorkOverlapContractEngineerChangeRequest | null => {
   const original = toEngineerRequest(originalRow);
   const { engineerId, ...values } = toEngineerRequest({
     ...updatedRow,
     engineerId: original.engineerId,
+    field: fieldLabel(updatedRow.field),
   });
-  if (values.field === (originalFieldLabel || null)) {
+  if (values.field === (fieldLabel(original.field) || null)) {
     values.field = original.field;
   }
   if (engineerEditableFields.every((field) => values[field] === original[field])) {

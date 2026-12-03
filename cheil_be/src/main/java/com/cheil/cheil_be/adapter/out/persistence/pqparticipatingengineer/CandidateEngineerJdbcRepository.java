@@ -148,11 +148,10 @@ public class CandidateEngineerJdbcRepository implements CandidateEngineerReposit
         String historySql = ProjectHistoryJdbcPredicate.build(projectHistoryConditions, params, conditionMetadata);
         if (StringUtils.hasText(historySql)) {
             conditions.add("""
-                    EXISTS (
-                        SELECT 1
+                    m.engr_id IN (
+                        SELECT h.engr_id
                         FROM pq_engineer_project_history h
-                        WHERE h.engr_id = m.engr_id
-                          AND (%s)
+                        WHERE (%s)
                     )
                     """.formatted(historySql));
         }

@@ -46,7 +46,9 @@ import {
   useCallback,
   useEffect,
   useId,
+  useLayoutEffect,
   useMemo,
+  useRef,
   useState,
   type ReactNode,
 } from "react";
@@ -309,6 +311,12 @@ function EngineerAutocompleteEditCell({
     string | null
   >;
 }) {
+  const inputRef = useRef<HTMLInputElement>(null);
+  const { hasFocus } = params;
+  useLayoutEffect(() => {
+    if (hasFocus) inputRef.current?.focus();
+  }, [hasFocus]);
+
   const selected =
     options.find((option) => option.engineerId === toText(params.value)) ??
     (toText(params.value)
@@ -373,7 +381,7 @@ function EngineerAutocompleteEditCell({
       renderInput={(inputParams) => (
         <TextField
           {...inputParams}
-          autoFocus
+          inputRef={inputRef}
           size="small"
           variant="standard"
           slotProps={{
@@ -444,25 +452,22 @@ function FieldAutocompleteEditCell({
     string | null
   >;
 }) {
+  const field = toText(params.value);
   const selected =
-    options.find((option) => option.value === toText(params.value)) ??
-    (toText(params.value)
-      ? {
-          label: toText(params.value),
-          value: toText(params.value),
-        }
-      : null);
+    options.find((option) => option.value === field || option.label === field) ??
+    (field ? { label: field, value: field } : null);
 
   return (
     <Autocomplete
       autoHighlight
       disablePortal
       fullWidth
+      getOptionKey={(option) => option.value}
       getOptionLabel={(option) => option.label}
       isOptionEqualToValue={(option, value) => option.value === value.value}
       onChange={(event, nextValue) => {
         void params.api.setEditCellValue(
-          { id: params.id, field: params.field, value: nextValue?.value ?? "" },
+          { id: params.id, field: params.field, value: nextValue?.label ?? "" },
           event,
         );
       }}
@@ -470,7 +475,7 @@ function FieldAutocompleteEditCell({
       renderInput={(inputParams) => (
         <TextField
           {...inputParams}
-          autoFocus
+          autoFocus={params.hasFocus}
           size="small"
           sx={standardFieldSx}
         />
@@ -673,6 +678,16 @@ export function WorkOverlapContractDetailDialog({
     }
   }, [open, originalRecord]);
 
+  const { labelByValue: specialtyFieldLabelByCode, options: fieldOptions } = useCommonCodeLevel3Options(
+    "PQ",
+    "PA",
+    { useYn: "Y" },
+    { enabled: open && canRead },
+  );
+  const formatFieldLabel = useCallback(
+    (value: string | null | undefined) => formatReferenceLabel(specialtyFieldLabelByCode, value),
+    [specialtyFieldLabelByCode],
+  );
   const engineerCandidates = useMemo(() => {
     const candidateMap = new Map<
       string,
@@ -680,11 +695,11 @@ export function WorkOverlapContractDetailDialog({
     >();
     (engineerCandidatesQuery.data ?? []).forEach((engineer) => {
       if (engineer.engineerId && !candidateMap.has(engineer.engineerId)) {
-        candidateMap.set(engineer.engineerId, engineer);
+        candidateMap.set(engineer.engineerId, { ...engineer, field: formatFieldLabel(engineer.field) });
       }
     });
     return [...candidateMap.values()];
-  }, [engineerCandidatesQuery.data]);
+  }, [engineerCandidatesQuery.data, formatFieldLabel]);
   const engineerRows = useMemo(() => {
     const rowMap = new Map<string, WorkOverlapContractEngineerRecord>();
     [...newRows, ...(engineersQuery.data ?? [])].forEach((row) => {
@@ -904,11 +919,11 @@ export function WorkOverlapContractDetailDialog({
   ) => {
     if (updatedRow.isNew) {
       return createEngineerMutation.mutateAsync({
-        requestBody: toEngineerRequest(updatedRow),
+        requestBody: toEngineerRequest({ ...updatedRow, field: formatFieldLabel(updatedRow.field) }),
         row: updatedRow,
       });
     }
-    const requestBody = toInlineEngineerUpdate(updatedRow, originalRow, formatFieldLabel(originalRow.field));
+    const requestBody = toInlineEngineerUpdate(updatedRow, originalRow, formatFieldLabel);
     if (!requestBody) {
       return originalRow;
     }
@@ -1005,7 +1020,7 @@ export function WorkOverlapContractDetailDialog({
         afterEngineerId: changeDraft.afterEngineer.engineerId,
         beforeEngineerId: changeDraft.beforeEngineer.engineerId,
         changeContent,
-        historyField: engineerChanged ? values.beforeField || null : null,
+        historyField: engineerChanged ? formatFieldLabel(values.beforeField) || null : null,
         historyParticipationType: engineerChanged ? values.beforeParticipationType || null : null,
         historyParticipationStartDate: engineerChanged
           ? toCompactDate(changeDraft.historyParticipationStartDate) || null
@@ -1013,7 +1028,7 @@ export function WorkOverlapContractDetailDialog({
         historyParticipationEndDate: engineerChanged
           ? toCompactDate(changeDraft.historyParticipationEndDate) || null
           : null,
-        field: values.field || null,
+        field: formatFieldLabel(values.field) || null,
         participationDate: normalizeDateValue(changeDraft.participationDate),
         participationEndDate: normalizeDateValue(changeDraft.participationEndDate),
         participationType: values.participationType || null,
@@ -1022,17 +1037,6 @@ export function WorkOverlapContractDetailDialog({
       },
     });
   };
-
-  const { labelByValue: specialtyFieldLabelByCode, options: fieldOptions } = useCommonCodeLevel3Options(
-    "PQ",
-    "PA",
-    { useYn: "Y" },
-    { enabled: open && canRead },
-  );
-  const formatFieldLabel = useCallback(
-    (value: string | null | undefined) => formatReferenceLabel(specialtyFieldLabelByCode, value),
-    [specialtyFieldLabelByCode],
-  );
 
   const engineerColumns = useMemo<
     GridColDef<WorkOverlapContractEngineerRecord>[]
@@ -1880,7 +1884,7 @@ export function WorkOverlapContractDetailDialog({
                         }
                         hideFooterSelectedRowCount
                         confirmProcessRowUpdate={(updatedRow, originalRow) => {
-                          if (updatedRow.isNew || !toInlineEngineerUpdate(updatedRow, originalRow, formatFieldLabel(originalRow.field))) {
+                          if (updatedRow.isNew || !toInlineEngineerUpdate(updatedRow, originalRow, formatFieldLabel)) {
                             return null;
                           }
                           return {

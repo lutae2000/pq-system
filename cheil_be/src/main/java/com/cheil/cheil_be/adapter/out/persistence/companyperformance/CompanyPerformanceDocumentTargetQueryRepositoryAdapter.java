@@ -1,7 +1,8 @@
 package com.cheil.cheil_be.adapter.out.persistence.companyperformance;
 
+import static com.cheil.cheil_be.adapter.out.persistence.relatedprojecthistory.ProjectHistoryJdbcPredicate.addEquals;
 import static com.cheil.cheil_be.application.common.exception.ApplicationException.badRequest;
-import static com.cheil.cheil_be.common.text.StringValues.trimToNull;
+import static com.cheil.cheil_be.application.common.validation.InputValues.basicDate;
 
 import com.cheil.cheil_be.application.companyperformance.port.out.CompanyPerformanceDocumentTargetQueryRepository;
 import com.cheil.cheil_be.application.relatedprojecthistory.condition.ProjectHistoryCondition;
@@ -11,6 +12,7 @@ import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Repository;
 
 import java.math.BigDecimal;
+import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
@@ -93,31 +95,18 @@ public class CompanyPerformanceDocumentTargetQueryRepositoryAdapter
             return "";
         }
 
-        parameters.put("l1" + index, condition.level1Code());
-        parameters.put("l2" + index, trimToNull(condition.level2Code()));
-        parameters.put("l3" + index, trimToNull(condition.level3Code()));
+        List<String> predicates = new ArrayList<>();
+        addEquals(predicates, parameters, "kind.level1_code", "l1" + index, condition.level1Code());
+        addEquals(predicates, parameters, "kind.level2_code", "l2" + index, condition.level2Code());
+        addEquals(predicates, parameters, "kind.level3_code", "l3" + index, condition.level3Code());
 
         return """
-                EXISTS (
-                    SELECT 1
-                    FROM company_performance_construction_kinds kind%s
-                    WHERE kind%s.seq = cp.seq
-                      AND kind%s.level1_code = :l1%s
-                      AND (CAST(:l2%s AS TEXT) IS NULL OR kind%s.level2_code = :l2%s)
-                      AND (CAST(:l3%s AS TEXT) IS NULL OR kind%s.level3_code = :l3%s)
+                cp.seq IN (
+                    SELECT kind.seq
+                    FROM company_performance_construction_kinds kind
+                    WHERE %s
                 )
-                """.formatted(
-                index,
-                index,
-                index,
-                index,
-                index,
-                index,
-                index,
-                index,
-                index,
-                index
-        ).strip();
+                """.formatted(String.join(" AND ", predicates)).strip();
     }
 
     private String outlineFragment(
@@ -129,31 +118,21 @@ public class CompanyPerformanceDocumentTargetQueryRepositoryAdapter
             return "";
         }
 
-        parameters.put("oc" + index, trimToNull(condition.outlineCategoryCode()));
-        parameters.put("os" + index, trimToNull(condition.outlineSubcategoryCode()));
-        String alias = "outline" + index;
-        String comparison = comparison(alias + ".otln_cont", condition, parameters, index);
-        String comparisonClause = comparison.isBlank() ? "" : " AND " + comparison;
+        List<String> predicates = new ArrayList<>();
+        addEquals(predicates, parameters, "o.cate_code", "oc" + index, condition.outlineCategoryCode());
+        addEquals(predicates, parameters, "o.subcate_code", "os" + index, condition.outlineSubcategoryCode());
+        String comparison = comparison("o.otln_cont", condition, parameters, index);
+        if (!comparison.isBlank()) {
+            predicates.add(comparison);
+        }
 
         return """
-                EXISTS (
-                    SELECT 1
-                    FROM company_performance_outlines %s
-                    WHERE %s.seq = cp.seq
-                      AND (CAST(:oc%s AS TEXT) IS NULL OR %s.cate_code = :oc%s)
-                      AND (CAST(:os%s AS TEXT) IS NULL OR %s.subcate_code = :os%s)%s
+                cp.seq IN (
+                    SELECT o.seq
+                    FROM company_performance_outlines o
+                    WHERE %s
                 )
-                """.formatted(
-                alias,
-                alias,
-                index,
-                alias,
-                index,
-                index,
-                alias,
-                index,
-                comparisonClause
-        ).strip();
+                """.formatted(String.join(" AND ", predicates)).strip();
     }
 
     private String comparison(
@@ -173,20 +152,23 @@ public class CompanyPerformanceDocumentTargetQueryRepositoryAdapter
         if (!COMPARISON_OPERATORS.contains(operator)) {
             throw badRequest("지원하지 않는 회사실적 조건 연산자입니다.");
         }
-        boolean numberValue = "number".equals(condition.valueType());
+        boolean dateValue = "cp.contract_from_date".equals(column)
+                || "cp.contract_to_date".equals(column);
+        boolean numberValue = !dateValue && "number".equals(condition.valueType());
+        String normalizedValue = dateValue ? basicDate(value, "조회 일자", true) : value;
         String numericText = "NULLIF(REGEXP_REPLACE(CAST(" + column + " AS TEXT), '[^0-9.-]', '', 'g'), '')";
         String leftOperand = numberValue
                 ? "CASE WHEN " + numericText + " ~ '^-?[0-9]+([.][0-9]+)?$' THEN CAST(" + numericText + " AS NUMERIC) END"
                 : column;
         Object typedValue = numberValue
                 ? new BigDecimal(value.replace(",", ""))
-                : "LIKE".equals(operator) ? "%" + value.toLowerCase(Locale.ROOT) + "%" : value;
+                : "LIKE".equals(operator) ? "%" + normalizedValue.toLowerCase(Locale.ROOT) + "%" : normalizedValue;
 
         parameters.put("v" + index, typedValue);
         if ("BETWEEN".equals(operator)) {
             Object typedValueTo = numberValue
                     ? new BigDecimal(normalizeNumber(condition.valueTo()))
-                    : condition.valueTo();
+                    : dateValue ? basicDate(condition.valueTo(), "조회 종료 일자", true) : condition.valueTo();
             parameters.put("vt" + index, typedValueTo);
             return leftOperand + " BETWEEN :v" + index + " AND :vt" + index;
         }

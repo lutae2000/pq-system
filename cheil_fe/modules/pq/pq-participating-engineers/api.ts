@@ -1,5 +1,6 @@
 import { apiClient } from "@/lib/http/apiClient";
 import { apiRequest } from "@/lib/http/apiRequest";
+import { toCompactDate } from "@/modules/common/formatters";
 
 import type {
   PqParticipatingEngineerProjectHistoryCondition,
@@ -136,8 +137,8 @@ const normalizeProjectHistoryConditions = (filters: PqParticipatingEngineerProje
       operator: filter.operator ?? "=",
       outlineCategoryCode: filter.outlineCategoryCode?.trim() ?? "",
       outlineSubcategoryCode: filter.outlineSubcategoryCode?.trim() ?? "",
-      value: filter.value?.trim() ?? "",
-      valueTo: filter.valueTo?.trim() ?? "",
+      value: filter.valueType === "date" ? toCompactDate(filter.value) : filter.value?.trim() ?? "",
+      valueTo: filter.valueType === "date" ? toCompactDate(filter.valueTo) : filter.valueTo?.trim() ?? "",
       valueType: filter.valueType ?? "text",
     }))
     .filter((filter) => {
