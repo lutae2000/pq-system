@@ -253,6 +253,14 @@ const exportCellValue = (value: unknown): string | number | boolean | null => {
   return String(value);
 };
 
+const parseFormattedGridNumber = (value: unknown) => {
+  if (typeof value !== "string") return undefined;
+  const text = value.trim();
+  if (!/^[+-]?(?:0|[1-9]\d*|[1-9]\d{0,2}(?:,\d{3})+)(?:\.\d+)?$/.test(text)) return undefined;
+  const number = Number(text.replaceAll(",", ""));
+  return Number.isFinite(number) ? number : undefined;
+};
+
 const getConventionLabelValue = (row: GridValidRowModel, field: string) => {
   const candidates = [`${field}Label`, `${field}Name`];
 
@@ -681,9 +689,19 @@ function buildXlsxWorkbook(apiRef: ReturnType<typeof useGridApiRef>, workbook: E
 
     rows.push(
       visibleColumns.map((column) => {
-        const value = getDisplayCellValue(apiRef, rowId, row, column);
+        const rawValue = gridApi.getRowValue(row, column);
+        if (column.type === "number") {
+          if (rawValue == null || typeof rawValue === "number") return exportCellValue(rawValue);
+          const numericValue = parseFormattedGridNumber(rawValue);
+          if (numericValue !== undefined) return numericValue;
+        }
 
-        return exportCellValue(value);
+        const displayValue = getDisplayCellValue(apiRef, rowId, row, column);
+        const originalNumber = typeof rawValue === "number" ? rawValue : row[column.field];
+        if (typeof originalNumber === "number" && parseFormattedGridNumber(displayValue) === originalNumber) {
+          return originalNumber;
+        }
+        return exportCellValue(displayValue);
       }),
     );
   });
@@ -828,8 +846,12 @@ export function EnterpriseDataGrid<Row extends GridValidRowModel>(props: Enterpr
     () =>
       columns.map((column) => {
         const rememberedWidth = columnWidths[column.field];
-        const resolvedColumn = rememberedWidth ? { ...column, width: rememberedWidth, flex: undefined } : column;
-        return readOnly ? { ...resolvedColumn, editable: false } : resolvedColumn;
+        return {
+          ...column,
+          headerAlign: column.headerAlign ?? "center",
+          ...(rememberedWidth ? { width: rememberedWidth, flex: undefined } : {}),
+          ...(readOnly ? { editable: false } : {}),
+        };
       }),
     [columns, columnWidths, readOnly],
   );
