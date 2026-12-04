@@ -892,6 +892,7 @@ export function WorkOverlapDocumentsPage() {
                   <EnterpriseDataGrid<WorkOverlapEngineerContractRecord>
                     checkboxSelection
                     columns={contractColumns}
+                    enableRowClickCheckboxSelection={false}
                     getRowId={(row) => row.contractNo}
                     loading={activeEngineerContractsQuery.isLoading || activeEngineerContractsQuery.isFetching}
                     onPaginationModelChange={setContractPaginationModel}
@@ -986,6 +987,7 @@ export function WorkOverlapDocumentsPage() {
                     apiRef={savedContractGridApiRef}
                     columns={savedContractColumns}
                     editMode="cell"
+                    enableRowClickCheckboxSelection={false}
                     getRowId={(row) => row.contractNo}
                     onCellClick={(params, event) => {
                       if (canUpdate && params.field === "displayOrder") {

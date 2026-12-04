@@ -1110,6 +1110,7 @@ export function WorkOverlapEngineerListPage() {
                     <EnterpriseDataGrid<WorkOverlapEngineerContractRow>
                       checkboxSelection
                       columns={contractColumns}
+                      enableRowClickCheckboxSelection={false}
                       getRowId={(row) => row.contractNo}
                       getRowClassName={(params) => (params.row.engineerHistoryYn ? "engineer-history-row" : "")}
                       loading={contractsQuery.isLoading || contractsQuery.isFetching}
