@@ -951,6 +951,8 @@ export function WorkOverlapContractDetailDialog({
       beforeEngineer,
       beforeField: fieldLabel,
       beforeParticipationType: toText(targetEngineer.participationType),
+      beforePqTargetYn: Boolean(targetEngineer.pqTargetYn),
+      beforeRemark: toText(targetEngineer.remark),
       field: fieldLabel,
       historyParticipationStartDate: formatDisplayDate(targetEngineer.participationDate),
       historyParticipationEndDate: todayLocalDate(),
@@ -959,7 +961,6 @@ export function WorkOverlapContractDetailDialog({
         || formatDisplayDate(targetEngineer.participationEndDate),
       participationType: toText(targetEngineer.participationType),
       pqTargetYn: Boolean(targetEngineer.pqTargetYn),
-      initialRemark: toText(targetEngineer.remark),
     });
   };
 
@@ -981,8 +982,8 @@ export function WorkOverlapContractDetailDialog({
         afterEngineerId: changeDraft.afterEngineer.engineerId,
         beforeEngineerId: changeDraft.beforeEngineer.engineerId,
         changeContent,
-        historyField: engineerChanged ? formatFieldLabel(values.beforeField) || null : null,
-        historyParticipationType: engineerChanged ? values.beforeParticipationType || null : null,
+        historyField: engineerChanged ? formatFieldLabel(changeDraft.beforeField) || null : null,
+        historyParticipationType: engineerChanged ? changeDraft.beforeParticipationType || null : null,
         historyParticipationStartDate: engineerChanged
           ? toCompactDate(changeDraft.historyParticipationStartDate) || null
           : null,

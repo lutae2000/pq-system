@@ -9,14 +9,14 @@ type DepartmentTreePosition = { deptCode: string; level: number; height: number;
 
 const MAX_LEVEL = 3;
 
-export function indexDepartmentTree(nodes: readonly DepartmentTreeNode<{ deptCode: string }>[]) {
+export function indexDepartmentTree(nodes: readonly DepartmentTreeNode<{ deptCode: string; deptLevel: number }>[]) {
   const positions = new Map<string, DepartmentTreePosition>();
 
-  function visit(node: DepartmentTreeNode<{ deptCode: string }>, ancestors: string[]): number {
-    const { deptCode } = node.record;
+  function visit(node: DepartmentTreeNode<{ deptCode: string; deptLevel: number }>, ancestors: string[]): number {
+    const { deptCode, deptLevel } = node.record;
     const childAncestors = [...ancestors, deptCode];
     const height = 1 + Math.max(0, ...node.children.map((child) => visit(child, childAncestors)));
-    positions.set(deptCode, { deptCode, level: ancestors.length + 1, height, ancestors });
+    positions.set(deptCode, { deptCode, level: deptLevel, height, ancestors });
     return height;
   }
 

@@ -39,11 +39,9 @@ class DepartmentAdminServiceTest {
         Throwable thrown = catchThrowable(() -> service.create(new DepartmentUpsertCommand(
                 "D".repeat(21),
                 "\uBD80\uC11C",
-                "1",
-                "20",
                 true,
                 "2999-12-31",
-                "100",
+                null,
                 "admin",
                 "admin",
                 "0001",
@@ -63,11 +61,9 @@ class DepartmentAdminServiceTest {
         Department created = service.create(new DepartmentUpsertCommand(
                 "D001",
                 "\uBD80\uC11C",
-                "1",
-                "20",
                 true,
                 "2999-12-31",
-                "D001",
+                null,
                 "admin",
                 "admin",
                 "0001",
@@ -76,41 +72,60 @@ class DepartmentAdminServiceTest {
         ));
 
         assertThat(created.deptCode()).isEqualTo("D001");
+        assertThat(created.parentDeptCode()).isNull();
+        assertThat(created.deptLevel()).isEqualTo(1);
         assertThat(repository.savedCount()).isEqualTo(1);
     }
 
     @Test
     void moveReordersSiblingsAndPreservesTheMovedSubtree() {
-        putDepartment("A", "A", "1");
-        putDepartment("B", "B", "2");
+        putDepartment("A", null, "1");
+        putDepartment("B", null, "2");
         putDepartment("B1", "B", "8");
         putDepartment("A1", "A", "4");
 
         service.move("B", "A", "A1", false);
 
-        assertThat(repository.departments.get("B").headquarterCode()).isEqualTo("A");
+        assertThat(repository.departments.get("B").parentDeptCode()).isEqualTo("A");
+        assertThat(repository.departments.get("B").deptLevel()).isEqualTo(2);
         assertThat(repository.departments.get("B").sortSeq()).isEqualTo("0001");
         assertThat(repository.departments.get("A1").sortSeq()).isEqualTo("0002");
-        assertThat(repository.departments.get("B1").headquarterCode()).isEqualTo("B");
+        assertThat(repository.departments.get("B1").parentDeptCode()).isEqualTo("B");
+        assertThat(repository.departments.get("B1").deptLevel()).isEqualTo(3);
+    }
+
+    @Test
+    void updatingParentRecalculatesLevelsForDescendants() {
+        putDepartment("A", null, "1");
+        putDepartment("B", "A", "1");
+        putDepartment("B1", "B", "1");
+
+        var updated = service.update("B", new DepartmentUpsertCommand(
+                "B", "B", true, null, null, null, null, "1", false, null));
+
+        assertThat(updated.parentDeptCode()).isNull();
+        assertThat(updated.deptLevel()).isEqualTo(1);
+        assertThat(repository.departments.get("B1").deptLevel()).isEqualTo(2);
     }
 
     @Test
     void moveRejectsCyclesAndBranchesThatWouldExceedThreeLevels() {
-        putDepartment("A", "A", "1");
+        putDepartment("A", null, "1");
         putDepartment("A1", "A", "1");
-        putDepartment("B", "B", "2");
+        putDepartment("B", null, "2");
         putDepartment("B1", "B", "1");
 
         assertThat(catchThrowable(() -> service.move("A", "A1", null, false)))
                 .isInstanceOf(ApplicationException.class).hasMessageContaining("순환");
         assertThat(catchThrowable(() -> service.move("B", "A1", null, false)))
                 .isInstanceOf(ApplicationException.class).hasMessageContaining("3단계");
-        assertThat(repository.departments.get("B").headquarterCode()).isEqualTo("B");
+        assertThat(repository.departments.get("B").parentDeptCode()).isNull();
     }
 
     private void putDepartment(String code, String parent, String order) {
-        repository.put(new Department(code, code, "1", "20", true, null, parent, null, null,
-                null, null, order, false, null));
+        int level = parent == null ? 1 : repository.departments.get(parent).deptLevel() + 1;
+        repository.put(new Department(code, code, true, null, parent, null, null,
+                null, null, order, false, null, level));
     }
 
     @Test
@@ -118,28 +133,25 @@ class DepartmentAdminServiceTest {
         repository.put(new Department(
                 "DSR000",
                 "\uB4F1\uB85D\uC870\uC9C1",
-                "1",
-                "20",
                 true,
                 null,
-                "DSR000",
+                null,
                 "LEGACY-TOO-LONG",
                 Instant.parse("2026-06-18T00:00:00Z"),
                 "OLD",
                 Instant.parse("2026-06-18T00:00:00Z"),
                 "1",
                 false,
-                null
+                null,
+                1
         ));
 
         Department updated = service.update("DSR000", new DepartmentUpsertCommand(
                 "DSR000",
                 "\uB3C4\uB85C\uC0AC\uC5C5\uBD80 \uD14C\uC2A4\uD2B8",
-                "1",
-                "20",
                 true,
                 "2999-12-31",
-                "DSR000",
+                null,
                 "F0000",
                 "F0000",
                 "1",
@@ -156,28 +168,25 @@ class DepartmentAdminServiceTest {
         repository.put(new Department(
                 "DSR000",
                 "\uB4F1\uB85D\uC870\uC9C1",
-                "1",
-                "20",
                 true,
                 null,
-                "DSR000",
+                null,
                 "F0000",
                 Instant.parse("2026-06-18T00:00:00Z"),
                 "F0000",
                 Instant.parse("2026-06-18T00:00:00Z"),
                 "1",
                 false,
-                null
+                null,
+                1
         ));
 
         Throwable thrown = catchThrowable(() -> service.update("DSR000", new DepartmentUpsertCommand(
                 "DSR999",
                 "\uB3C4\uB85C\uC0AC\uC5C5\uBD80 \uD14C\uC2A4\uD2B8",
-                "1",
-                "20",
                 true,
                 "2999-12-31",
-                "DSR000",
+                null,
                 "F0000",
                 "F0000",
                 "1",

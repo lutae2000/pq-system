@@ -10,11 +10,9 @@ import com.cheil.cheil_be.domain.department.Department;
 public record DepartmentUpsertCommand(
         String deptCode,
         String deptName,
-        String deptDiv,
-        String projDiv,
         Boolean useYn,
         String terminateDate,
-        String headquarterCode,
+        String parentDeptCode,
         String inputDutyId,
         String chgDutyId,
         String sortSeq,
@@ -25,31 +23,30 @@ public record DepartmentUpsertCommand(
     public DepartmentUpsertCommand {
         deptCode = InputValues.requiredText(deptCode, 20, "deptCode");
         deptName = InputValues.requiredText(deptName, 100, "deptName");
-        deptDiv = InputValues.requiredText(deptDiv, 10, "deptDiv");
-        projDiv = InputValues.requiredText(projDiv, 10, "projDiv");
         terminateDate = InputValues.isoDate(terminateDate, "terminateDate", false);
-        headquarterCode = InputValues.requiredText(headquarterCode, 20, "headquarterCode");
+        parentDeptCode = optional(parentDeptCode, 20, "parentDeptCode");
         inputDutyId = optional(inputDutyId, 20, "inputDutyId");
         chgDutyId = optional(chgDutyId, 20, "chgDutyId");
         sortSeq = InputValues.requiredText(sortSeq, 10, "sortSeq");
         costDept = optional(costDept, 20, "costDept");
     }
 
-    public Department toDomain(Department existing, Instant now, String actorEmployeeNo) {
+    public Department toDomain(Department existing, int deptLevel, Instant now, String actorEmployeeNo) {
         String resolvedInputDutyId = existing == null ? actorEmployeeNo : existing.inputDutyId();
         String resolvedChangeDutyId = actorEmployeeNo;
         return new Department(
-                deptCode, deptName, deptDiv, projDiv,
+                deptCode, deptName,
                 useYn == null ? existing == null || existing.useYn() : useYn,
                 terminateDate == null ? null : LocalDate.parse(terminateDate),
-                headquarterCode,
+                parentDeptCode,
                 resolvedInputDutyId,
                 existing == null ? now : existing.inputDate(),
                 resolvedChangeDutyId,
                 now,
                 sortSeq,
                 mhYn == null ? existing != null && existing.mhYn() : mhYn,
-                costDept
+                costDept,
+                deptLevel
         );
     }
 

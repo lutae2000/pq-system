@@ -7,11 +7,9 @@ import jakarta.validation.constraints.Size;
 public record DepartmentUpsertRequest(
         @NotBlank @Size(max = 20) String deptCode,
         @NotBlank @Size(max = 100) String deptName,
-        @NotBlank @Size(max = 10) String deptDiv,
-        @NotBlank @Size(max = 10) String projDiv,
         Boolean useYn,
         String terminateDate,
-        @NotBlank @Size(max = 20) String headquarterCode,
+        @Size(max = 20) String parentDeptCode,
         @Size(max = 20) String inputDutyId,
         @Size(max = 20) String chgDutyId,
         @NotBlank @Size(max = 10) String sortSeq,
@@ -21,8 +19,8 @@ public record DepartmentUpsertRequest(
 
     public DepartmentUpsertCommand toCommand() {
         return new DepartmentUpsertCommand(
-                deptCode, deptName, deptDiv, projDiv, useYn, terminateDate,
-                headquarterCode, inputDutyId, chgDutyId, sortSeq, mhYn, costDept
+                deptCode, deptName, useYn, terminateDate,
+                parentDeptCode, inputDutyId, chgDutyId, sortSeq, mhYn, costDept
         );
     }
 }

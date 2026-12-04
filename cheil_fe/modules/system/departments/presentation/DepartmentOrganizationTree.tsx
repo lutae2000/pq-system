@@ -88,8 +88,9 @@ export function DepartmentOrganizationTree({
     };
   }
 
-  function renderBranch({ record, children }: DepartmentTreeNode<DepartmentRecord>, level: number) {
+  function renderBranch({ record, children }: DepartmentTreeNode<DepartmentRecord>, treeDepth: number) {
     const code = record.deptCode;
+    const level = record.deptLevel;
     const selected = selectedCode === code;
     const hasChildren = children.length > 0;
     const expanded = hasChildren && !collapsedCodes.has(code);
@@ -112,7 +113,7 @@ export function DepartmentOrganizationTree({
             borderRadius: 1.5,
             bgcolor: selected || (drop?.allowed && drop.placement === "inside") ? "action.selected" : "background.paper",
             opacity: dragged?.deptCode === code && !drop ? 0.55 : 1,
-            "&::before": level > 1 ? {
+            "&::before": treeDepth > 1 ? {
               content: '""', position: "absolute", top: "50%", left: -13, width: 12, borderTop: 1, borderColor: "divider",
             } : undefined,
             "&::after": drop?.allowed && drop.placement !== "inside" ? {
@@ -163,7 +164,7 @@ export function DepartmentOrganizationTree({
         </Box>
         {expanded && (
           <Box component="ul" sx={{ m: 0, ml: { xs: 1.25, sm: 2.5 }, pl: 1.5, borderLeft: 1, borderColor: "divider" }}>
-            {children.map((child) => renderBranch(child, level + 1))}
+            {children.map((child) => renderBranch(child, treeDepth + 1))}
           </Box>
         )}
       </Box>

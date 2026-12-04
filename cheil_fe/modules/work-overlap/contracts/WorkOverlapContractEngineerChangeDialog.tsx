@@ -28,6 +28,8 @@ export type EngineerChangeDraft = {
   beforeEngineer: WorkOverlapContractEngineerCandidate | null;
   beforeField: string;
   beforeParticipationType: string;
+  beforePqTargetYn: boolean;
+  beforeRemark: string;
   afterEngineer: WorkOverlapContractEngineerCandidate | null;
   field: string;
   historyParticipationStartDate: string;
@@ -36,12 +38,9 @@ export type EngineerChangeDraft = {
   participationEndDate: string;
   participationType: string;
   pqTargetYn: boolean;
-  initialRemark: string;
 };
 
 export type EngineerChangeFormValues = {
-  beforeField: string;
-  beforeParticipationType: string;
   field: string;
   participationType: string;
   changeContent: string;
@@ -96,23 +95,26 @@ const participationFieldsSx = {
   gridTemplateColumns: { xs: "1fr", sm: "repeat(2, minmax(0, 1fr))" },
 };
 
+const engineerRemarkFieldsSx = {
+  alignItems: "start",
+  display: "grid",
+  gap: 1.25,
+  gridTemplateColumns: { xs: "1fr", sm: "auto minmax(0, 1fr)" },
+};
+
 function EngineerParticipationInputs({
-  fieldName,
   initialField,
   initialParticipationType,
-  participationTypeName,
 }: {
-  fieldName: "beforeField" | "field";
   initialField: string;
   initialParticipationType: string;
-  participationTypeName: "beforeParticipationType" | "participationType";
 }) {
   return (
     <Box sx={participationFieldsSx}>
       <TextField
         defaultValue={initialField}
         label="분야"
-        name={fieldName}
+        name="field"
         size="small"
         slotProps={{ htmlInput: { maxLength: 100 } }}
         sx={standardFieldSx}
@@ -120,7 +122,7 @@ function EngineerParticipationInputs({
       <TextField
         defaultValue={initialParticipationType}
         label="참여구분"
-        name={participationTypeName}
+        name="participationType"
         size="small"
         slotProps={{ htmlInput: { maxLength: 100 } }}
         sx={standardFieldSx}
@@ -186,8 +188,6 @@ export function WorkOverlapContractEngineerChangeDialog({
             const formValues = new FormData(event.currentTarget);
             const read = (name: keyof EngineerChangeFormValues) => String(formValues.get(name) ?? "");
             onSubmit({
-              beforeField: read("beforeField"),
-              beforeParticipationType: read("beforeParticipationType"),
               field: read("field"),
               participationType: read("participationType"),
               changeContent: read("changeContent"),
@@ -222,12 +222,10 @@ export function WorkOverlapContractEngineerChangeDialog({
                 />
                 <TextField disabled label="생년월일" size="small" sx={standardFieldSx} value={formatBirthDate(draft?.beforeEngineer?.birthDate)} />
               </Box>
-              <EngineerParticipationInputs
-                fieldName="beforeField"
-                initialField={draft?.beforeField ?? ""}
-                initialParticipationType={draft?.beforeParticipationType ?? ""}
-                participationTypeName="beforeParticipationType"
-              />
+              <Box sx={participationFieldsSx}>
+                <TextField disabled label="분야" size="small" sx={standardFieldSx} value={draft?.beforeField ?? ""} />
+                <TextField disabled label="참여구분" size="small" sx={standardFieldSx} value={draft?.beforeParticipationType ?? ""} />
+              </Box>
               <Box sx={participationFieldsSx}>
                 <DateInput
                   label="참여시작일"
@@ -248,6 +246,20 @@ export function WorkOverlapContractEngineerChangeDialog({
                   size="small"
                   sx={standardFieldSx}
                   value={draft?.historyParticipationEndDate ?? ""}
+                />
+              </Box>
+              <Box sx={engineerRemarkFieldsSx}>
+                <FormControlLabel
+                  control={<Checkbox checked={Boolean(draft?.beforePqTargetYn)} disabled size="small" />}
+                  label="PQ대상자"
+                  sx={{ minHeight: 40, mx: 0 }}
+                />
+                <TextField
+                  label="비고"
+                  size="small"
+                  slotProps={{ input: { readOnly: true } }}
+                  sx={standardFieldSx}
+                  value={draft?.beforeRemark ?? ""}
                 />
               </Box>
             </Box>
@@ -303,10 +315,8 @@ export function WorkOverlapContractEngineerChangeDialog({
                 <TextField disabled label="생년월일" size="small" sx={standardFieldSx} value={formatBirthDate(draft?.afterEngineer?.birthDate)} />
               </Box>
               <EngineerParticipationInputs
-                fieldName="field"
                 initialField={draft?.field ?? ""}
                 initialParticipationType={draft?.participationType ?? ""}
-                participationTypeName="participationType"
               />
               <Box sx={participationFieldsSx}>
                 <DateInput
@@ -326,28 +336,28 @@ export function WorkOverlapContractEngineerChangeDialog({
                   value={draft?.participationEndDate ?? ""}
                 />
               </Box>
+              <Box sx={engineerRemarkFieldsSx}>
+                <FormControlLabel
+                  control={
+                    <Checkbox
+                      checked={Boolean(draft?.pqTargetYn)}
+                      onChange={(_event, checked) => onDraftChange((current) => (current ? { ...current, pqTargetYn: checked } : current))}
+                      size="small"
+                    />
+                  }
+                  label="PQ대상자"
+                  sx={{ minHeight: 40, mx: 0 }}
+                />
+                <TextField
+                  defaultValue={draft?.beforeRemark ?? ""}
+                  label="비고"
+                  name="remark"
+                  size="small"
+                  sx={standardFieldSx}
+                />
+              </Box>
             </Box>
           </Box>
-          <FormControlLabel
-            control={
-              <Checkbox
-                checked={Boolean(draft?.pqTargetYn)}
-                onChange={(_event, checked) => onDraftChange((current) => (current ? { ...current, pqTargetYn: checked } : current))}
-                size="small"
-              />
-            }
-            label="PQ대상자"
-            sx={{ alignSelf: "flex-start", minHeight: 40, mx: 0 }}
-          />
-          <TextField
-            defaultValue={draft?.initialRemark ?? ""}
-            label="비고"
-            multiline
-            minRows={2}
-            name="remark"
-            size="small"
-            sx={standardFieldSx}
-          />
           <TextField
             label="변경내용"
             multiline

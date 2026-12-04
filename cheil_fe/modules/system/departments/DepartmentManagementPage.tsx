@@ -50,11 +50,9 @@ const initialFilters: DepartmentFilters = {
 type DepartmentFormState = {
   costDept: string;
   deptCode: string;
-  deptDiv: string;
   deptName: string;
-  headquarterCode: string;
+  parentDeptCode: string;
   mhYn: boolean;
-  projDiv: string;
   sortSeq: string;
   terminateDate: string;
   useYn: boolean;
@@ -63,11 +61,9 @@ type DepartmentFormState = {
 const defaultForm = (): DepartmentFormState => ({
   costDept: "",
   deptCode: "",
-  deptDiv: "1",
   deptName: "",
-  headquarterCode: "",
+  parentDeptCode: "",
   mhYn: false,
-  projDiv: "20",
   sortSeq: "0001",
   terminateDate: "2999-12-31",
   useYn: true,
@@ -76,11 +72,9 @@ const defaultForm = (): DepartmentFormState => ({
 const toFormState = (record: DepartmentRecord): DepartmentFormState => ({
   costDept: record.costDept ?? "",
   deptCode: record.deptCode,
-  deptDiv: record.deptDiv,
   deptName: record.deptName,
-  headquarterCode: record.headquarterCode,
+  parentDeptCode: record.parentDeptCode ?? "",
   mhYn: record.mhYn,
-  projDiv: record.projDiv,
   sortSeq: record.sortSeq,
   terminateDate: record.terminateDate ?? "",
   useYn: record.useYn,
@@ -89,11 +83,9 @@ const toFormState = (record: DepartmentRecord): DepartmentFormState => ({
 const buildRequest = (form: DepartmentFormState): DepartmentUpsertRequest => ({
   costDept: form.costDept.trim() || null,
   deptCode: form.deptCode.trim(),
-  deptDiv: form.deptDiv.trim(),
   deptName: form.deptName.trim(),
-  headquarterCode: form.headquarterCode.trim() || form.deptCode.trim(),
+  parentDeptCode: form.parentDeptCode.trim() || null,
   mhYn: form.mhYn,
-  projDiv: form.projDiv.trim(),
   sortSeq: form.sortSeq.trim(),
   terminateDate: form.terminateDate.trim() || null,
   useYn: form.useYn,
@@ -131,7 +123,7 @@ const buildDepartmentTree = (records: DepartmentRecord[]): DepartmentTreeNode<De
       return;
     }
 
-    const parentCode = record.headquarterCode?.trim();
+    const parentCode = record.parentDeptCode;
     if (!parentCode || parentCode === record.deptCode) {
       roots.push(node);
       return;
@@ -219,12 +211,7 @@ export function DepartmentManagementPage() {
 
   const parentByCode = useMemo(
     () =>
-      new Map(
-        records.map((record) => [
-          record.deptCode,
-          record.headquarterCode?.trim() && record.headquarterCode.trim() !== record.deptCode ? record.headquarterCode.trim() : null,
-        ]),
-      ),
+      new Map(records.map((record) => [record.deptCode, record.parentDeptCode])),
     [records],
   );
 
@@ -280,7 +267,7 @@ export function DepartmentManagementPage() {
         const sorted = [...data].sort(compareDepartments);
 
         setRecords(sorted);
-        const parents = new Map(sorted.map((item) => [item.deptCode, item.headquarterCode.trim()]));
+        const parents = new Map(sorted.map((item) => [item.deptCode, item.parentDeptCode]));
         const ancestors = matches?.flatMap((item) => collectAncestorCodes(item.deptCode, parents)) ?? [];
         setVisibleCodes(matches ? new Set([...matches.map((item) => item.deptCode), ...ancestors]) : null);
 
@@ -501,12 +488,12 @@ export function DepartmentManagementPage() {
                 <AutoCompleteField
                   mode="select"
                   label="상위 부서"
-                  onChange={(value) => setDraft((current) => ({ ...current, headquarterCode: value ?? "" }))}
+                  onChange={(value) => setDraft((current) => ({ ...current, parentDeptCode: value ?? "" }))}
                   options={parentOptions}
                   placeholder="최상위"
                   placeholderDisabled={false}
                   sx={standardFieldSx}
-                  value={draft.headquarterCode === draft.deptCode ? "" : draft.headquarterCode}
+                  value={draft.parentDeptCode}
                 />
                 <TextField
                   fullWidth

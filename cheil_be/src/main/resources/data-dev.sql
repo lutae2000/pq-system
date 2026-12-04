@@ -3,11 +3,9 @@ CREATE EXTENSION IF NOT EXISTS pgcrypto;
 INSERT INTO department (
     dept_code,
     dept_name,
-    dept_div,
-    proj_div,
     use_yn,
     terminate_date,
-    headquater_code,
+    dept_level,
     input_duty_id,
     input_date,
     chg_duty_id,
@@ -17,16 +15,13 @@ INSERT INTO department (
     cost_dept
 )
 VALUES
-    ('0', 'Common Department', '1', '30', TRUE, '2999-12-31', '0', 'system', CURRENT_TIMESTAMP, NULL, NULL, '9999', FALSE, '0'),
-    ('DSR000', 'Road Department', '1', '20', TRUE, '2999-12-31', 'DSR000', 'system', CURRENT_TIMESTAMP, NULL, NULL, '1', FALSE, 'DSR000')
+    ('0', 'Common Department', TRUE, '2999-12-31', 1, 'system', CURRENT_TIMESTAMP, NULL, NULL, '9999', FALSE, '0'),
+    ('DSR000', 'Road Department', TRUE, '2999-12-31', 1, 'system', CURRENT_TIMESTAMP, NULL, NULL, '1', FALSE, 'DSR000')
 ON CONFLICT (dept_code) DO UPDATE
 SET
     dept_name = EXCLUDED.dept_name,
-    dept_div = EXCLUDED.dept_div,
-    proj_div = EXCLUDED.proj_div,
     use_yn = EXCLUDED.use_yn,
     terminate_date = EXCLUDED.terminate_date,
-    headquater_code = EXCLUDED.headquater_code,
     input_duty_id = EXCLUDED.input_duty_id,
     input_date = EXCLUDED.input_date,
     chg_duty_id = EXCLUDED.chg_duty_id,

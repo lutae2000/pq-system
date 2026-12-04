@@ -18,13 +18,13 @@ public class DepartmentCacheService {
 
     @Cacheable(
             cacheNames = "departments",
-            key = "T(com.cheil.cheil_be.common.cache.DepartmentCacheKeys).departments()"
+            key = "T(com.cheil.cheil_be.common.cache.DepartmentCacheKeys).departments() + ':v3'"
     )
     public List<Department> getOrLoadAll(Supplier<List<Department>> dbLoader) {
         return dbLoader.get();
     }
 
-    @Cacheable(cacheNames = "departmentByCode", key = "#deptCode")
+    @Cacheable(cacheNames = "departmentByCode", key = "'v3:' + #deptCode")
     public Optional<Department> getOrLoadByDeptCode(
             String deptCode,
             Supplier<Optional<Department>> dbLoader
@@ -33,10 +33,10 @@ public class DepartmentCacheService {
     }
 
     @Caching(evict = {
-            @CacheEvict(cacheNames = "departmentByCode", key = "#department.deptCode()", condition = "#department != null"),
+            @CacheEvict(cacheNames = "departmentByCode", key = "'v3:' + #department.deptCode()", condition = "#department != null"),
             @CacheEvict(
                     cacheNames = "departments",
-                    key = "T(com.cheil.cheil_be.common.cache.DepartmentCacheKeys).departments()"
+                    key = "T(com.cheil.cheil_be.common.cache.DepartmentCacheKeys).departments() + ':v3'"
             )
     })
     public void refreshAfterCommit(Department department, Supplier<List<Department>> dbLoader) {

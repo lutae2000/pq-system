@@ -9,21 +9,20 @@ import java.time.LocalDate;
 public record Department(
         String deptCode,
         String deptName,
-        String deptDiv,
-        String projDiv,
         boolean useYn,
         LocalDate terminateDate,
-        String headquarterCode,
+        String parentDeptCode,
         String inputDutyId,
         Instant inputDate,
         String chgDutyId,
         Instant chgDate,
         String sortSeq,
         boolean mhYn,
-        String costDept
+        String costDept,
+        int deptLevel
 ) {
-    public Department withPosition(String parentCode, String sequence, Instant now, String actor) {
-        return new Department(deptCode, deptName, deptDiv, projDiv, useYn, terminateDate, parentCode,
-                inputDutyId, inputDate, actor, now, sequence, mhYn, costDept);
+    public Department withPosition(String parentCode, String sequence, int level, Instant now, String actor) {
+        return new Department(deptCode, deptName, useYn, terminateDate, parentCode,
+                inputDutyId, inputDate, actor, now, sequence, mhYn, costDept, level);
     }
 }

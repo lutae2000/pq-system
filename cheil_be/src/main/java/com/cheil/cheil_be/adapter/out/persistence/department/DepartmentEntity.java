@@ -2,7 +2,6 @@ package com.cheil.cheil_be.adapter.out.persistence.department;
 
 import java.time.Instant;
 import java.time.LocalDate;
-import java.util.Objects;
 
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
@@ -35,23 +34,17 @@ class DepartmentEntity {
     @Column(name = "dept_name", nullable = false, length = 100)
     private String deptName;
 
-    @Column(name = "dept_div", nullable = false, length = 10)
-    private String deptDiv;
-
-    @Column(name = "proj_div", nullable = false, length = 10)
-    private String projDiv;
-
     @Column(name = "use_yn", nullable = false)
     private boolean useYn;
 
     @Column(name = "terminate_date")
     private LocalDate terminateDate;
 
-    @Column(name = "headquater_code", nullable = false, length = 20)
-    private String headquarterCode;
-
     @Column(name = "parent_dept_code", length = 20)
     private String parentDeptCode;
+
+    @Column(name = "dept_level", nullable = false)
+    private int deptLevel;
 
     @Column(name = "input_duty_id", length = 20)
     private String inputDutyId;
@@ -78,12 +71,10 @@ class DepartmentEntity {
         return DepartmentEntity.builder()
                 .deptCode(department.deptCode())
                 .deptName(department.deptName())
-                .deptDiv(department.deptDiv())
-                .projDiv(department.projDiv())
                 .useYn(department.useYn())
                 .terminateDate(department.terminateDate())
-                .headquarterCode(department.headquarterCode())
-                .parentDeptCode(parentCodeOf(department))
+                .parentDeptCode(department.parentDeptCode())
+                .deptLevel(department.deptLevel())
                 .inputDutyId(department.inputDutyId())
                 .inputDate(department.inputDate())
                 .chgDutyId(department.chgDutyId())
@@ -96,16 +87,11 @@ class DepartmentEntity {
 
     void updateFrom(Department department) {
         deptName = department.deptName();
-        deptDiv = department.deptDiv();
-        projDiv = department.projDiv();
         useYn = department.useYn();
         terminateDate = department.terminateDate();
-        String newParent = parentCodeOf(department);
-        if (!Objects.equals(parentDeptCode, newParent)) {
-            parentDeptCode = newParent;
-            headquarterCode = department.headquarterCode();
-        }
+        parentDeptCode = department.parentDeptCode();
         inputDutyId = department.inputDutyId();
+        deptLevel = department.deptLevel();
         inputDate = department.inputDate();
         chgDutyId = department.chgDutyId();
         chgDate = department.chgDate();
@@ -118,22 +104,18 @@ class DepartmentEntity {
         return new Department(
                 deptCode,
                 deptName,
-                deptDiv,
-                projDiv,
                 useYn,
                 terminateDate,
-                parentDeptCode == null ? deptCode : parentDeptCode,
+                parentDeptCode,
                 inputDutyId,
                 inputDate,
                 chgDutyId,
                 chgDate,
                 sortSeq,
                 mhYn,
-                costDept
+                costDept,
+                deptLevel
         );
     }
 
-    private static String parentCodeOf(Department department) {
-        return department.deptCode().equals(department.headquarterCode()) ? null : department.headquarterCode();
-    }
 }

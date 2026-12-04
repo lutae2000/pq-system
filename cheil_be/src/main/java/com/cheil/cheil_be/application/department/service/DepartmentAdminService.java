@@ -5,10 +5,12 @@ import java.time.Instant;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Objects;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 
@@ -72,10 +74,8 @@ public class DepartmentAdminService implements DepartmentUseCase {
         if (departmentRepository.existsByDeptCode(deptCode)) {
             throw ApplicationException.conflict("이미 존재하는 부서 코드입니다.");
         }
-        validatePosition(departmentsByCode(), deptCode, command.headquarterCode());
-        Department saved = departmentRepository.save(command.toDomain(null, Instant.now(clock), currentActorPort.currentActor()));
-        departmentCacheService.refreshAfterCommit(saved, departmentRepository::findAll);
-        return saved;
+        int level = calculateLevels(departmentsByCode(), deptCode, command.parentDeptCode()).get(deptCode);
+        return saveAndEvict(command.toDomain(null, level, Instant.now(clock), currentActorPort.currentActor()));
     }
 
     @Override
@@ -91,11 +91,15 @@ public class DepartmentAdminService implements DepartmentUseCase {
         if (!requestedDeptCode.isBlank() && !normalizedDeptCode.equals(requestedDeptCode)) {
             throw ApplicationException.badRequest("path deptCode와 body deptCode가 일치해야 합니다.");
         }
-        if (!existing.headquarterCode().equals(command.headquarterCode())) {
-            validatePosition(departmentsByCode(), normalizedDeptCode, command.headquarterCode());
+        Instant now = Instant.now(clock);
+        String actor = currentActorPort.currentActor();
+        if (Objects.equals(existing.parentDeptCode(), command.parentDeptCode())) {
+            return saveAndEvict(command.toDomain(existing, existing.deptLevel(), now, actor));
         }
-        Department saved = departmentRepository.save(command.toDomain(existing, Instant.now(clock), currentActorPort.currentActor()));
-        departmentCacheService.refreshAfterCommit(saved, departmentRepository::findAll);
+        var departments = departmentsByCode();
+        var levels = calculateLevels(departments, normalizedDeptCode, command.parentDeptCode());
+        Department saved = saveAndEvict(command.toDomain(existing, levels.get(normalizedDeptCode), now, actor));
+        saveDescendantLevels(departments, levels, normalizedDeptCode, now, actor);
         return saved;
     }
 
@@ -111,12 +115,11 @@ public class DepartmentAdminService implements DepartmentUseCase {
         if (deptCode.equals(parentCode)) {
             throw ApplicationException.badRequest("자기 자신을 상위 부서로 지정할 수 없습니다.");
         }
-        String newParent = parentCode == null ? deptCode : parentCode;
-        validatePosition(departments, deptCode, newParent);
+        var levels = calculateLevels(departments, deptCode, parentCode);
 
         var siblings = departments.values().stream()
                 .filter(item -> !item.deptCode().equals(deptCode))
-                .filter(item -> java.util.Objects.equals(parentCode, parentOf(departments, item)))
+                .filter(item -> Objects.equals(parentCode, item.parentDeptCode()))
                 .sorted(POSITION_ORDER)
                 .collect(Collectors.toCollection(ArrayList::new));
         int index = siblings.size();
@@ -136,12 +139,29 @@ public class DepartmentAdminService implements DepartmentUseCase {
         for (int i = 0; i < siblings.size(); i++) {
             var item = siblings.get(i);
             String order = String.format(Locale.ROOT, "%04d", i + 1);
-            String parent = item == moving ? newParent : item.headquarterCode();
-            if (!order.equals(item.sortSeq()) || !parent.equals(item.headquarterCode())) {
-                var saved = departmentRepository.save(item.withPosition(parent, order, now, actor));
-                departmentCacheService.refreshAfterCommit(saved, departmentRepository::findAll);
+            String parent = item == moving ? parentCode : item.parentDeptCode();
+            int level = item == moving ? levels.get(deptCode) : item.deptLevel();
+            if (!order.equals(item.sortSeq()) || !Objects.equals(parent, item.parentDeptCode()) || level != item.deptLevel()) {
+                saveAndEvict(item.withPosition(parent, order, level, now, actor));
             }
         }
+        saveDescendantLevels(departments, levels, deptCode, now, actor);
+    }
+
+    private void saveDescendantLevels(Map<String, Department> departments, Map<String, Integer> levels,
+                                      String deptCode, Instant now, String actor) {
+        levels.forEach((code, level) -> {
+            var child = departments.get(code);
+            if (!code.equals(deptCode) && child.deptLevel() != level) {
+                saveAndEvict(child.withPosition(child.parentDeptCode(), child.sortSeq(), level, now, actor));
+            }
+        });
+    }
+
+    private Department saveAndEvict(Department department) {
+        var saved = departmentRepository.save(department);
+        departmentCacheService.refreshAfterCommit(saved, departmentRepository::findAll);
+        return saved;
     }
 
     private Map<String, Department> departmentsByCode() {
@@ -149,16 +169,11 @@ public class DepartmentAdminService implements DepartmentUseCase {
                 .collect(Collectors.toMap(Department::deptCode, Function.identity()));
     }
 
-    private static String parentOf(Map<String, Department> departments, Department item) {
-        String parent = item.headquarterCode().trim();
-        return parent.equals(item.deptCode()) || !departments.containsKey(parent) ? null : parent;
-    }
-
-    private static void validatePosition(Map<String, Department> departments, String deptCode, String parentCode) {
+    private static Map<String, Integer> calculateLevels(Map<String, Department> departments, String deptCode, String parentCode) {
         var visited = new HashSet<String>();
         visited.add(deptCode);
         int depth = 1;
-        String parent = deptCode.equals(parentCode) ? null : parentCode;
+        String parent = parentCode;
         while (parent != null) {
             if (!visited.add(parent)) {
                 throw ApplicationException.badRequest("하위 부서 아래로 이동하거나 순환 관계를 만들 수 없습니다.");
@@ -168,18 +183,21 @@ public class DepartmentAdminService implements DepartmentUseCase {
                 throw ApplicationException.badRequest("상위 부서를 찾을 수 없습니다.");
             }
             depth++;
-            parent = parentOf(departments, item);
+            parent = item.parentDeptCode();
         }
-        validateChildren(departments, deptCode, depth);
+        var levels = new HashMap<String, Integer>();
+        collectLevels(departments, levels, deptCode, depth);
+        return levels;
     }
 
-    private static void validateChildren(Map<String, Department> departments, String deptCode, int depth) {
+    private static void collectLevels(Map<String, Department> departments, Map<String, Integer> levels, String deptCode, int depth) {
         if (depth > MAX_DEPTH) {
             throw ApplicationException.badRequest("부서는 최대 3단계까지 구성할 수 있습니다.");
         }
+        levels.put(deptCode, depth);
         for (var child : departments.values()) {
-            if (deptCode.equals(parentOf(departments, child))) {
-                validateChildren(departments, child.deptCode(), depth + 1);
+            if (deptCode.equals(child.parentDeptCode())) {
+                collectLevels(departments, levels, child.deptCode(), depth + 1);
             }
         }
     }
@@ -199,9 +217,7 @@ public class DepartmentAdminService implements DepartmentUseCase {
 
         return StringValues.containsIgnoreCase(item.deptCode(), keyword)
                 || StringValues.containsIgnoreCase(item.deptName(), keyword)
-                || StringValues.containsIgnoreCase(item.deptDiv(), keyword)
-                || StringValues.containsIgnoreCase(item.projDiv(), keyword)
-                || StringValues.containsIgnoreCase(item.headquarterCode(), keyword)
+                || StringValues.containsIgnoreCase(item.parentDeptCode(), keyword)
                 || StringValues.containsIgnoreCase(item.inputDutyId(), keyword)
                 || StringValues.containsIgnoreCase(item.chgDutyId(), keyword)
                 || StringValues.containsIgnoreCase(item.sortSeq(), keyword)

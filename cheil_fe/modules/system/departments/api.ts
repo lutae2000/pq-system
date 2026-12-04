@@ -6,13 +6,12 @@ export type DepartmentRecord = {
   chgDutyId: string | null;
   costDept: string | null;
   deptCode: string;
-  deptDiv: string;
+  deptLevel: number;
   deptName: string;
-  headquarterCode: string;
+  parentDeptCode: string | null;
   inputDate: string | null;
   inputDutyId: string | null;
   mhYn: boolean;
-  projDiv: string;
   sortSeq: string;
   terminateDate: string | null;
   useYn: boolean;
@@ -20,23 +19,18 @@ export type DepartmentRecord = {
 
 export type DepartmentSearchParams = {
   costDept?: string;
-  deptDiv?: string;
   keyword?: string;
-  headquarterCode?: string;
   mhYn?: boolean | null;
-  projDiv?: string;
   useYn?: boolean | null;
 };
 
 export type DepartmentUpsertRequest = {
   costDept?: string | null;
   deptCode: string;
-  deptDiv: string;
   deptName: string;
-  headquarterCode: string;
+  parentDeptCode: string | null;
   inputDutyId?: string | null;
   mhYn: boolean;
-  projDiv: string;
   sortSeq: string;
   terminateDate?: string | null;
   useYn: boolean;
@@ -54,7 +48,6 @@ export async function listDepartments(params: DepartmentSearchParams = {}) {
   return apiRequest(
     apiClient.get<DepartmentRecord[]>("/code/department", {
       params: {
-        deptDiv: normalizeQueryValue(params.deptDiv),
         keyword: normalizeQueryValue(params.keyword),
         useYn: normalizeQueryValue(params.useYn),
       },
