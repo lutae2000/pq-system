@@ -204,10 +204,15 @@ export function DepartmentManagementPage() {
   const draftCode = draft.deptCode.trim();
   const draftBranchHeight = isNewDepartment ? 1 : departmentPositions.get(draftCode)?.height ?? 1;
   const parentOptions = useMemo(() => records.flatMap((record) => {
+    if (!record.useYn) {
+      return record.deptCode === draft.parentDeptCode
+        ? [{ label: `${record.deptName} (${record.deptCode})`, value: record.deptCode, disabled: true }]
+        : [];
+    }
     const position = departmentPositions.get(record.deptCode);
     if (!position || getDepartmentPlacementError(draftCode, draftBranchHeight, position)) return [];
     return [{ label: `${record.deptName} (${record.deptCode})`, value: record.deptCode }];
-  }), [departmentPositions, draftBranchHeight, draftCode, records]);
+  }), [departmentPositions, draft.parentDeptCode, draftBranchHeight, draftCode, records]);
 
   const parentByCode = useMemo(
     () =>
@@ -244,11 +249,16 @@ export function DepartmentManagementPage() {
           siblingCode: target?.deptCode,
           after: placement === "after",
         };
+    if (position.parentCode && position.parentCode !== source.parentDeptCode
+      && !records.some((item) => item.deptCode === position.parentCode && item.useYn)) {
+      showError("미사용 부서는 상위 부서로 선택할 수 없습니다.");
+      return;
+    }
     const destination = !target ? "최상위" : placement === "inside"
       ? `${target.deptName} 하위`
       : `${target.deptName} ${placement === "before" ? "앞" : "뒤"}`;
     setPendingMove({ deptCode, position, label: `${source.deptName} → ${destination}` });
-  }, [canDrag, parentByCode, records]);
+  }, [canDrag, parentByCode, records, showError]);
 
   const loadDepartments = useCallback(async (criteria: DepartmentFilters, preferredDeptCode?: string | null) => {
       if (!canRead) return;

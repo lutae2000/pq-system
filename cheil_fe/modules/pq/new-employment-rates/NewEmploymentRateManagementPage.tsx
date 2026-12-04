@@ -637,9 +637,8 @@ export function NewEmploymentRateManagementPage() {
                 <DateInput fullWidth={false} label="입사일" onChange={(value) => updateDraft("hireDate", value)} required size="small" sx={standardFieldSx} value={dashedDate(draft.hireDate)} />
                 <AutoCompleteField
                   label="부서"
-                  loading={departmentReferences.isLoading}
                   onChange={(value) => updateDraft("departmentCode", value)}
-                  options={departmentOptions}
+                  source={{ type: "department" }}
                   value={text(draft.departmentCode)}
                 />
                 <AutoCompleteField

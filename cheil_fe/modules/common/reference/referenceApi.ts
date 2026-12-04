@@ -183,12 +183,20 @@ export async function getClientReferences(params: ClientReferenceSearchParams = 
 }
 
 export async function getDepartmentReferences(params: DepartmentSearchParams = { useYn: true }) {
-  const items = await listDepartments(params);
-  return toResult<DepartmentRecord>(
+  const { useYn, ...searchParams } = params;
+  const items = await listDepartments(searchParams);
+  const result = toResult<DepartmentRecord>(
     items,
     (department) => ({ label: department.deptName, value: department.deptCode }),
     sortBySortSeq,
   );
+  if (useYn == null) return result;
+
+  return {
+    items: result.items.filter((department) => department.useYn === useYn),
+    options: result.options.filter(({ item }) => item.useYn === useYn),
+    labelByValue: result.labelByValue,
+  };
 }
 
 const constructionTypeValue = (item: ConstructionTypeRecord) => {

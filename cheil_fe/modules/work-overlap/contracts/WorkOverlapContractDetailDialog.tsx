@@ -65,7 +65,6 @@ import { todayLocalDate, toCompactDate } from "@/modules/common/formatters";
 import { formatReferenceLabel } from "@/modules/common/reference/referenceFormat";
 import {
   useCommonCodeLevel3Options,
-  useDepartmentOptions,
 } from "@/modules/common/reference/useReferenceOptions";
 import {
   type WorkOverlapContractEngineerCandidate,
@@ -558,8 +557,6 @@ export function WorkOverlapContractDetailDialog({
   const { showError } = useAppSnackbar();
   const { canCreate, canDelete, canRead, canUpdate } =
     useCurrentMenuPermission();
-  const { isLoading: departmentsLoading, options: departmentOptions } =
-    useDepartmentOptions({ useYn: true }, { enabled: open && canRead });
   const [draft, setDraft] = useState<WorkOverlapContractRecord>(
     () => record ?? defaultWorkOverlapContractRecord(),
   );
@@ -594,14 +591,6 @@ export function WorkOverlapContractDetailDialog({
   const contractNo = draft.contractNo;
   const notesEnabled = useTabQueryEnabled(open && canRead);
   const canManageNotes = notesEnabled && Boolean(contractNo) && !saving;
-  const selectedDepartment = useMemo(
-    () =>
-      departmentOptions.find(
-        (option) => option.value === draft.supervisingDepartmentCode,
-      ) ?? null,
-    [departmentOptions, draft.supervisingDepartmentCode],
-  );
-
   useEffect(() => {
     const timeoutId = window.setTimeout(
       () => setDebouncedEngineerKeyword(engineerKeyword.trim()),
@@ -1386,28 +1375,14 @@ export function WorkOverlapContractDetailDialog({
                         sx={standardFieldSx}
                         value={toText(draft.clientName)}
                       />
-                        <Autocomplete
-                            loading={departmentsLoading}
-                            onChange={(_, option) =>
-                                updateField(
-                                    "supervisingDepartmentCode",
-                                    option?.value ?? null,
-                                )
-                            }
-                            options={departmentOptions}
-                            renderInput={(params) => (
-                                <TextField
-                                    {...params}
-                                    label="주관부서"
-                                    size="small"
-                                    sx={standardFieldSx}
-                                />
-                            )}
-                            value={selectedDepartment}
-                            isOptionEqualToValue={(option, value) =>
-                                option.value === value.value
-                            }
-                        />
+                      <AutoCompleteField
+                        enabled={open && canRead}
+                        label="주관부서"
+                        onChange={(value) => updateField("supervisingDepartmentCode", value || null)}
+                        source={{ type: "department" }}
+                        sx={standardFieldSx}
+                        value={draft.supervisingDepartmentCode ?? ""}
+                      />
                       <TextField
                         inputMode="numeric"
                         label="계약금액"

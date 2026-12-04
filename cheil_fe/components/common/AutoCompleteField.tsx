@@ -15,7 +15,7 @@ import { useClientOptions, useCommonCodeLevel1Options, useCommonCodeLevel2Option
 import { listEngineerProfiles, type EngineerProfileListFilters } from "@/modules/pq/engineers/api";
 import type { SystemRoleSearchParams } from "@/modules/system/roles/api";
 
-export type ReferenceOption = { label: string; value: string };
+export type ReferenceOption = { label: string; value: string; disabled?: boolean };
 type ReferenceControlProps = Omit<TextFieldProps, "onChange" | "select" | "value"> & { onChange: (value: string) => void; value: string };
 
 export type AutoCompleteSource =
@@ -79,10 +79,18 @@ export function AutoCompleteField<T = ReferenceOption>(props: AutoCompleteFieldP
 }
 
 function DepartmentField({ source, enabled = true, ...props }: FieldProps & { source: Extract<AutoCompleteSource, { type: "department" }> }) {
-  const result = useDepartmentOptions(source.params ?? { useYn: true }, { enabled });
-  const options = source.valueMode === "name"
+  const result = useDepartmentOptions({ ...source.params, useYn: true }, { enabled });
+  const valueByName = source.valueMode === "name";
+  const options: ReferenceOption[] = valueByName
     ? result.options.map((option) => ({ label: option.label, value: option.label }))
-    : result.options;
+    : [...result.options];
+  if (props.value && !props.freeSolo && !options.some((option) => option.value === props.value)) {
+    options.push({
+      value: props.value,
+      label: (valueByName ? props.value : result.labelByValue[props.value]) || props.valueLabel || props.value,
+      disabled: true,
+    });
+  }
   return <FieldControl {...props} loading={result.isLoading} options={options} />;
 }
 
@@ -202,7 +210,7 @@ function FieldControl({
       {includeAll ? <MenuItem value={allValue || "All"}>전체</MenuItem> : <MenuItem disabled={placeholderDisabled} value="">{placeholder}</MenuItem>}
       {loading ? <MenuItem disabled value="">{loadingLabel}</MenuItem> : null}
       {!hasValue ? <MenuItem value={value}>{valueLabel || value}</MenuItem> : null}
-      {options.map((option) => <MenuItem key={option.value} value={option.value}>{showCode ? `${option.value} - ${option.label}` : option.label}</MenuItem>)}
+      {options.map((option) => <MenuItem disabled={option.disabled} key={option.value} value={option.value}>{showCode ? `${option.value} - ${option.label}` : option.label}</MenuItem>)}
     </TextField>;
     return labelPlacement === "top" && label ? (
       <Box sx={{ display: "grid", gap: 0.75, alignSelf: "start" }}>
@@ -214,7 +222,7 @@ function FieldControl({
   const resolvedOptions = [
     ...(!placeholderDisabled || includeAll ? [{ label: includeAll ? "전체" : placeholder, value: includeAll ? allValue : "" }] : []),
     ...options,
-    ...(selectedOverride?.value === value ? [selectedOverride] : []),
+    ...(selectedOverride?.value === value && !options.some((option) => option.value === value) ? [selectedOverride] : []),
   ];
   if (value && !resolvedOptions.some((option) => option.value === value)) {
     resolvedOptions.push({ label: valueLabel || value, value });
@@ -232,6 +240,7 @@ function FieldControl({
       freeSolo={freeSolo}
       fullWidth
       inputValue={inputValue}
+      getOptionDisabled={(option) => Boolean(option.disabled)}
       getOptionLabel={(option) => typeof option === "string" ? option : option.label}
       isOptionEqualToValue={(option, selected) => typeof selected !== "string" && option.value === selected.value}
       loading={loading}

@@ -35,7 +35,6 @@ import { SearchPanel } from "@/components/common/SearchPanel";
 import { buildMenuTree, collectDescendantPageCodes, compareMenus, type MenuTreeNode } from "@/lib/permissions/menuPermissionTree";
 import { standardFieldSx } from "@/components/common/FormControls";
 import type { UserSearchParams } from "@/modules/system/user-management/api";
-import type { DepartmentRecord } from "@/modules/system/departments/api";
 import { MenuPermissionCard, type MenuPermissionRowLike } from "@/components/common/MenuPermissionCard";
 import type { SystemMenuRecord } from "@/modules/system/menus/api";
 import type { SystemRoleRecord } from "@/modules/system/roles/api";
@@ -76,11 +75,6 @@ const optionLabel = (options: Array<{ label: string; value: string }>, value: st
 const accountStatus = (user: AuthUserAccount) => ({
   color: user.useYn ? ("success" as const) : ("default" as const),
   label: user.useYn ? "활성" : "비활성",
-});
-
-const toDeptOption = (dept: DepartmentRecord) => ({
-  label: dept.deptName,
-  value: dept.deptCode,
 });
 
 const toRoleOption = (role: SystemRoleRecord) => ({
@@ -198,14 +192,14 @@ export function UserManagementPage() {
     [appliedKeyword, deptFilter, groupFilter, page, pageSize, useYnFilter],
   );
   const { departmentsQuery, menuQuery, rolesQuery, usersQuery } = useUserManagementQueries(tabQueryEnabled, queryCriteria, searchTick);
+  const { labelByValue: departmentLabels, options: activeDepartmentOptions } = departmentsQuery;
 
   const deptOptions = useMemo(
     () =>
-      (departmentsQuery.data ?? [])
+      activeDepartmentOptions
         .slice()
-        .sort((left, right) => left.deptName.localeCompare(right.deptName))
-        .map(toDeptOption),
-    [departmentsQuery.data],
+        .sort((left, right) => left.label.localeCompare(right.label)),
+    [activeDepartmentOptions],
   );
 
   const groupOptions = useMemo(
@@ -244,7 +238,7 @@ export function UserManagementPage() {
         flex: 1,
         align: "center",
         headerAlign: "center",
-        valueGetter: (_value, row) => optionLabel(deptOptions, row.deptCode),
+        valueGetter: (_value, row) => departmentLabels[row.deptCode] ?? row.deptCode,
       },
       {
         field: "groupCode",
@@ -282,7 +276,7 @@ export function UserManagementPage() {
         valueFormatter: (value) => formatValue(typeof value === "string" ? value : ""),
       },
     ],
-    [deptOptions, groupOptions],
+    [departmentLabels, groupOptions],
   );
 
   const selectedUser = useMemo(
@@ -656,7 +650,7 @@ export function UserManagementPage() {
                 </Box>
                 <Box sx={{ display: "flex", flexWrap: "wrap", gap: 1, justifyContent: "flex-end" }}>
                   <Chip icon={<SecurityOutlinedIcon />} label={selectedStatus.label} color={selectedStatus.color} />
-                  <Chip label={`부서 ${optionLabel(deptOptions, draftUser.deptCode)}`} variant="outlined" />
+                  <Chip label={`부서 ${departmentLabels[draftUser.deptCode] ?? draftUser.deptCode}`} variant="outlined" />
                   <Chip label={`그룹 ${optionLabel(groupOptions, draftUser.groupCode)}`} variant="outlined" />
                 </Box>
               </Box>
@@ -750,7 +744,7 @@ export function UserManagementPage() {
                             label="부서"
                             mode="select"
                             onChange={(value) => updateDraft("deptCode", value)}
-                            options={deptOptions}
+                            source={{ type: "department" }}
                             placeholderDisabled={false}
                             sx={standardFieldSx}
                             value={draftUser.deptCode}
