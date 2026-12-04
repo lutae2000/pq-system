@@ -103,7 +103,7 @@ class MenuPermissionAuthorizationFilterTest {
     }
 
     @Test
-    void letsAReaderReachTheTeamCommentDeleteUseCaseButKeepsOtherDeletesProtected() throws Exception {
+    void letsAReaderDeleteContactsAndReachCommentDeletionButKeepsContractDeletionProtected() throws Exception {
         MenuPermissionQueryUseCase permissions = mock(MenuPermissionQueryUseCase.class);
         when(permissions.findEffectivePermissions("stleekm")).thenReturn(List.of(new MenuPermissionResult(
                 "work-overlap-contracts", "계약 관리", null, "/work-overlap/contracts", "PAGE", 0,
@@ -122,8 +122,15 @@ class MenuPermissionAuthorizationFilterTest {
         FilterChain contacts = mock(FilterChain.class);
         var contactResponse = new MockHttpServletResponse();
         filter.doFilter(contactRequest, contactResponse, contacts);
-        verifyNoInteractions(contacts);
-        assertThat(contactResponse.getStatus()).isEqualTo(HttpStatus.FORBIDDEN.value());
+        verify(contacts).doFilter(contactRequest, contactResponse);
+
+        var contractRequest = request("DELETE", "/api/work-overlap-contracts/ABC");
+        contractRequest.addHeader(SecurityHeaders.PROGRAM_CODE, "work-overlap-contracts");
+        FilterChain contracts = mock(FilterChain.class);
+        var contractResponse = new MockHttpServletResponse();
+        filter.doFilter(contractRequest, contractResponse, contracts);
+        verifyNoInteractions(contracts);
+        assertThat(contractResponse.getStatus()).isEqualTo(HttpStatus.FORBIDDEN.value());
     }
 
     private static MenuPermissionAuthorizationFilter filter() {

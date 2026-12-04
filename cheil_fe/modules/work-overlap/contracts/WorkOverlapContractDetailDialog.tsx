@@ -461,10 +461,14 @@ function FieldAutocompleteEditCell({
   const selected =
     options.find((option) => option.value === field || option.label === field) ??
     (field ? { label: field, value: field } : null);
+  const fieldOptions = selected
+    ? [{ label: "선택 해제", value: "" }, ...options]
+    : options;
 
   return (
     <Autocomplete
       autoHighlight
+      disableClearable={selected !== null}
       disablePortal
       fullWidth
       getOptionKey={(option) => option.value}
@@ -472,11 +476,11 @@ function FieldAutocompleteEditCell({
       isOptionEqualToValue={(option, value) => option.value === value.value}
       onChange={(event, nextValue) => {
         void params.api.setEditCellValue(
-          { id: params.id, field: params.field, value: nextValue?.label ?? "" },
+          { id: params.id, field: params.field, value: nextValue?.value ? nextValue.label : "" },
           event,
         );
       }}
-      options={options}
+      options={fieldOptions}
       renderInput={(inputParams) => (
         <TextField
           {...inputParams}
@@ -1035,7 +1039,7 @@ export function WorkOverlapContractDetailDialog({
         editable: true,
         renderEditCell: (params) => <YmdEditCell {...params} />,
         headerAlign: "center",
-        width: 110,
+        width: 115,
         valueGetter: (_value, row) => formatDisplayDate(row.participationDate),
       },
       {
@@ -1045,7 +1049,7 @@ export function WorkOverlapContractDetailDialog({
         editable: true,
         renderEditCell: (params) => <YmdEditCell {...params} />,
         headerAlign: "center",
-        width: 110,
+        width: 115,
         valueGetter: (_value, row) => formatDisplayDate(row.participationEndDate),
       },
       {
@@ -1055,7 +1059,7 @@ export function WorkOverlapContractDetailDialog({
         editable: true,
         flex: 0.8,
         headerAlign: "center",
-        minWidth: 100,
+        minWidth: 120,
         valueGetter: (_value, row) => formatFieldLabel(row.field),
         renderCell: (params) => formatFieldLabel(params.row.field),
         renderEditCell: (params) => params.row.isNew
@@ -1716,14 +1720,14 @@ export function WorkOverlapContractDetailDialog({
                       }}
                     >
                       {([
-                        { group: "COMPANY", title: "우리회사" },
+                        { group: "COMPANY", title: "메인회사" },
                         { group: "JOINT_CONTRACTOR", title: "공동 도급사" },
                       ] as const).map(({ group, title }) => (
                         <WorkOverlapContractContactsGrid
                           canAdd={canManageNotes && canCreate}
-                          canDelete={canManageNotes && canDelete}
                           canEdit={canManageNotes && canUpdate}
                           contractNo={contractNo}
+                          deleteEnabled={canManageNotes}
                           enabled={notesEnabled}
                           group={group}
                           key={`${contractNo}:${group}`}

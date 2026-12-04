@@ -14,9 +14,9 @@ import { useWorkOverlapContractContacts, type WorkOverlapContactRow } from "../a
 
 type Props = {
   canAdd: boolean;
-  canDelete: boolean;
   canEdit: boolean;
   contractNo: string;
+  deleteEnabled: boolean;
   enabled: boolean;
   group: WorkOverlapContactGroup;
   title: string;
@@ -35,7 +35,7 @@ function contactChanged(next: WorkOverlapContactRow, previous: WorkOverlapContac
     next.name !== previous.name || next.phone !== previous.phone;
 }
 
-export function WorkOverlapContractContactsGrid({ canAdd, canDelete, canEdit, contractNo, enabled, group, title }: Props) {
+export function WorkOverlapContractContactsGrid({ canAdd, canEdit, contractNo, deleteEnabled, enabled, group, title }: Props) {
   const { showError } = useAppSnackbar();
   const apiRef = useGridApiRef();
   const [pageModel, setPageModel] = useState({ page: 0, pageSize: pageSizeOptions[0] });
@@ -43,7 +43,7 @@ export function WorkOverlapContractContactsGrid({ canAdd, canDelete, canEdit, co
   const [rowModes, setRowModes] = useState<GridRowModesModel>({});
   const [deleteTarget, setDeleteTarget] = useState<WorkOverlapContactRow | null>(null);
   const { contacts, save, remove } = useWorkOverlapContractContacts({
-    contractNo, group, enabled, canCreate: canAdd, canUpdate: canEdit, canDelete,
+    contractNo, group, enabled, canCreate: canAdd, canUpdate: canEdit, deleteEnabled,
     page: pageModel.page, size: pageModel.pageSize,
   });
   const editingId = Object.keys(rowModes).find((id) => rowModes[id].mode === GridRowModes.Edit);
@@ -60,7 +60,7 @@ export function WorkOverlapContractContactsGrid({ canAdd, canDelete, canEdit, co
       renderCell: ({ hasFocus, row }) => (
         <IconButton
           aria-label={row.name ? `${row.name} 담당자 삭제` : "담당자 삭제"}
-          disabled={!canDelete || editing || remove.isPending || row.id < 0 || contacts.isPlaceholderData}
+          disabled={!deleteEnabled || editing || remove.isPending || row.id < 0 || contacts.isPlaceholderData}
           onClick={() => setDeleteTarget(row)}
           size="small"
           tabIndex={hasFocus ? 0 : -1}
@@ -69,7 +69,7 @@ export function WorkOverlapContractContactsGrid({ canAdd, canDelete, canEdit, co
         </IconButton>
       ),
     },
-  ], [canDelete, contacts.isPlaceholderData, editing, remove.isPending]);
+  ], [contacts.isPlaceholderData, deleteEnabled, editing, remove.isPending]);
 
   const addContact = () => {
     const id = -1;

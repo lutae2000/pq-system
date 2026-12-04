@@ -7,7 +7,7 @@ import { GridRowEditStopReasons, GridRowModes, useGridApiRef, type GridColDef, t
 import { useMemo, useState } from "react";
 
 import { ConfirmDeleteDialog } from "@/components/common/ConfirmActionDialog";
-import { EnterpriseDataGrid } from "@/components/common/EnterpriseDataGrid";
+import { DEFAULT_GRID_PAGE_SIZE, EnterpriseDataGrid } from "@/components/common/EnterpriseDataGrid";
 import { useAuthSession } from "@/lib/auth/useAuthSession";
 import { useAppSnackbar } from "@/lib/providers/AppSnackbarProvider";
 import { useWorkOverlapContractTeamComments, type WorkOverlapTeamCommentRow } from "../application/useWorkOverlapContractNotes";
@@ -21,14 +21,14 @@ type Props = {
   enabled: boolean;
 };
 
-const pageSizeOptions = [5, 10, 20];
+const pageSizeOptions = [25, 50, DEFAULT_GRID_PAGE_SIZE];
 const dateTimeFormatter = new Intl.DateTimeFormat("sv-SE", {
   year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit",
   hourCycle: "h23", timeZone: "Asia/Seoul",
 });
 
 const commentColumns: GridColDef<WorkOverlapTeamCommentRow>[] = [
-  { field: "author", headerName: "담당자", editable: true, flex: 0.45, minWidth: 50 },
+  { field: "author", headerName: "담당자", flex: 0.45, minWidth: 50 },
   { field: "comment", headerName: "코멘트", editable: true, flex: 2.5, minWidth: 122 },
   {
     field: "commentedAt",
@@ -41,7 +41,7 @@ const commentColumns: GridColDef<WorkOverlapTeamCommentRow>[] = [
 ];
 
 function commentChanged(next: WorkOverlapTeamCommentRow, previous: WorkOverlapTeamCommentRow) {
-  return next.author !== previous.author || next.comment !== previous.comment;
+  return next.comment !== previous.comment;
 }
 
 export function WorkOverlapContractTeamCommentsGrid({ canAdd, canDelete, canEdit, contractNo, enabled }: Props) {
@@ -49,7 +49,7 @@ export function WorkOverlapContractTeamCommentsGrid({ canAdd, canDelete, canEdit
   const session = useAuthSession();
   const author = session?.userName?.trim() ?? "";
   const apiRef = useGridApiRef();
-  const [pageModel, setPageModel] = useState({ page: 0, pageSize: pageSizeOptions[0] });
+  const [pageModel, setPageModel] = useState({ page: 0, pageSize: DEFAULT_GRID_PAGE_SIZE });
   const [draft, setDraft] = useState<WorkOverlapTeamCommentRow | null>(null);
   const [rowModes, setRowModes] = useState<GridRowModesModel>({});
   const [deleteTarget, setDeleteTarget] = useState<WorkOverlapTeamCommentRow | null>(null);
@@ -85,7 +85,7 @@ export function WorkOverlapContractTeamCommentsGrid({ canAdd, canDelete, canEdit
     const id = -1;
     setDraft({ id, author, comment: "", commentedAt: new Date(), ownedByCurrentUser: false });
     setPageModel((current) => ({ ...current, page: 0 }));
-    setRowModes({ [id]: { mode: GridRowModes.Edit, fieldToFocus: author ? "comment" : "author" } });
+    setRowModes({ [id]: { mode: GridRowModes.Edit, fieldToFocus: "comment" } });
   };
   const finishEdit = (cancel: boolean) => {
     if (editingId === undefined) return;
@@ -109,7 +109,7 @@ export function WorkOverlapContractTeamCommentsGrid({ canAdd, canDelete, canEdit
       ) : (
         <Button
           aria-label="팀 코멘트 추가"
-          disabled={!canAdd || save.isPending || Boolean(draft)}
+          disabled={!canAdd || !author || save.isPending || Boolean(draft)}
           onClick={addComment}
           size="small"
           startIcon={<AddOutlinedIcon />}
@@ -142,7 +142,7 @@ export function WorkOverlapContractTeamCommentsGrid({ canAdd, canDelete, canEdit
           disableColumnSorting
           editMode="row"
           hideFooter={!contractNo}
-          isCellEditable={({ row }) => row.id < 0 ? canAdd : canEdit && !draft && !comments.isPlaceholderData}
+          isCellEditable={({ row }) => row.id < 0 ? canAdd : canEdit && row.ownedByCurrentUser && !draft && !comments.isPlaceholderData}
           isNewRow={(row) => row.id < 0}
           loading={comments.isFetching && !draft}
           localeText={{ noRowsLabel: comments.error?.message ?? (contractNo ? "등록된 코멘트가 없습니다." : "계약을 먼저 저장해 주세요.") }}

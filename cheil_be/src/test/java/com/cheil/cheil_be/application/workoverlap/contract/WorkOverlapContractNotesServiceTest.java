@@ -45,10 +45,22 @@ class WorkOverlapContractNotesServiceTest {
         var addedAt = Instant.parse("2026-12-02T23:30:00Z");
         var saved = new WorkOverlapTeamComment(4, input.author(), input.comment(), addedAt, "E100");
         when(repository.insertComment("ABC", input, addedAt, "E100")).thenReturn(Optional.of(saved));
+        when(repository.findCommentCreator("ABC", 4L)).thenReturn(Optional.of("E100"));
         when(repository.updateComment("ABC", 4L, input, "E100")).thenReturn(Optional.of(saved));
 
         assertThat(service.createComment("ABC", input, addedAt).commentedAt()).isEqualTo(addedAt);
         assertThat(service.updateComment("ABC", 4L, input).commentedAt()).isEqualTo(addedAt);
+    }
+
+    @Test
+    void rejectsUpdatesFromAnotherEmployee() {
+        var input = new WorkOverlapTeamComment.Input("담당자", "수정된 코멘트");
+        when(repository.findCommentCreator("ABC", 4L)).thenReturn(Optional.of("E200"));
+
+        assertThatThrownBy(() -> service.updateComment("ABC", 4L, input))
+                .isInstanceOfSatisfying(ApplicationException.class,
+                        exception -> assertThat(exception.errorType()).isEqualTo(ApplicationErrorType.FORBIDDEN));
+        verify(repository, never()).updateComment("ABC", 4L, input, "E100");
     }
 
     @Test

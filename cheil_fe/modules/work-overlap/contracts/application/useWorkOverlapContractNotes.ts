@@ -53,8 +53,8 @@ function toCommentRow(record: WorkOverlapTeamCommentRecord): WorkOverlapTeamComm
 }
 
 export function useWorkOverlapContractContacts({
-  contractNo, group, enabled, canCreate, canUpdate, canDelete, page, size,
-}: Options & { group: WorkOverlapContactGroup; canDelete: boolean }) {
+  contractNo, group, enabled, canCreate, canUpdate, deleteEnabled, page, size,
+}: Options & { group: WorkOverlapContactGroup; deleteEnabled: boolean }) {
   const client = useQueryClient();
   const available = enabled && Boolean(contractNo);
   const invalidate = () => client.invalidateQueries({ queryKey: workOverlapContractQueryKeys.contacts(contractNo, group) });
@@ -81,7 +81,7 @@ export function useWorkOverlapContractContacts({
   });
   const remove = useMutation({
     mutationFn: (id: number) => {
-      if (!available || !canDelete) throw new Error("담당자 정보를 삭제할 수 없습니다.");
+      if (!available || !deleteEnabled) throw new Error("담당자 정보를 삭제할 수 없습니다.");
       return deleteWorkOverlapContact(contractNo, group, id);
     },
     onSuccess: invalidate,
@@ -103,9 +103,10 @@ export function useWorkOverlapContractTeamComments({
     select: toCommentPage,
   });
   const save = useMutation({
-    mutationFn: ({ id, author, comment, commentedAt }: WorkOverlapTeamCommentRow) => {
+    mutationFn: ({ id, author, comment, commentedAt, ownedByCurrentUser }: WorkOverlapTeamCommentRow) => {
       const creating = id < 0;
       if (!available || !(creating ? canCreate : canUpdate)) throw new Error("팀 코멘트를 저장할 수 없습니다.");
+      if (!creating && !ownedByCurrentUser) throw new Error("본인이 작성한 팀 코멘트만 수정할 수 있습니다.");
       if (!author.trim() || !comment.trim()) throw new Error("담당자와 코멘트를 입력해 주세요.");
       const input = { author: author.trim(), comment: comment.trim() };
       return (creating

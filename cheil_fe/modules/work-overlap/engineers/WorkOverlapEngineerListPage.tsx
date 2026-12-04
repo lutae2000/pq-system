@@ -127,8 +127,6 @@ const formatDateText = (value: string | null | undefined) => {
   return `${key.slice(0, 4)}-${key.slice(4, 6)}-${key.slice(6, 8)}`;
 };
 
-const formatSignedDays = (days: number) => `${days.toLocaleString("ko-KR")}일`;
-
 const uniqueBy = <T,>(rows: T[], getKey: (row: T) => string) => {
   const seen = new Set<string>();
   const uniqueRows: T[] = [];
@@ -357,7 +355,7 @@ const buildContractColumns = (
     headerAlign: "center",
     renderCell: ({ row }: GridRenderCellParams<WorkOverlapEngineerContractRow>) => {
       const recognizedDays = getRecognizedDays(row, taskPeriodDays);
-      return recognizedDays === null ? "" : formatSignedDays(recognizedDays);
+      return recognizedDays === null ? "" : recognizedDays.toLocaleString("ko-KR");
     },
   },
   {

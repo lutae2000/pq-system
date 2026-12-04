@@ -18,7 +18,6 @@ import {
 import { useRouter } from "next/navigation";
 import { useEffect, useState, type FormEvent } from "react";
 
-import { standardFieldSx } from "@/components/common/FormControls";
 import { consumeAuthNotice, writeAuthSession } from "@/lib/auth/authSession";
 import { SignupDialog } from "@/modules/auth/SignupDialog";
 import { useLoginMutation } from "@/modules/auth/authMutations";
@@ -212,7 +211,6 @@ export function LoginPage() {
               size="small"
               type="text"
               value={loginId}
-              sx={standardFieldSx}
             />
             <TextField
               autoComplete="current-password"
@@ -228,7 +226,6 @@ export function LoginPage() {
               size="small"
               type={showPassword ? "text" : "password"}
               value={userPassword}
-              sx={standardFieldSx}
               slotProps={{
                 input: {
                   endAdornment: (

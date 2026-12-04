@@ -63,7 +63,7 @@ public class WorkOverlapContractNotesController {
 
     @DeleteMapping("/contacts/{group}/{id}")
     public ResponseEntity<Void> deleteContact(@PathVariable String contractNo, @PathVariable WorkOverlapContact.Group group, @PathVariable long id) {
-        permissions.requireForPath(MENU_PATH, MenuPermissionAction.DELETE);
+        permissions.requireForPath(MENU_PATH, MenuPermissionAction.READ);
         useCase.deleteContact(contractNo, group, id);
         return ResponseEntity.noContent().build();
     }

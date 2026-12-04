@@ -50,6 +50,7 @@ public class MenuPermissionAuthorizationFilter extends OncePerRequestFilter {
     private static final String FORBIDDEN_MESSAGE = "해당 메뉴에 대한 권한이 없습니다.";
     private static final String PASSWORD_CHANGE_PATH = "/auth/password";
     private static final String TEAM_COMMENT_PATH = "/work-overlap-contracts/*/team-comments/*";
+    private static final String CONTRACT_CONTACT_PATH = "/work-overlap-contracts/*/contacts/*/*";
 
     private final MenuPermissionQueryUseCase menuPermissionQueryUseCase;
     private final AppSecurityProperties appSecurityProperties;
@@ -93,10 +94,10 @@ public class MenuPermissionAuthorizationFilter extends OncePerRequestFilter {
                 .orElse(null)
                 : null;
 
-        // 코멘트 삭제는 조회 권한을 먼저 확인하고 컨트롤러와 유스케이스에서 삭제 권한 또는 작성자 여부를 확인한다.
-        boolean teamCommentDelete = HttpMethod.DELETE.matches(request.getMethod())
-                && isConfiguredPath(java.util.List.of(TEAM_COMMENT_PATH), path);
-        String permissionMethod = teamCommentDelete ? HttpMethod.GET.name() : request.getMethod();
+        // 담당자와 팀 코멘트 삭제는 조회 권한을 검사한다. 코멘트 삭제는 유스케이스에서도 확인한다.
+        boolean contractNoteDelete = HttpMethod.DELETE.matches(request.getMethod())
+                && isConfiguredPath(java.util.List.of(TEAM_COMMENT_PATH, CONTRACT_CONTACT_PATH), path);
+        String permissionMethod = contractNoteDelete ? HttpMethod.GET.name() : request.getMethod();
         if (permission == null || !permission.useYn() || !hasPermission(permission, permissionMethod)) {
             // 메뉴가 없거나 비활성화되었거나 HTTP method에 해당하는 권한이 없으면
             // 리소스 핸들러에 진입시키지 않고 즉시 403을 반환한다.

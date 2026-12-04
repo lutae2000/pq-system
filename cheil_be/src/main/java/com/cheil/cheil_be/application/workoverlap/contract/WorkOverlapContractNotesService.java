@@ -79,9 +79,16 @@ public class WorkOverlapContractNotesService implements WorkOverlapContractNotes
     @Override
     @Transactional
     public WorkOverlapTeamComment.View updateComment(String contractNo, long id, WorkOverlapTeamComment.Input input) {
-        return repository.updateComment(contractNumber(contractNo), requiredPositive(id, "코멘트 번호"),
-                        normalize(input), currentActor.currentActor())
-                .map(comment -> toView(comment, authenticatedAccount.authenticatedEmployeeNo().orElse(null)))
+        String contract = contractNumber(contractNo);
+        long commentId = requiredPositive(id, "코멘트 번호");
+        String employeeNo = authenticatedAccount.authenticatedEmployeeNo()
+                .orElseThrow(() -> forbidden("본인이 작성한 팀 코멘트만 수정할 수 있습니다."));
+        String creator = repository.findCommentCreator(contract, commentId).orElseThrow(() -> notFound(COMMENT_NOT_FOUND));
+        if (!employeeNo.equals(creator)) {
+            throw forbidden("본인이 작성한 팀 코멘트만 수정할 수 있습니다.");
+        }
+        return repository.updateComment(contract, commentId, normalize(input), currentActor.currentActor())
+                .map(comment -> toView(comment, employeeNo))
                 .orElseThrow(() -> notFound(COMMENT_NOT_FOUND));
     }
 
