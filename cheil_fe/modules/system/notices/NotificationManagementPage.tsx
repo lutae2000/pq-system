@@ -33,7 +33,6 @@ import { PageHeader } from "@/components/common/PageHeader";
 import { ConfirmActionDialog } from "@/components/common/ConfirmActionDialog";
 import { ConfirmDeleteDialog } from "@/components/common/ConfirmActionDialog";
 import { SearchPanel } from "@/components/common/SearchPanel";
-import { CheckboxSelectInput } from "@/components/common/CheckboxSelectInput";
 import { parseDateInput } from "@/modules/common/formatters";
 import { useCommonCodeLevel2Options } from "@/modules/common/reference/useReferenceOptions";
 import { useCurrentMenuPermission } from "@/lib/permissions/useCurrentMenuPermission";
@@ -105,8 +104,7 @@ export function NotificationManagementPage() {
   const [titleFilter, setTitleFilter] = useState("");
   const [importantFilter, setImportantFilter] = useState("");
   const [activeFilter, setActiveFilter] = useState("");
-  const [typeFilter, setTypeFilter] = useState<string[]>(["SY"]);
-  const [appliedFilters, setAppliedFilters] = useState({ title: "", important: "", active: "", types: ["SY"] as string[] });
+  const [appliedFilters, setAppliedFilters] = useState({ title: "", important: "", active: "" });
 
   const records = useMemo(() => noticesQuery.data ?? EMPTY_NOTICES, [noticesQuery.data]);
   const effectiveSelectedId = selectedId || records[0]?.id || "";
@@ -118,8 +116,7 @@ export function NotificationManagementPage() {
   const filteredRecords = useMemo(() => records.filter((record) =>
     record.title.toLocaleLowerCase().includes(appliedFilters.title.trim().toLocaleLowerCase()) &&
     (!appliedFilters.important || String(record.important) === (appliedFilters.important === "Y" ? "true" : "false")) &&
-    (!appliedFilters.active || String(record.active) === (appliedFilters.active === "Y" ? "true" : "false")) &&
-    appliedFilters.types.includes(record.type || "SY"),
+    (!appliedFilters.active || String(record.active) === (appliedFilters.active === "Y" ? "true" : "false")),
   ), [records, appliedFilters]);
   const isExistingDraft = Boolean(draft && records.some((record) => record.id === draft.id));
   const canSaveCurrent = Boolean(draft) && (isExistingDraft ? canUpdate : canCreate);
@@ -232,10 +229,9 @@ export function NotificationManagementPage() {
         keywordLabel="공지 제목"
         keywordPlaceholder="공지 제목을 입력하세요."
         onKeywordChange={setTitleFilter}
-        onSearch={(keyword) => setAppliedFilters({ title: keyword, important: importantFilter, active: activeFilter, types: typeFilter })}
-        onReset={() => { setTitleFilter(""); setImportantFilter(""); setActiveFilter(""); setTypeFilter(["SY"]); setAppliedFilters({ title: "", important: "", active: "", types: ["SY"] }); }}
+        onSearch={(keyword) => setAppliedFilters({ title: keyword, important: importantFilter, active: activeFilter })}
+        onReset={() => { setTitleFilter(""); setImportantFilter(""); setActiveFilter(""); setAppliedFilters({ title: "", important: "", active: "" }); }}
       >
-        <CheckboxSelectInput label="구분" labelPlacement="inside" name="noticeTypes" options={noticeTypeOptions.options} value={typeFilter} onChange={(_name, value) => setTypeFilter(value)} />
         <TextField select label="중요 여부" size="small" sx={standardFieldSx} value={importantFilter} onChange={(event) => setImportantFilter(event.target.value)}>
           <MenuItem value="">전체</MenuItem><MenuItem value="Y">중요</MenuItem><MenuItem value="N">일반</MenuItem>
         </TextField>
@@ -311,7 +307,7 @@ export function NotificationManagementPage() {
             <Box sx={{ display: "flex", alignItems: "center", gap: 1 }}>
               <CampaignOutlinedIcon color="primary" />
               <Typography sx={{ fontWeight: 800 }} variant="h6">
-                공지사항 편집
+                공지사항
               </Typography>
             </Box>
           </Box>
@@ -319,10 +315,10 @@ export function NotificationManagementPage() {
         <DialogContent dividers sx={{ p: 2.5 }}>
           {draft ? (
             <Grid container spacing={1.5}>
-              <Grid size={{ xs: 12 }}>
+              <Grid size={{ xs: 12, sm: 1.5 }}>
                 <TextField fullWidth label="구분" size="small" value={noticeTypeOptions.labelByValue[draft.type] ?? draft.type} disabled />
               </Grid>
-              <Grid size={{ xs: 12 }}>
+              <Grid size={{ xs: 12, sm: 10.5 }}>
                 <TextField
                   fullWidth
                   label="공지 제목"

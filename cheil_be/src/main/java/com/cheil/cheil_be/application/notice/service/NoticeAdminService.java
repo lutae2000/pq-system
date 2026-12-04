@@ -42,7 +42,9 @@ public class NoticeAdminService implements NoticeAdminUseCase {
                 .toList();
 
         if (scope == NoticeListScope.ADMIN) {
-            return notices;
+            return notices.stream()
+                    .filter(notice -> "SY".equalsIgnoreCase(StringValues.normalize(notice.getType())))
+                    .toList();
         }
 
         LocalDateTime now = LocalDateTime.ofInstant(clock.instant(), SEOUL_ZONE);

@@ -490,7 +490,8 @@ export function WorkOverlapEngineerListPage() {
   const { canRead } = useCurrentMenuPermission();
   const [filters, setFilters] = useState(DEFAULT_FILTERS);
   const [appliedFilters, setAppliedFilters] = useState(DEFAULT_FILTERS);
-  const [selectedEngineerId, setSelectedEngineerId] = useState("");
+  const [activeEngineer, setActiveEngineer] = useState<WorkOverlapEngineerRow | null>(null);
+  const selectedEngineerId = activeEngineer?.engineerId ?? "";
   const [engineerListWidth, setEngineerListWidth] = useState(ENGINEER_LIST_DEFAULT_WIDTH);
   const [engineerListCollapsed, setEngineerListCollapsed] = useState(false);
   const [contractDetailRecord, setContractDetailRecord] = useState<WorkOverlapEngineerContractRow | null>(null);
@@ -549,12 +550,8 @@ export function WorkOverlapEngineerListPage() {
     [specialtyFieldReferencesQuery.labelByValue],
   );
   const selectedEngineer = useMemo(() => {
-    if (!selectedEngineerId) {
-      return null;
-    }
-
-    return engineers.find((engineer) => engineer.engineerId === selectedEngineerId) ?? selectedEngineerRows.get(selectedEngineerId) ?? null;
-  }, [engineers, selectedEngineerId, selectedEngineerRows]);
+    return engineers.find((engineer) => engineer.engineerId === selectedEngineerId) ?? activeEngineer;
+  }, [activeEngineer, engineers, selectedEngineerId]);
 
   const jobFieldOptions = useMemo<CodeOption[]>(() => jobFieldReferencesQuery.options, [jobFieldReferencesQuery.options]);
   const specialtyFieldOptions = useMemo<CodeOption[]>(
@@ -586,46 +583,20 @@ export function WorkOverlapEngineerListPage() {
     () => (showSelectedEngineersOnly ? Array.from(selectedEngineerRows.values()).filter((row) => selectedEngineerIds.has(row.engineerId)) : filteredEngineers),
     [filteredEngineers, selectedEngineerIds, selectedEngineerRows, showSelectedEngineersOnly],
   );
-  const selectedEngineerIdForQuery = selectedEngineer?.engineerId ?? "";
-
   useEffect(() => {
-    if (!engineerProfilesQuery.isSuccess || engineerProfilesQuery.isFetching || filteredEngineers.length !== 1) {
+    if (!showSelectedEngineersOnly && (!engineerProfilesQuery.isSuccess || engineerProfilesQuery.isFetching)) {
       return;
     }
 
-    const onlyEngineer = filteredEngineers[0];
-    if (selectedEngineerId === onlyEngineer.engineerId) {
+    const nextEngineer = !showSelectedEngineersOnly && visibleEngineers.length === 1
+      ? visibleEngineers[0]
+      : visibleEngineers.find((engineer) => engineer.engineerId === selectedEngineerId) ?? null;
+    if ((nextEngineer?.engineerId ?? "") === selectedEngineerId) {
       return;
     }
 
     const timeoutId = window.setTimeout(() => {
-      setSelectedEngineerId(onlyEngineer.engineerId);
-      setSelectedContractIds(new Set());
-      setContractPaginationModel((current) => (current.page === 0 ? current : { ...current, page: 0 }));
-    }, 0);
-
-    return () => window.clearTimeout(timeoutId);
-  }, [
-    engineerProfilesQuery.isFetching,
-    engineerProfilesQuery.isSuccess,
-    filteredEngineers,
-    selectedEngineerId,
-  ]);
-
-  useEffect(() => {
-    if (!engineerProfilesQuery.isSuccess || engineerProfilesQuery.isFetching || !selectedEngineerId) {
-      return;
-    }
-
-    const selectedEngineerIsVisible = showSelectedEngineersOnly
-      ? selectedEngineerIds.has(selectedEngineerId)
-      : engineers.some((engineer) => engineer.engineerId === selectedEngineerId);
-    if (selectedEngineerIsVisible) {
-      return;
-    }
-
-    const timeoutId = window.setTimeout(() => {
-      setSelectedEngineerId("");
+      setActiveEngineer(nextEngineer);
       setSelectedContractIds(new Set());
       setDeselectedContractIds(new Set());
       setContractPaginationModel((current) => (current.page === 0 ? current : { ...current, page: 0 }));
@@ -635,15 +606,10 @@ export function WorkOverlapEngineerListPage() {
   }, [
     engineerProfilesQuery.isFetching,
     engineerProfilesQuery.isSuccess,
-    engineers,
     selectedEngineerId,
-    selectedEngineerIds,
     showSelectedEngineersOnly,
+    visibleEngineers,
   ]);
-
-  const selectedEngineerRowId = visibleEngineers.some((row) => row.engineerId === selectedEngineerIdForQuery)
-    ? selectedEngineerIdForQuery
-    : "";
 
   const selectedEngineerSelectionModel = useMemo<GridRowSelectionModel>(
     () => ({ ids: new Set<GridRowId>(selectedEngineerIds), type: "include" }),
@@ -657,11 +623,11 @@ export function WorkOverlapEngineerListPage() {
           ({
             ...contract,
             recognizedDays: "",
-            selectedEngineerId: selectedEngineerIdForQuery,
+            selectedEngineerId,
             selectedEngineerName: selectedEngineer?.name ?? "",
           }) satisfies WorkOverlapEngineerContractRow,
       ),
-    [contractsQuery.data?.content, selectedEngineer?.name, selectedEngineerIdForQuery],
+    [contractsQuery.data?.content, selectedEngineer?.name, selectedEngineerId],
   );
   const selectedContractsUnique = useMemo(() => uniqueBy(selectedContracts, (row) => row.contractNo), [selectedContracts]);
   const selectedContractDefaultIds = useMemo(
@@ -727,7 +693,7 @@ export function WorkOverlapEngineerListPage() {
   const handleReset = () => {
     setFilters(DEFAULT_FILTERS);
     setAppliedFilters(DEFAULT_FILTERS);
-    setSelectedEngineerId("");
+    setActiveEngineer(null);
     setSelectedEngineerIds(new Set());
     setSelectedEngineerRows(new Map());
     setSelectedContractIds(new Set());
@@ -743,8 +709,11 @@ export function WorkOverlapEngineerListPage() {
     setContractPaginationModel((current) => ({ ...current, page: 0 }));
   };
 
-  const handleSelectEngineer = (id: string) => {
-    setSelectedEngineerId(id);
+  const handleSelectEngineer = (engineer: WorkOverlapEngineerRow) => {
+    if (engineer.engineerId === selectedEngineerId) {
+      return;
+    }
+    setActiveEngineer(engineer);
     setSelectedContractIds(new Set());
     setDeselectedContractIds(new Set());
     setContractPaginationModel((current) => ({ ...current, page: 0 }));
@@ -1006,11 +975,13 @@ export function WorkOverlapEngineerListPage() {
                     <EnterpriseDataGrid<WorkOverlapEngineerRow>
                       checkboxSelection
                       columns={engineerColumns}
+                      disableRowSelectionExcludeModel
                       enableRowClickCheckboxSelection={!showSelectedEngineersOnly}
                       getRowId={(row) => row.engineerId}
-                      getRowClassName={(params) => (params.row.engineerId === selectedEngineerRowId ? "Mui-selected" : "")}
+                      getRowClassName={(params) => (params.row.engineerId === selectedEngineerId ? "Mui-selected" : "")}
+                      keepNonExistentRowsSelected
                       loading={engineerProfilesQuery.isLoading || engineerProfilesQuery.isFetching}
-                      onRowClick={(params) => handleSelectEngineer(params.row.engineerId)}
+                      onRowClick={(params) => handleSelectEngineer(params.row)}
                       onPaginationModelChange={(model) => setEngineerPaginationModel(model)}
                       onRowSelectionModelChange={handleEngineerSelectionModelChange}
                       paginationModel={engineerPaginationModel}
@@ -1103,7 +1074,7 @@ export function WorkOverlapEngineerListPage() {
                   <Alert severity="info">조회된 기술인이 없습니다.</Alert>
                 ) : contractsQuery.isError ? (
                   <Alert severity="error">참여 계약 현황을 불러오지 못했습니다.</Alert>
-                ) : selectedContracts.length === 0 ? (
+                ) : !contractsQuery.isFetching && selectedContracts.length === 0 ? (
                   <Alert severity="info">선택한 기술인과 연결된 참여 계약이 없습니다.</Alert>
                 ) : (
                   <Box sx={{ flex: 1, minHeight: 0, pb: 0.75 }}>

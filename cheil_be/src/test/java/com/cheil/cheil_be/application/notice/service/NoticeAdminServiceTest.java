@@ -80,7 +80,7 @@ class NoticeAdminServiceTest {
     }
 
     @Test
-    void findAllForAdminReturnsAllNoticesSortedByPublishAtDesc() {
+    void findAllForAdminReturnsOnlySystemNoticesSortedByPublishAtDesc() {
         repository.put(new Notice(
                 true,
                 "older",
@@ -91,7 +91,7 @@ class NoticeAdminServiceTest {
                 "2026-06-18 09:00",
                 "older",
                 null,
-                "system"
+                "SY"
         ));
         repository.put(new Notice(
                 true,
@@ -102,6 +102,30 @@ class NoticeAdminServiceTest {
                 true,
                 "2026-06-18 10:00",
                 "newer",
+                null,
+                "SY"
+        ));
+        repository.put(new Notice(
+                true,
+                "other notice type",
+                "2026-06-18 23:59",
+                "2026-06-18 00:00",
+                "OTHER",
+                true,
+                "2026-06-18 11:00",
+                "other notice type",
+                null,
+                "BC"
+        ));
+        repository.put(new Notice(
+                true,
+                "legacy system label",
+                "2026-06-18 23:59",
+                "2026-06-18 00:00",
+                "LEGACY",
+                true,
+                "2026-06-18 12:00",
+                "legacy system label",
                 null,
                 "system"
         ));

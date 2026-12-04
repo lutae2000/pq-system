@@ -1,4 +1,4 @@
-import { keepPreviousData, useQuery } from "@tanstack/react-query";
+import { useQuery } from "@tanstack/react-query";
 
 import { useTabActivity } from "@/components/layout/TabActivityContext";
 import { useCommonCodeLevel3Options } from "@/modules/common/reference/useReferenceOptions";
@@ -83,7 +83,10 @@ export function useWorkOverlapEngineerListQueries({
           })
         : Promise.resolve(EMPTY_CONTRACTS),
     enabled: queryEnabled && contractsEnabled && Boolean(selectedEngineerId),
-    placeholderData: keepPreviousData,
+    placeholderData: (previousData, previousQuery) => {
+      const previousFilters = previousQuery?.queryKey[3];
+      return previousFilters?.engineerId === selectedEngineerId ? previousData : undefined;
+    },
   });
 
   return {
