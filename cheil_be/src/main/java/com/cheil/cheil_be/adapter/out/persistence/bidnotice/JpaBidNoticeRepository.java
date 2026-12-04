@@ -54,12 +54,14 @@ public class JpaBidNoticeRepository implements BidNoticeRepository {
         QClientEntity client = new QClientEntity("client");
         BooleanBuilder predicate = toPredicate(condition, client);
         QDepartmentEntity department = new QDepartmentEntity("department");
-        // EXISTS preserves one row per notice when several engineer settings match.
+        // EXISTS preserves one row per notice even when several engineers match.
         BooleanExpression workedByCurrentUser = StringUtils.hasText(employeeNo)
                 ? Expressions.booleanTemplate("""
-                        cast(sql('exists (select 1 from pq_engineer_document_value_settings s
-                            where s.bid_seq = ? and (s.created_id = ? or s.last_changed_id = ?))',
-                            {0}, {1}, {1}) as Boolean)
+                        cast(sql('(exists (select 1 from pq_engineer_document_value_settings s
+                            where s.bid_seq = ? and (s.created_id = ? or s.last_changed_id = ?))
+                            or exists (select 1 from pq_find_engr_info f
+                            where f.bid_seq = ? and f.work_duty_id = ?))',
+                            {0}, {1}, {1}, {0}, {1}) as Boolean)
                         """, bidNoticeEntity.bidSeq, Expressions.constant(employeeNo))
                 : Expressions.FALSE;
         var query = queryFactory

@@ -63,10 +63,13 @@ class JpaBidNoticeRepositoryTest {
         verify(entityManager).createQuery(queryText.capture());
         assertThat(queryText.getValue())
                 .contains("exists (select 1 from pq_engineer_document_value_settings",
-                        "s.created_id = ? or s.last_changed_id = ?")
+                        "s.created_id = ? or s.last_changed_id = ?",
+                        "or exists (select 1 from pq_find_engr_info f",
+                        "f.bid_seq = ? and f.work_duty_id = ?")
                 .contains("order by case when length(trim(bidNoticeEntity.pqSubmitDate)) = 12",
                         "pg_input_is_valid", "end asc nulls last, bidNoticeEntity.bidSeq desc");
         verify(query).setMaxResults(5);
+        verify(query).setParameter(1, "EMP-1");
     }
 
     @ParameterizedTest
