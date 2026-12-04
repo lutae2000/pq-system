@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
+import static org.mockito.Mockito.when;
 
 import java.time.Clock;
 import java.time.Duration;
@@ -18,6 +19,8 @@ import org.springframework.mock.web.MockHttpServletRequest;
 import org.springframework.mock.web.MockHttpServletResponse;
 
 import com.cheil.cheil_be.application.userauth.port.in.MenuPermissionQueryUseCase;
+import com.cheil.cheil_be.application.userauth.port.in.MenuPermissionResult;
+import com.cheil.cheil_be.common.security.SecurityHeaders;
 import tools.jackson.databind.ObjectMapper;
 
 class MenuPermissionAuthorizationFilterTest {
@@ -97,6 +100,30 @@ class MenuPermissionAuthorizationFilterTest {
 
         assertThat(response.getStatus()).isEqualTo(HttpStatus.FORBIDDEN.value());
         verifyNoInteractions(chain);
+    }
+
+    @Test
+    void letsAReaderReachTheTeamCommentDeleteUseCaseButKeepsOtherDeletesProtected() throws Exception {
+        MenuPermissionQueryUseCase permissions = mock(MenuPermissionQueryUseCase.class);
+        when(permissions.findEffectivePermissions("stleekm")).thenReturn(List.of(new MenuPermissionResult(
+                "work-overlap-contracts", "계약 관리", null, "/work-overlap/contracts", "PAGE", 0,
+                true, true, true, false, false, false)));
+        var filter = new MenuPermissionAuthorizationFilter(permissions, PROPERTIES, new ObjectMapper(), Clock.systemUTC());
+        var commentRequest = request("DELETE", "/api/work-overlap-contracts/ABC/team-comments/7");
+        commentRequest.addHeader(SecurityHeaders.PROGRAM_CODE, "work-overlap-contracts");
+        var contactRequest = request("DELETE", "/api/work-overlap-contracts/ABC/contacts/COMPANY/7");
+        contactRequest.addHeader(SecurityHeaders.PROGRAM_CODE, "work-overlap-contracts");
+
+        FilterChain comments = mock(FilterChain.class);
+        var commentResponse = new MockHttpServletResponse();
+        filter.doFilter(commentRequest, commentResponse, comments);
+        verify(comments).doFilter(commentRequest, commentResponse);
+
+        FilterChain contacts = mock(FilterChain.class);
+        var contactResponse = new MockHttpServletResponse();
+        filter.doFilter(contactRequest, contactResponse, contacts);
+        verifyNoInteractions(contacts);
+        assertThat(contactResponse.getStatus()).isEqualTo(HttpStatus.FORBIDDEN.value());
     }
 
     private static MenuPermissionAuthorizationFilter filter() {

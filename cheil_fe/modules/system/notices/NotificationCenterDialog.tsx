@@ -2,6 +2,7 @@
 
 import CloseRoundedIcon from "@mui/icons-material/CloseRounded";
 import DeleteOutlineRoundedIcon from "@mui/icons-material/DeleteOutlineRounded";
+import InfoOutlinedIcon from "@mui/icons-material/InfoOutlined";
 import NotificationsActiveRoundedIcon from "@mui/icons-material/NotificationsActiveRounded";
 import { Box, Dialog, DialogContent, IconButton, Stack, Tooltip, Typography } from "@mui/material";
 
@@ -14,12 +15,13 @@ type NotificationCenterDialogProps = {
   onNoticeClick: (notice: NoticeRecord) => void;
   open: boolean;
   readNoticeIds: ReadonlySet<string>;
+  retentionDays: number;
   hiddenNoticeIds: ReadonlySet<string>;
 };
 
 const formatDateTime = (value: string) => value.replace("T", " ").slice(0, 16);
 
-export function NotificationCenterDialog({ notices, onClose, onNoticeClick, onNoticeDismiss, open, readNoticeIds, hiddenNoticeIds }: NotificationCenterDialogProps) {
+export function NotificationCenterDialog({ notices, onClose, onNoticeClick, onNoticeDismiss, open, readNoticeIds, retentionDays, hiddenNoticeIds }: NotificationCenterDialogProps) {
   const sortedNotices = notices
     .filter((notice) => !hiddenNoticeIds.has(notice.id))
     .sort((left, right) => right.publishAt.localeCompare(left.publishAt));
@@ -32,6 +34,21 @@ export function NotificationCenterDialog({ notices, onClose, onNoticeClick, onNo
             <NotificationsActiveRoundedIcon fontSize="small" />
           </Box>
           <Typography sx={{ fontSize: 17, fontWeight: 800 }}>알림사항</Typography>
+          <Tooltip
+            arrow
+            describeChild
+            title={`수신 설정이 켜진 업무 알림은 최근 ${retentionDays}일 이내 건만 표시됩니다`}
+          >
+            <Box
+              aria-label="알림 표시 기간 안내"
+              component="span"
+              role="img"
+              tabIndex={0}
+              sx={{ display: "inline-flex", borderRadius: 1, p: 0.25, "&:focus-visible": { outline: "2px solid currentColor" } }}
+            >
+              <InfoOutlinedIcon fontSize="small" />
+            </Box>
+          </Tooltip>
         </Stack>
         <IconButton aria-label="알림사항 닫기" onClick={onClose} size="small" sx={{ color: "inherit" }}>
           <CloseRoundedIcon />

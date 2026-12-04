@@ -23,7 +23,8 @@ const drawerWidth = 280;
 const noticeDismissKey = "system-notice-dismiss-date";
 const noticeHiddenKey = "system-notice-read";
 const noticeReadKey = "system-notice-viewed";
-const notificationRetentionMs = 14 * 24 * 60 * 60 * 1000;
+const notificationRetentionDays = 14;
+const notificationRetentionMs = notificationRetentionDays * 24 * 60 * 60 * 1000;
 const hasTargetPath = (notice: { targetPath?: string | null }) => Boolean(notice.targetPath?.trim());
 const getNotificationMenuPath = (targetPath: string) => targetPath.split(/[?#]/, 1)[0];
 const resolveNoticeTargetPath = (notice: { content: string; targetPath?: string | null }) => {
@@ -315,6 +316,7 @@ export function AppShell({ children }: { children: ReactNode }) {
           }}
           open={notificationOpen}
           readNoticeIds={readNoticeIds}
+          retentionDays={notificationRetentionDays}
           hiddenNoticeIds={hiddenNoticeIds}
         />
       ) : null}

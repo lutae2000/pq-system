@@ -58,6 +58,7 @@ import { AutoCompleteField } from "@/components/common/AutoCompleteField";
 import { EnterpriseDataGrid } from "@/components/common/EnterpriseDataGrid";
 import { FileActionCard } from "@/components/common/FileActionCard";
 import { standardFieldSx } from "@/components/common/FormControls";
+import { useTabQueryEnabled } from "@/components/layout/TabActivityContext";
 import { useAppSnackbar } from "@/lib/providers/AppSnackbarProvider";
 import { useCurrentMenuPermission } from "@/lib/permissions/useCurrentMenuPermission";
 import { todayLocalDate, toCompactDate } from "@/modules/common/formatters";
@@ -76,7 +77,10 @@ import {
 import { normalizeDateValue, toEngineerRequest, toInlineEngineerUpdate } from "@/modules/work-overlap/contracts/application/mapper";
 import { useWorkOverlapContractDetailMutations } from "@/modules/work-overlap/contracts/application/useWorkOverlapContractDetailMutations";
 import { useWorkOverlapContractDetailQueries } from "@/modules/work-overlap/contracts/application/useWorkOverlapContractDetailQueries";
+import { WorkOverlapContractContactsGrid } from "@/modules/work-overlap/contracts/presentation/WorkOverlapContractContactsGrid";
+import { WorkOverlapContractDetailSection as Section } from "@/modules/work-overlap/contracts/presentation/WorkOverlapContractDetailSection";
 import { WorkOverlapContractStatusChip } from "@/modules/work-overlap/contracts/presentation/WorkOverlapContractStatusChip";
+import { WorkOverlapContractTeamCommentsGrid } from "@/modules/work-overlap/contracts/presentation/WorkOverlapContractTeamCommentsGrid";
 import {
   WorkOverlapContractEngineerChangeDialog,
   type EngineerChangeDraft,
@@ -275,7 +279,8 @@ const historyColumnGroups: GridColumnGroupingModel = [
   },
 ];
 
-const periodHistoryGridMinHeight = 290;
+const periodHistoryGridMinHeight = 208;
+const remainingDaysFieldWidth = 120;
 const engineerGridHeight = 360;
 const newSuspensionRowId = -1;
 const emptySuspension = { stopStartDate: "", stopEndDate: "", restartDate: "" };
@@ -485,56 +490,6 @@ function FieldAutocompleteEditCell({
   );
 }
 
-const Section = ({
-  title,
-  children,
-  action,
-  dense = false,
-}: {
-  action?: ReactNode;
-  children: ReactNode;
-  dense?: boolean;
-  title: string;
-}) => (
-  <Box
-    sx={{
-      backgroundColor: "background.paper",
-      border: "1px solid",
-      borderColor: "divider",
-      borderRadius: 1.5,
-      display: "grid",
-      gap: dense ? 0.75 : 1.25,
-      height: "100%",
-      gridTemplateRows: "auto minmax(0, 1fr)",
-      minWidth: 0,
-      overflow: "hidden",
-      p: dense ? 1 : 1.5,
-    }}
-  >
-    <Box
-      sx={{
-        alignItems: "center",
-        borderLeft: "4px solid",
-        borderColor: "primary.main",
-        display: "flex",
-        gap: 1,
-        justifyContent: "space-between",
-        minHeight: dense ? 24 : 28,
-        pl: 1,
-      }}
-    >
-      <Typography
-        sx={{ color: "text.primary", flexShrink: 0, fontSize: 13, fontWeight: 800 }}
-        variant="subtitle2"
-      >
-        {title}
-      </Typography>
-      {action}
-    </Box>
-    {children}
-  </Box>
-);
-
 const DetailRow = ({
   alignItems = "stretch",
   desktopColumns = "minmax(0, 1fr) minmax(380px, 0.84fr)",
@@ -633,6 +588,8 @@ export function WorkOverlapContractDetailDialog({
   >(null);
   const isEdit = Boolean(draft.contractNo);
   const contractNo = draft.contractNo;
+  const notesEnabled = useTabQueryEnabled(open && canRead);
+  const canManageNotes = notesEnabled && Boolean(contractNo) && !saving;
   const selectedDepartment = useMemo(
     () =>
       departmentOptions.find(
@@ -1180,90 +1137,39 @@ export function WorkOverlapContractDetailDialog({
     !changeDraft.afterEngineer;
 
   const evidenceContent = (
-    <Section title="증빙 정보">
-      <Box
-                      sx={{
-                        alignContent: "start",
-                        display: "grid",
-                        gap: 1,
-                        gridTemplateColumns: "1fr",
-                        minWidth: 0,
-                      }}
-                    >
-                      <Box
-                        sx={{
-                          display: "flex",
-                          alignItems: "center",
-                          minHeight: 40,
-                        }}
-                      >
-                        <FormControlLabel
-                          control={
-                            <Switch
-                              checked={draft.performanceCertification}
-                              onChange={(_event, checked) =>
-                                updateField(
-                                  "performanceCertification",
-                                  checked,
-                                )
-                              }
-                              size="small"
-                            />
-                          }
-                          label="실적증명"
-                          sx={{ m: 0, width: "100%" }}
-                        />
-                      </Box>
-                      <Box
-                        sx={{
-                          display: "flex",
-                          alignItems: "center",
-                          minHeight: 40,
-                        }}
-                      >
-                        <FormControlLabel
-                          control={
-                            <Switch
-                              checked={draft.participateListDocument}
-                              onChange={(_event, checked) =>
-                                updateField(
-                                  "participateListDocument",
-                                  checked,
-                                )
-                              }
-                              size="small"
-                            />
-                          }
-                          label="참여명단 문서"
-                          sx={{ m: 0, width: "100%" }}
-                        />
-                      </Box>
-                      <Box
-                        sx={{
-                          display: "flex",
-                          alignItems: "center",
-                          gridColumn: "1 / -1",
-                          minHeight: 40,
-                        }}
-                      >
-                        <FormControlLabel
-                          control={
-                            <Switch
-                              checked={draft.cemsConfirm}
-                              onChange={(_event, checked) =>
-                                updateField(
-                                  "cemsConfirm",
-                                  checked,
-                                )
-                              }
-                              size="small"
-                            />
-                          }
-                          label="CEMS"
-                          sx={{ m: 0, width: "100%" }}
-                        />
-                      </Box>
-      </Box>
+    <Section dense title="증빙 정보">
+      <Stack spacing={0.25} sx={{ minWidth: 0, "& .MuiFormControlLabel-root": { m: 0, minHeight: 32 } }}>
+        <FormControlLabel
+          control={
+            <Switch
+              checked={draft.performanceCertification}
+              onChange={(_event, checked) => updateField("performanceCertification", checked)}
+              size="small"
+            />
+          }
+          label="실적증명"
+        />
+        <FormControlLabel
+          control={
+            <Switch
+              checked={draft.participateListDocument}
+              onChange={(_event, checked) => updateField("participateListDocument", checked)}
+              size="small"
+            />
+          }
+          label="참여명단 문서"
+        />
+        <FormControlLabel
+          control={
+            <Switch
+              checked={draft.cemsConfirm}
+              onChange={(_event, checked) => updateField("cemsConfirm", checked)}
+              size="small"
+            />
+          }
+          label="CEMS"
+        />
+      </Stack>
     </Section>
   );
 
@@ -1370,7 +1276,7 @@ export function WorkOverlapContractDetailDialog({
         }}
       >
         <Typography component="div" sx={{ fontWeight: 800 }} variant="h6">
-          업무중복도 계약
+          업무중복도 계약상세
         </Typography>
         {canRead && originalRecord?.contractNo && (
           <WorkOverlapContractStatusChip
@@ -1560,9 +1466,9 @@ export function WorkOverlapContractDetailDialog({
                     gap: 2.25,
                     gridTemplateColumns: {
                       xs: "1fr",
-                      sm: "minmax(0, 2fr) minmax(150px, 0.7fr)",
+                      sm: "minmax(0, 2.9fr) minmax(150px, 1fr)",
                     },
-                    gridTemplateRows: "auto minmax(0, 1fr)",
+                    gridTemplateRows: { sm: "auto minmax(108px, 1fr)" },
                     height: "100%",
                     minWidth: 0,
                   }}
@@ -1572,8 +1478,10 @@ export function WorkOverlapContractDetailDialog({
                     <Box
                       sx={{
                         alignContent: "start",
+                        containerType: "inline-size",
                         display: "grid",
                         minHeight: 0,
+                        minWidth: 0,
                       }}
                     >
                       <Box
@@ -1583,9 +1491,12 @@ export function WorkOverlapContractDetailDialog({
                           columnGap: 1,
                           rowGap: 0.75,
                           gridAutoRows: "max-content",
-                          gridTemplateColumns: {
-                            xs: "1fr",
-                            sm: "repeat(3, minmax(0, 1fr))",
+                          gridTemplateColumns: "minmax(0, 1fr)",
+                          "@container (min-width: 270px)": {
+                            gridTemplateColumns: "repeat(2, minmax(0, 1fr))",
+                          },
+                          "@container (min-width: 460px)": {
+                            gridTemplateColumns: `repeat(3, minmax(0, 168px)) ${remainingDaysFieldWidth}px`,
                           },
                         }}
                       >
@@ -1635,7 +1546,7 @@ export function WorkOverlapContractDetailDialog({
                           label="잔여일"
                           size="small"
                           slotProps={{ input: { readOnly: true } }}
-                          sx={{ ...standardFieldSx, mt: 0.5 }}
+                          sx={{ ...standardFieldSx, width: remainingDaysFieldWidth, maxWidth: "100%" }}
                           value={remainDate == null ? "-" : `${remainDate}일`}
                           error={remainingDaysQuery.isError}
                           helperText={remainingDaysQuery.error?.message}
@@ -1648,30 +1559,33 @@ export function WorkOverlapContractDetailDialog({
                   <Box sx={{ display: "grid", minWidth: 0 }}>
                     {evidenceContent}
                   </Box>
-
                   <Box
                     sx={{
                       display: "grid",
-                      gridColumn: { xs: "auto", sm: "1 / -1" },
+                      gridColumn: "1 / -1",
                       minHeight: 0,
                       minWidth: 0,
                     }}
                   >
-                    <Section title="기타">
+                    <Section dense title="기타">
                       <TextField
+                        fullWidth
                         label="비고"
                         multiline
-                        minRows={3}
-                        maxRows={3}
                         onChange={(event) =>
                           updateField("remark", event.target.value || null)
                         }
                         size="small"
+                        slotProps={{ input: { inputComponent: "textarea" } }}
                         sx={{
                           ...standardFieldSx,
-                          height: "100%",
+                          minHeight: 60,
+                          "& .MuiInputBase-root": { minHeight: 60, height: "100%" },
                           "& .MuiInputBase-inputMultiline": {
+                            boxSizing: "border-box",
+                            height: "100%",
                             overflowY: "auto",
+                            resize: "none",
                           },
                         }}
                         value={toText(draft.remark)}
@@ -1784,6 +1698,51 @@ export function WorkOverlapContractDetailDialog({
                       />
                     </Box>
                   </Section>
+              }
+            />
+
+            <DetailRow
+              left={
+                <Section title="담당자 정보">
+                  <Box sx={{ containerType: "inline-size", display: "grid", minWidth: 0 }}>
+                    <Box
+                      sx={{
+                        display: "grid",
+                        gap: 2,
+                        gridTemplateColumns: "minmax(0, 1fr)",
+                        "@container (min-width: 808px)": {
+                          gridTemplateColumns: "repeat(2, minmax(0, 1fr))",
+                        },
+                      }}
+                    >
+                      {([
+                        { group: "COMPANY", title: "우리회사" },
+                        { group: "JOINT_CONTRACTOR", title: "공동 도급사" },
+                      ] as const).map(({ group, title }) => (
+                        <WorkOverlapContractContactsGrid
+                          canAdd={canManageNotes && canCreate}
+                          canDelete={canManageNotes && canDelete}
+                          canEdit={canManageNotes && canUpdate}
+                          contractNo={contractNo}
+                          enabled={notesEnabled}
+                          group={group}
+                          key={`${contractNo}:${group}`}
+                          title={title}
+                        />
+                      ))}
+                    </Box>
+                  </Box>
+                </Section>
+              }
+              right={
+                <WorkOverlapContractTeamCommentsGrid
+                  canAdd={canManageNotes && canCreate}
+                  canDelete={canManageNotes && canDelete}
+                  canEdit={canManageNotes && canUpdate}
+                  contractNo={contractNo}
+                  enabled={notesEnabled}
+                  key={contractNo}
+                />
               }
             />
 

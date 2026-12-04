@@ -42,6 +42,65 @@ export type WorkOverlapContractPageResponse = {
   last?: boolean;
 };
 
+export type WorkOverlapContactGroup = "COMPANY" | "JOINT_CONTRACTOR";
+
+export type WorkOverlapContactInput = {
+  responsibility: string | null;
+  department: string | null;
+  name: string;
+  phone: string | null;
+};
+
+export type WorkOverlapContactRecord = WorkOverlapContactInput & { id: number };
+
+export type WorkOverlapTeamCommentInput = { author: string; comment: string };
+export type WorkOverlapTeamCommentRecord = WorkOverlapTeamCommentInput & {
+  id: number;
+  commentedAt: string;
+  ownedByCurrentUser: boolean;
+};
+
+type ContractNotesPage<T> = Omit<WorkOverlapContractPageResponse, "content"> & { content: T[] };
+type ContractNotesPageParams = { page: number; size: number };
+
+const contactsPath = (contractNo: string, group: WorkOverlapContactGroup) =>
+  `${WORK_OVERLAP_CONTRACTS_API}/${encodeURIComponent(contractNo)}/contacts/${group}`;
+const commentsPath = (contractNo: string) =>
+  `${WORK_OVERLAP_CONTRACTS_API}/${encodeURIComponent(contractNo)}/team-comments`;
+
+export function listWorkOverlapContacts(contractNo: string, group: WorkOverlapContactGroup, params: ContractNotesPageParams) {
+  return apiRequest(apiClient.get<ContractNotesPage<WorkOverlapContactRecord>>(contactsPath(contractNo, group), { params }),
+    "담당자 정보를 불러오지 못했습니다.");
+}
+
+export function saveWorkOverlapContact(contractNo: string, group: WorkOverlapContactGroup, input: WorkOverlapContactInput, id?: number) {
+  const path = contactsPath(contractNo, group);
+  return apiRequest(id === undefined
+    ? apiClient.post<WorkOverlapContactRecord>(path, input)
+    : apiClient.put<WorkOverlapContactRecord>(`${path}/${id}`, input), "담당자 정보를 저장하지 못했습니다.");
+}
+
+export function deleteWorkOverlapContact(contractNo: string, group: WorkOverlapContactGroup, id: number) {
+  return apiRequest(apiClient.delete<void>(`${contactsPath(contractNo, group)}/${id}`), "담당자 정보를 삭제하지 못했습니다.");
+}
+
+export function listWorkOverlapTeamComments(contractNo: string, params: ContractNotesPageParams) {
+  return apiRequest(apiClient.get<ContractNotesPage<WorkOverlapTeamCommentRecord>>(commentsPath(contractNo), { params }),
+    "팀 코멘트를 불러오지 못했습니다.");
+}
+
+export function createWorkOverlapTeamComment(contractNo: string, input: WorkOverlapTeamCommentInput & { commentedAt: string }) {
+  return apiRequest(apiClient.post<WorkOverlapTeamCommentRecord>(commentsPath(contractNo), input), "팀 코멘트를 등록하지 못했습니다.");
+}
+
+export function updateWorkOverlapTeamComment(contractNo: string, id: number, input: WorkOverlapTeamCommentInput) {
+  return apiRequest(apiClient.put<WorkOverlapTeamCommentRecord>(`${commentsPath(contractNo)}/${id}`, input), "팀 코멘트를 수정하지 못했습니다.");
+}
+
+export function deleteWorkOverlapTeamComment(contractNo: string, id: number) {
+  return apiRequest(apiClient.delete<void>(`${commentsPath(contractNo)}/${id}`), "팀 코멘트를 삭제하지 못했습니다.");
+}
+
 export type WorkOverlapContractSearchParams = {
   keyword: string;
   serviceType: string;

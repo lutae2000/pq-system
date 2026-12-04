@@ -13,7 +13,8 @@ import {
 } from "@mui/material";
 import type { GridColDef, GridPaginationModel } from "@mui/x-data-grid";
 import dynamic from "next/dynamic";
-import { useMemo, useState } from "react";
+import { useSearchParams } from "next/navigation";
+import { Suspense, useCallback, useEffect, useMemo, useState } from "react";
 
 import { EnterpriseDataGrid } from "@/components/common/EnterpriseDataGrid";
 import { ConfirmDeleteDialog } from "@/components/common/ConfirmActionDialog";
@@ -37,12 +38,31 @@ import {
 } from "@/modules/pq/company-performance/api";
 import { useCompanyPerformanceMutations } from "@/modules/pq/company-performance/application/useCompanyPerformanceMutations";
 import { useCompanyPerformanceQueries } from "@/modules/pq/company-performance/application/useCompanyPerformanceQueries";
+import { COMPANY_PERFORMANCE_DETAIL_PARAM, COMPANY_PERFORMANCE_PATH } from "@/modules/pq/company-performance/navigation";
 
 const EMPTY_ROWS: CompanyPerformanceRecord[] = [];
 const CompanyPerformanceDetailDialog = dynamic(
   () => import("@/modules/pq/company-performance/CompanyPerformanceDetailDialog").then((module) => module.CompanyPerformanceDetailDialog),
   { ssr: false },
 );
+
+function CompanyPerformanceDetailLink({ enabled, onOpen }: { enabled: boolean; onOpen: (seq: number) => void }) {
+  const linkedSeq = useSearchParams().get(COMPANY_PERFORMANCE_DETAIL_PARAM);
+
+  useEffect(() => {
+    if (!enabled || !linkedSeq || !/^[1-9]\d*$/.test(linkedSeq)) return;
+    const seq = Number(linkedSeq);
+    if (!Number.isSafeInteger(seq)) return;
+
+    const url = new URL(window.location.href);
+    if (url.searchParams.get(COMPANY_PERFORMANCE_DETAIL_PARAM) !== linkedSeq) return;
+    url.searchParams.delete(COMPANY_PERFORMANCE_DETAIL_PARAM);
+    window.history.replaceState(null, "", url);
+    onOpen(seq);
+  }, [enabled, linkedSeq, onOpen]);
+
+  return null;
+}
 
 const emptyDraft = (): CompanyPerformanceRecord => ({
   seq: 0,
@@ -300,7 +320,16 @@ export function CompanyPerformanceManagementPage() {
 
   const paginationModel = useMemo<GridPaginationModel>(() => ({ page, pageSize }), [page, pageSize]);
 
-  const { deleteMutation, detailMutation, saveMutation } = useCompanyPerformanceMutations({
+  const handleDetailLoaded = useCallback((detail: CompanyPerformanceRecord) => {
+    setDraft(detail);
+    setTextInputVersion((version) => version + 1);
+    setDetailOpen(true);
+  }, []);
+  const handleMutationError = useCallback((error: unknown, fallbackMessage: string) => {
+    showError(error instanceof Error ? error.message : fallbackMessage);
+  }, [showError]);
+
+  const { deleteMutation, isDetailLoading, loadDetail, saveMutation } = useCompanyPerformanceMutations({
     canCreate,
     canDelete,
     canUpdate,
@@ -311,13 +340,8 @@ export function CompanyPerformanceManagementPage() {
       setDraft(emptyDraft());
       showSuccess("회사 실적 정보를 삭제했습니다.");
     },
-    onDetailLoaded: (detail) => {
-      setDraft(detail);
-      setDetailOpen(true);
-    },
-    onError: (error, fallbackMessage) => {
-      showError(error instanceof Error ? error.message : fallbackMessage);
-    },
+    onDetailLoaded: handleDetailLoaded,
+    onError: handleMutationError,
     onSaved: (saved) => {
       setDraft(saved);
       setTextInputVersion((version) => version + 1);
@@ -396,7 +420,10 @@ export function CompanyPerformanceManagementPage() {
 
   return (
     <Box>
-      <PageHeader title="회사 실적 관리" action={<NotificationPreferenceButton menuPath="/pq/company-performance" />} />
+      <PageHeader title="회사 실적 관리" action={<NotificationPreferenceButton menuPath={COMPANY_PERFORMANCE_PATH} />} />
+      <Suspense fallback={null}>
+        <CompanyPerformanceDetailLink enabled={tabQueryEnabled} onOpen={loadDetail} />
+      </Suspense>
 
 
       <SearchPanel
@@ -468,7 +495,7 @@ export function CompanyPerformanceManagementPage() {
           }}
           onRowDoubleClick={(params) => {
             setDraft(params.row);
-            detailMutation.mutate(params.row.seq);
+            loadDetail(params.row.seq);
           }}
           onRowClick={(params) => setDraft(params.row)}
           pageSizeOptions={[25, 50, COMPANY_PERFORMANCE_PAGE_SIZE, 200]}
@@ -505,7 +532,7 @@ export function CompanyPerformanceManagementPage() {
         onSave={handleSave}
         open={detailOpen}
         record={draft}
-        saveDisabled={saveMutation.isPending || detailMutation.isPending || (draft.seq ? !canUpdate : !canCreate)}
+        saveDisabled={saveMutation.isPending || isDetailLoading || (draft.seq ? !canUpdate : !canCreate)}
         textInputVersion={textInputVersion}
       /> : null}
 

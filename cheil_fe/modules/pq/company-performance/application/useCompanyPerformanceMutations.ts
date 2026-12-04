@@ -1,4 +1,5 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { useCallback } from "react";
 
 import {
   createCompanyPerformance,
@@ -9,6 +10,7 @@ import {
   type CompanyPerformanceUpsertRequest,
 } from "@/modules/pq/company-performance/api";
 import { companyPerformanceQueryKeys } from "@/modules/pq/company-performance/application/queryKeys";
+import { COMPANY_PERFORMANCE_DETAIL_PARAM, COMPANY_PERFORMANCE_PATH } from "@/modules/pq/company-performance/navigation";
 import { createTechnologyNotice } from "@/modules/system/notices/api";
 import { noticeQueryKeys } from "@/modules/system/notices/application/queryKeys";
 
@@ -38,11 +40,13 @@ export function useCompanyPerformanceMutations({
   const queryClient = useQueryClient();
   const invalidateList = () => queryClient.invalidateQueries({ queryKey: companyPerformanceQueryKeys.all });
 
-  const detailMutation = useMutation({
-    mutationFn: getCompanyPerformance,
-    onSuccess: onDetailLoaded,
-    onError: (error) => onError(error, "회사 실적 상세 조회에 실패했습니다."),
-  });
+  const { mutate: fetchDetail, isPending: isDetailLoading } = useMutation({ mutationFn: getCompanyPerformance });
+  const loadDetail = useCallback((seq: number) => {
+    fetchDetail(seq, {
+      onSuccess: onDetailLoaded,
+      onError: (error) => onError(error, "회사 실적 상세 조회에 실패했습니다."),
+    });
+  }, [fetchDetail, onDetailLoaded, onError]);
 
   const saveMutation = useMutation({
     mutationFn: async (requestBody: CompanyPerformanceUpsertRequest) => {
@@ -67,7 +71,7 @@ export function useCompanyPerformanceMutations({
           await createTechnologyNotice({
             title: "회사 실적 신규 등록",
             content: `${saved.jobName} 회사 실적이 등록되었습니다.`,
-            targetPath: "/pq/company-performance",
+            targetPath: `${COMPANY_PERFORMANCE_PATH}?${COMPANY_PERFORMANCE_DETAIL_PARAM}=${saved.seq}`,
             type: "CP",
           });
           await queryClient.invalidateQueries({ queryKey: noticeQueryKeys.all });
@@ -93,5 +97,5 @@ export function useCompanyPerformanceMutations({
     onError: (error) => onError(error, "회사 실적 삭제에 실패했습니다."),
   });
 
-  return { deleteMutation, detailMutation, saveMutation };
+  return { deleteMutation, isDetailLoading, loadDetail, saveMutation };
 }
