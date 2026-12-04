@@ -52,7 +52,7 @@ export const buildWorkOverlapContractColumns = (
   { field: "constructionStopFromDate", headerName: "중지일", align: "center", headerAlign: "center", width: 105, valueGetter: (_value, row) => formatDate(row.constructionStopFromDate) },
   { field: "constructionStopToDate", headerName: "중지종료일", align: "center", headerAlign: "center", width: 105, valueGetter: (_value, row) => formatDate(row.constructionStopToDate) },
   { field: "remainDate", headerName: "잔여일", width: 90, align: "center", headerAlign: "center", valueGetter: (_value, row) => row.remainDate ?? "" },
-  { field: "recognizedDays", headerName: "인정일수", width: 80, align: "center", headerAlign: "center", valueGetter: (_value, row) => row.remainDate == null ? "" : `${Math.min(Math.max(0, row.remainDate), taskPeriodDays)}일` },
+  { field: "recognizedDays", headerName: "인정일수", width: 80, align: "center", headerAlign: "center", valueGetter: (_value, row) => row.remainDate == null ? "" : Math.min(Math.max(0, row.remainDate), taskPeriodDays).toLocaleString("ko-KR") },
   { field: "participationType", headerName: "참여구분", align: "center", headerAlign: "center", minWidth: 80, flex: 0.8, valueGetter: (_value, row) => row.participationType || "" },
   {
     field: "pqTargetYn",
