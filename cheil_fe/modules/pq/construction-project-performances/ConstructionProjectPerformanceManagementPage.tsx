@@ -455,6 +455,7 @@ export function ConstructionProjectPerformanceManagementPage() {
 
               <EnterpriseDataGrid<ConstructionProjectPerformanceRecord>
                 checkboxSelection
+                disableRowSelectionExcludeModel
                 columns={columns}
                 getRowId={(row) => row.id as number}
                 hideFooterSelectedRowCount

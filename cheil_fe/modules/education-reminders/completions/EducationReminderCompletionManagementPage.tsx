@@ -698,6 +698,7 @@ function EducationReminderCompletionManagementContent() {
           <Box sx={{ p: 2 }}>
             <EnterpriseDataGrid<EducationReminderCompletionRecord>
                 checkboxSelection
+                disableRowSelectionExcludeModel
                 columns={completionColumns}
                 getRowId={(row) => row.rowKey}
                 getRowClassName={(params) => completionRowClassName({ highlightTone: getCompletionHighlightTone(params.row) })}

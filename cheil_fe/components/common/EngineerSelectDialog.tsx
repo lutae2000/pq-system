@@ -273,6 +273,7 @@ export function EngineerSelectDialog({
             getRowId={(row) => row.engineerId}
             hideFooterSelectedRowCount
             checkboxSelection
+            disableRowSelectionExcludeModel
             loading={engineersQuery.isLoading || engineersQuery.isFetching}
             onRowSelectionModelChange={(model) => setRowSelectionModel(model)}
             rowSelectionModel={rowSelectionModel}

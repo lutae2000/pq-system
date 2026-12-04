@@ -1662,6 +1662,7 @@ export function WorkOverlapContractDetailDialog({
                         columns={periodHistoryColumns}
                         getRowId={(row) => row.id}
                         checkboxSelection={!suspensionDraft}
+                        disableRowSelectionExcludeModel
                         hideFooterSelectedRowCount
                         loading={
                           periodHistoriesQuery.isLoading ||
@@ -1976,6 +1977,7 @@ export function WorkOverlapContractDetailDialog({
                       columns={historyColumns}
                       getRowId={(row) => row.id}
                       checkboxSelection
+                      disableRowSelectionExcludeModel
                       hideFooterSelectedRowCount
                       loading={
                         historiesQuery.isLoading || historiesQuery.isFetching

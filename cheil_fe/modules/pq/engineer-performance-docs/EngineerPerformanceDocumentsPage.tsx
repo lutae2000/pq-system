@@ -878,6 +878,7 @@ export function EngineerPerformanceDocumentsPage() {
                 <Box sx={{ flex: { xs: "0 0 auto", xl: 1 }, minHeight: 0 }}>
                 <EnterpriseDataGrid<EngineerDocumentRow>
                   checkboxSelection
+                  disableRowSelectionExcludeModel
                   columns={engineerColumns}
                   disableRowSelectionOnClick
                   getRowId={(row) => row.engineerId}

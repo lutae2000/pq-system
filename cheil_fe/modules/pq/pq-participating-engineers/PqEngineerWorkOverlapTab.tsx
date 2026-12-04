@@ -47,7 +47,27 @@ export function PqEngineerWorkOverlapTab({ canRead, engineerId, referenceDate, r
         <Box sx={{ alignItems: "center", border: "1px solid", borderColor: "divider", borderRadius: 1, display: "flex", gap: 0.75, justifyContent: "space-between", minWidth: 0, px: 1, py: 0.5 }}><WorkOutlineOutlinedIcon color="success" fontSize="small" /><Typography color="text.secondary" noWrap variant="caption">인정일수 합계</Typography><Typography noWrap sx={{ fontWeight: 700, ml: "auto" }} variant="body2">{recognizedDaysTotal.toLocaleString("ko-KR")}일</Typography></Box>
         <Box sx={{ alignItems: "center", border: "1px solid", borderColor: "divider", borderRadius: 1, display: "flex", gap: 0.75, justifyContent: "space-between", minWidth: 0, px: 1, py: 0.5 }}><EngineeringOutlinedIcon color="warning" fontSize="small" /><Typography color="text.secondary" noWrap variant="caption">업무 중복도</Typography><Typography noWrap sx={{ fontWeight: 700, ml: "auto" }} variant="body2">{overlapRate === null ? "-" : `${overlapRate.toFixed(1)}%`}</Typography></Box>
       </Box>
-      <EnterpriseDataGrid<WorkOverlapEngineerContractRecord> checkboxSelection columns={columns} getRowId={(row) => row.contractNo} loading={query.isFetching} onPaginationModelChange={setPagination} onRowDoubleClick={(params) => setDetailRecord(params.row)} onRowSelectionModelChange={handleSelectionChange} paginationMode="server" paginationModel={pagination} pageSizeOptions={[25, 50, 100]} rows={contractRows} rowCount={query.data?.totalElements ?? 0} rowSelectionModel={selectionModel} rowHeight={30} showPageNumbers wrapperMinHeight={gridHeight} sx={{ height: gridHeight, minHeight: 0, width: "100%", "& .MuiDataGrid-row:hover": { cursor: "pointer" } }} />
+      <EnterpriseDataGrid<WorkOverlapEngineerContractRecord>
+        checkboxSelection
+        columns={columns}
+        disableRowSelectionExcludeModel
+        getRowId={(row) => row.contractNo}
+        keepNonExistentRowsSelected
+        loading={query.isFetching}
+        onPaginationModelChange={setPagination}
+        onRowDoubleClick={(params) => setDetailRecord(params.row)}
+        onRowSelectionModelChange={handleSelectionChange}
+        paginationMode="server"
+        paginationModel={pagination}
+        pageSizeOptions={[25, 50, 100]}
+        rows={contractRows}
+        rowCount={query.data?.totalElements ?? 0}
+        rowSelectionModel={selectionModel}
+        rowHeight={30}
+        showPageNumbers
+        wrapperMinHeight={gridHeight}
+        sx={{ height: gridHeight, minHeight: 0, width: "100%", "& .MuiDataGrid-row:hover": { cursor: "pointer" } }}
+      />
       <ContractDetailDialog key={detailRecord?.contractNo ?? "work-overlap-contract-detail"} deleteDisabled onClose={() => setDetailRecord(null)} onSave={() => undefined} open={Boolean(detailRecord)} record={detailRecord} saveDisabled />
     </>
   );

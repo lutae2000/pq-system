@@ -101,6 +101,7 @@ export function G2bBidNoticeCandidateGrid({ loading, paginationModel, rows, rowC
     <EnterpriseDataGrid<G2bBidNoticeCandidateRow>
       columns={columns}
       checkboxSelection
+      disableRowSelectionExcludeModel
       getRowId={(row) => row.id}
       getRowClassName={({ row }) => {
         if (row.ntceKindNm.includes("취소")) return "g2b-cancelled-row";

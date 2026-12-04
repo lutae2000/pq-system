@@ -624,7 +624,10 @@ export function WorkOverlapDocumentsPage() {
   };
 
   const handleSavedContractSelectionChange = (model: GridRowSelectionModel) => {
-    setSelectedSavedContractNos(model.type === "exclude" ? savedContractRows.map((row) => row.contractNo) : Array.from(model.ids, String));
+    const selectedContractNos = model.type === "exclude"
+      ? savedContractRows.filter((row) => !model.ids.has(row.contractNo)).map((row) => row.contractNo)
+      : Array.from(model.ids, String);
+    setSelectedSavedContractNos(selectedContractNos);
   };
 
   const handleRequestDeleteSavedContracts = () => {
@@ -788,6 +791,7 @@ export function WorkOverlapDocumentsPage() {
                   apiRef={engineerGridApiRef}
                   columns={engineerColumns}
                   checkboxSelection
+                  disableRowSelectionExcludeModel
                   disableRowSelectionOnClick
                   getRowId={(row) => row.engineerId}
                   loading={targetEngineersQuery.isLoading || targetEngineersQuery.isFetching}

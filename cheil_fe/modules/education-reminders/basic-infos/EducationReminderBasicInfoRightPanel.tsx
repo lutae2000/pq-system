@@ -200,6 +200,7 @@ export function EducationReminderBasicInfoRightPanel({
               getRowId={(row) => row.engineerId}
               hideFooterSelectedRowCount
               checkboxSelection
+              disableRowSelectionExcludeModel
               loading={assignedEngineersLoading}
               onRowSelectionModelChange={onAssignmentSelectionModelChange}
               rowSelectionModel={rowSelectionModel}
