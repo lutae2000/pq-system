@@ -25,12 +25,17 @@ import { AutoCompleteField } from "@/components/common/AutoCompleteField";
 import { PageHeader } from "@/components/common/PageHeader";
 import { SearchPanel } from "@/components/common/SearchPanel";
 import { useCurrentMenuPermission } from "@/lib/permissions/useCurrentMenuPermission";
+import { useAppSnackbar } from "@/lib/providers/AppSnackbarProvider";
+import { toDateInputValueFromDigits as formatDateText } from "@/modules/common/formatters";
 import type { EngineerProfileListFilters } from "@/modules/pq/engineers/api";
 import type { EngineerProfile } from "@/modules/pq/engineers/EngineerPersonalInfoTypes";
 import {
   type WorkOverlapEngineerContractRecord,
 } from "@/modules/work-overlap/engineers/api";
 import { useWorkOverlapEngineerListQueries } from "@/modules/work-overlap/engineers/application/useWorkOverlapEngineerListQueries";
+import { useWorkOverlapEngineerContractExport } from "./application/useWorkOverlapEngineerContractExport";
+import { getRecognizedDays } from "./domain/contractParticipation";
+import { getWorkOverlapContractStatus } from "./workOverlapContractColumns";
 
 const WorkOverlapContractDetailDialog = dynamic(
   () => import("@/modules/work-overlap/contracts/WorkOverlapContractDetailDialog").then((module) => module.WorkOverlapContractDetailDialog),
@@ -114,19 +119,6 @@ type WorkOverlapEngineerContractRow = WorkOverlapEngineerContractRecord & {
 const clampEngineerListWidth = (width: number) =>
   Math.min(Math.max(Math.round(width), ENGINEER_LIST_MIN_WIDTH), ENGINEER_LIST_MAX_WIDTH);
 
-const normalizeDateKey = (value: string | null | undefined) => {
-  const normalized = (value ?? "").replace(/\D/g, "").slice(0, 8);
-  return normalized.length === 8 ? normalized : "";
-};
-
-const formatDateText = (value: string | null | undefined) => {
-  const key = normalizeDateKey(value);
-  if (!key) {
-    return "";
-  }
-  return `${key.slice(0, 4)}-${key.slice(4, 6)}-${key.slice(6, 8)}`;
-};
-
 const uniqueBy = <T,>(rows: T[], getKey: (row: T) => string) => {
   const seen = new Set<string>();
   const uniqueRows: T[] = [];
@@ -147,26 +139,6 @@ const uniqueBy = <T,>(rows: T[], getKey: (row: T) => string) => {
 const areStringSetsEqual = (left: Set<string>, right: Set<string>) =>
   left.size === right.size && Array.from(left).every((value) => right.has(value));
 
-const calculateRecognizedDays = (row: WorkOverlapEngineerContractRecord) => {
-  if (row.remainDate === null || row.remainDate === undefined) {
-    return null;
-  }
-
-  return Math.max(0, row.remainDate);
-};
-
-const getRecognizedDays = (
-  row: WorkOverlapEngineerContractRecord,
-  taskPeriodDays: number,
-) => {
-  const recognizedDays = calculateRecognizedDays(row);
-  if (recognizedDays === null) {
-    return null;
-  }
-
-  return taskPeriodDays > 0 ? Math.min(recognizedDays, taskPeriodDays) : recognizedDays;
-};
-
 const normalizePositiveInteger = (value: string) => {
   const normalized = value.replace(/\D/g, "").replace(/^0+(?=\d)/, "");
   return normalized;
@@ -184,30 +156,6 @@ const getTaskPeriodDays = (value: string, unit: EngineerListFilters["taskPeriodU
   }
 
   return unit === "개월" ? numericValue * 30 : numericValue;
-};
-
-const getContractStatus = (row: WorkOverlapEngineerContractRecord, referenceDate: string) => {
-  const baseKey = normalizeDateKey(referenceDate);
-  const startKey = normalizeDateKey(row.constructionStartDate);
-  const stopFromKey = normalizeDateKey(row.constructionStopFromDate);
-  const stopToKey = normalizeDateKey(row.constructionStopToDate);
-  const completeKey = normalizeDateKey(row.constructionCompleteDate);
-
-  if (baseKey && completeKey && baseKey > completeKey) {
-    if (stopFromKey && stopToKey) {
-      return { color: "success" as const, label: "준공" };
-    }
-
-    if (!stopFromKey && !stopToKey) {
-      return { color: "success" as const, label: "준공" };
-    }
-  }
-
-  if (baseKey && startKey && stopFromKey && !stopToKey && baseKey > startKey) {
-    return { color: "warning" as const, label: "중지" };
-  }
-
-  return { color: "primary" as const, label: "진행" };
 };
 
 const mapEngineerProfileToRow = (profile: EngineerProfile): WorkOverlapEngineerRow => ({
@@ -285,7 +233,7 @@ const buildContractColumns = (
     align: "center",
     headerAlign: "center",
     renderCell: ({ row }: GridRenderCellParams<WorkOverlapEngineerContractRow>) => {
-      const status = getContractStatus(row, referenceDate);
+      const status = getWorkOverlapContractStatus(row, referenceDate);
       return <Chip color={status.color} label={status.label} size="small" variant="filled" />;
     },
   },
@@ -354,7 +302,7 @@ const buildContractColumns = (
     align: "center",
     headerAlign: "center",
     renderCell: ({ row }: GridRenderCellParams<WorkOverlapEngineerContractRow>) => {
-      const recognizedDays = getRecognizedDays(row, taskPeriodDays);
+      const recognizedDays = getRecognizedDays(row.remainDate, taskPeriodDays);
       return recognizedDays === null ? "" : recognizedDays.toLocaleString("ko-KR");
     },
   },
@@ -486,6 +434,8 @@ function SummaryCard({
 
 export function WorkOverlapEngineerListPage() {
   const { canRead } = useCurrentMenuPermission();
+  const { showError, showInfo } = useAppSnackbar();
+  const contractExport = useWorkOverlapEngineerContractExport(canRead);
   const [filters, setFilters] = useState(DEFAULT_FILTERS);
   const [appliedFilters, setAppliedFilters] = useState(DEFAULT_FILTERS);
   const [activeEngineer, setActiveEngineer] = useState<WorkOverlapEngineerRow | null>(null);
@@ -666,7 +616,7 @@ export function WorkOverlapEngineerListPage() {
   const recognizedDaysTotal = useMemo(
     () =>
       selectedContractRows.reduce((sum, row) => {
-        const recognizedDays = getRecognizedDays(row, taskPeriodDays);
+        const recognizedDays = getRecognizedDays(row.remainDate, taskPeriodDays);
         return sum + (recognizedDays ?? 0);
       }, 0),
     [selectedContractRows, taskPeriodDays],
@@ -678,6 +628,25 @@ export function WorkOverlapEngineerListPage() {
   );
 
   const overlapRate = taskPeriodDays > 0 ? (recognizedDaysTotal / taskPeriodDays) * 100 : null;
+
+  const exportEngineers = selectedEngineerIds.size > 0
+    ? Array.from(selectedEngineerRows.values())
+    : visibleEngineers;
+
+  const handleExportEngineerContracts = () => {
+    contractExport.mutate({
+      engineers: exportEngineers,
+      excludeCompleted: appliedFilters.excludeCompleted,
+      referenceDate: appliedReferenceDate,
+      remainingDays: remainingDaysValue,
+      taskPeriodDays,
+    }, {
+      onSuccess: (downloaded) => {
+        if (!downloaded) showInfo("다운로드할 참여 계약이 없습니다.");
+      },
+      onError: (error) => showError(error.message),
+    });
+  };
 
   const handleSearch = (keyword: string) => {
     if (!isQueryValid) {
@@ -722,30 +691,27 @@ export function WorkOverlapEngineerListPage() {
   };
 
   const handleContractSelectionModelChange = (model: GridRowSelectionModel) => {
+    if (contractsQuery.isPlaceholderData) return;
+
     const modelIds = new Set(Array.from(model.ids, (id) => String(id)));
     const visibleContractIds = selectedContractsUnique.map((row) => row.contractNo);
+    const isSelected = (contractNo: string) =>
+      model.type === "include" ? modelIds.has(contractNo) : !modelIds.has(contractNo);
 
     setSelectedContractIds((current) => {
       const next = new Set(current);
-      visibleContractIds.forEach((contractNo) => {
-        if (modelIds.has(contractNo)) {
-          next.add(contractNo);
-        } else {
-          next.delete(contractNo);
-        }
-      });
+      for (const contractNo of visibleContractIds) {
+        if (isSelected(contractNo)) next.add(contractNo);
+        else next.delete(contractNo);
+      }
       return areStringSetsEqual(current, next) ? current : next;
     });
-
     setDeselectedContractIds((current) => {
       const next = new Set(current);
-      visibleContractIds.forEach((contractNo) => {
-        if (modelIds.has(contractNo)) {
-          next.delete(contractNo);
-        } else {
-          next.add(contractNo);
-        }
-      });
+      for (const contractNo of visibleContractIds) {
+        if (isSelected(contractNo)) next.delete(contractNo);
+        else next.add(contractNo);
+      }
       return areStringSetsEqual(current, next) ? current : next;
     });
   };
@@ -979,6 +945,7 @@ export function WorkOverlapEngineerListPage() {
                       getRowClassName={(params) => (params.row.engineerId === selectedEngineerId ? "Mui-selected" : "")}
                       keepNonExistentRowsSelected
                       loading={engineerProfilesQuery.isLoading || engineerProfilesQuery.isFetching}
+                      onExportXlsx={handleExportEngineerContracts}
                       onRowClick={(params) => handleSelectEngineer(params.row)}
                       onPaginationModelChange={(model) => setEngineerPaginationModel(model)}
                       onRowSelectionModelChange={handleEngineerSelectionModelChange}
@@ -990,6 +957,7 @@ export function WorkOverlapEngineerListPage() {
                       rows={visibleEngineers}
                       showPageNumbers
                       showXlsxExportButton
+                      xlsxExportDisabled={!canRead || !isQueryValid || remainingDaysValue < 1 || exportEngineers.length === 0 || contractExport.isPending}
                       wrapperMinHeight={ENGINEER_LIST_GRID_HEIGHT}
                       sx={{ height: ENGINEER_LIST_GRID_HEIGHT }}
                     />
@@ -1079,9 +1047,11 @@ export function WorkOverlapEngineerListPage() {
                     <EnterpriseDataGrid<WorkOverlapEngineerContractRow>
                       checkboxSelection
                       columns={contractColumns}
+                      disableRowSelectionExcludeModel
                       enableRowClickCheckboxSelection={false}
                       getRowId={(row) => row.contractNo}
                       getRowClassName={(params) => (params.row.engineerHistoryYn ? "engineer-history-row" : "")}
+                      keepNonExistentRowsSelected
                       loading={contractsQuery.isLoading || contractsQuery.isFetching}
                       onPaginationModelChange={(model) => setContractPaginationModel(model)}
                       onRowDoubleClick={handleOpenContractDetail}

@@ -57,6 +57,8 @@ export type EnterpriseDataGridProps<Row extends GridValidRowModel> = DataGridPro
     details: Parameters<NonNullable<DataGridProps<Row>["onRowEditStop"]>>[2],
   ) => boolean | void;
   onExportPrint?: () => void;
+  onExportXlsx?: () => void;
+  xlsxExportDisabled?: boolean;
   readOnly?: boolean;
   showPageInfo?: boolean;
   showPageNumbers?: boolean;
@@ -84,6 +86,7 @@ export type EnterpriseRowActionConfirm = {
 type EnterpriseToolbarProps = GridToolbarProps & {
   onExportPrint?: () => void;
   onExportXlsx?: () => void;
+  xlsxExportDisabled?: boolean;
   showPrintButton?: boolean;
   showXlsxExportButton?: boolean;
 };
@@ -438,6 +441,7 @@ const copyToClipboard = (payload: ClipboardPayload) => {
 function EnterpriseToolbar({
   onExportPrint,
   onExportXlsx,
+  xlsxExportDisabled,
   showPrintButton = true,
   showXlsxExportButton = true,
   showQuickFilter,
@@ -451,9 +455,11 @@ function EnterpriseToolbar({
       <Box sx={{ display: "flex", flexWrap: "wrap", gap: 0.5, alignItems: "center" }}>
         {showXlsxExportButton && onExportXlsx ? (
           <Tooltip title="엑셀로 내보내기">
-            <IconButton aria-label="엑셀로 내보내기" onClick={onExportXlsx} size="small">
-              <FileDownloadOutlinedIcon fontSize="small" />
-            </IconButton>
+            <span>
+              <IconButton aria-label="엑셀로 내보내기" disabled={xlsxExportDisabled} onClick={onExportXlsx} size="small">
+                <FileDownloadOutlinedIcon fontSize="small" />
+              </IconButton>
+            </span>
           </Tooltip>
         ) : null}
         {showPrintButton && onExportPrint ? (
@@ -716,6 +722,8 @@ export function EnterpriseDataGrid<Row extends GridValidRowModel>(props: Enterpr
     confirmProcessRowUpdate,
     exportFileNamePrefix,
     onExportPrint,
+    onExportXlsx,
+    xlsxExportDisabled,
     getCellClassName: userGetCellClassName,
     getRowClassName: userGetRowClassName,
     enableCellSelection,
@@ -1625,7 +1633,8 @@ export function EnterpriseDataGrid<Row extends GridValidRowModel>(props: Enterpr
             showPrintButton,
             showXlsxExportButton,
             onExportPrint: onExportPrint ?? (() => apiRef.current?.exportDataAsPrint(printOptions)),
-            onExportXlsx: exportAsXlsx,
+            onExportXlsx: onExportXlsx ?? exportAsXlsx,
+            xlsxExportDisabled,
           } as EnterpriseToolbarProps,
         }}
         sx={{

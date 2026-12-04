@@ -108,6 +108,10 @@ const center = {
 const participationGroupKey = (row: EngineerProjectHistoryReviewRecord) =>
   JSON.stringify([row.engineerId, row.seq ? ["project", row.seq] : ["row", row.id]]);
 
+type ReviewGridRow = EngineerProjectHistoryReviewRecord & {
+  participationRatioContribution?: number;
+};
+
 const selectorGridHeight = { xs: 520, md: 580 } as const;
 const DEFAULT_SELECTOR_PANEL_WIDTH = 440;
 const SELECTOR_PANEL_MIN_WIDTH = 300;
@@ -260,6 +264,15 @@ export function EngineerPerformanceDocumentsPage() {
       participationGroupKey,
     ),
   ), [projectHistoryRowsQuery.data, reviewRows]);
+  const reviewGridRows = useMemo<ReviewGridRow[]>(() => {
+    const countedProjects = new Set<string>();
+    return reviewRows.map((row) => {
+      const key = participationGroupKey(row);
+      if (countedProjects.has(key)) return row;
+      countedProjects.add(key);
+      return { ...row, participationRatioContribution: participationRatios.get(key) ?? 0 };
+    });
+  }, [reviewRows, participationRatios]);
   const reviewRowById = useMemo(() => new Map(reviewRows.filter((row) => row.reviewId != null).map((row) => [String(row.reviewId), row])), [reviewRows]);
   const reviewRowIds = useMemo(() => reviewRows.filter((row) => row.reviewId != null).map((row) => String(row.reviewId)), [reviewRows]);
   const reviewSourceHistoryIdSet = useMemo(() => new Set(reviewRows.map((row) => text(row.id))), [reviewRows]);
@@ -1078,7 +1091,7 @@ export function EngineerPerformanceDocumentsPage() {
                       </Button>
                     </Box>
                   </Box>
-                  <EnterpriseDataGrid<EngineerProjectHistoryReviewRecord>
+                  <EnterpriseDataGrid<ReviewGridRow>
                     checkboxSelection
                     apiRef={reviewGridApiRef}
                     columns={orderedReviewColumns}
@@ -1116,13 +1129,14 @@ export function EngineerPerformanceDocumentsPage() {
                     pageSizeOptions={[25, 50, 100]}
                     paginationModel={reviewPaginationModel}
                     processRowUpdate={canUpdate ? documentActions.processReviewRowUpdate : undefined}
-                    rows={reviewRows}
+                    rows={reviewGridRows}
                     rowSpanning
                     rowSelectionModel={{ type: "include", ids: new Set(selectedReviewIds.map(Number)) }}
                     summaryColumns={[
                       { field: "contractAmt", label: "계약금액", format: (value) => formatMoney(value) },
                       { field: "ownAmt", label: "자사금액", format: (value) => formatMoney(value) },
                       { field: "divisionRate", label: "지분율", format: formatDivisionRateTotal },
+                      { field: "participationRatioContribution", label: "참여도 합계", format: (value) => value.toFixed(2) },
                     ]}
                     columnHeaderHeight={36}
                     rowHeight={30}
