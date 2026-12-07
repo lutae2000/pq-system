@@ -65,3 +65,21 @@ export const collectDescendantPageCodes = (node: MenuTreeNode): string[] =>
     ...(child.record.menuType === "PAGE" ? [child.record.menuCode] : []),
     ...collectDescendantPageCodes(child),
   ]);
+
+export function filterMenuTree(nodes: MenuTreeNode[], keyword: string) {
+  const search = keyword.trim().toLowerCase();
+  const ancestorCodes = new Set<string>();
+  if (!search) return { nodes, ancestorCodes };
+
+  const filterNodes = (branches: MenuTreeNode[]): MenuTreeNode[] => branches.flatMap((node) => {
+    const { menuName, menuCode, menuPath } = node.record;
+    if ([menuName, menuCode, menuPath].some((value) => value?.toLowerCase().includes(search))) return [node];
+
+    const children = filterNodes(node.children);
+    if (children.length === 0) return [];
+    ancestorCodes.add(menuCode);
+    return [{ ...node, children }];
+  });
+
+  return { nodes: filterNodes(nodes), ancestorCodes };
+}

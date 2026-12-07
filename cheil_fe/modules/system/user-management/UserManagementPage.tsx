@@ -540,7 +540,7 @@ export function UserManagementPage() {
             onChange={(value) => setGroupFilter(value || "All")}
             placeholder="전체"
             source={{ type: "role" }}
-            sx={{ ...standardFieldSx, minWidth: 170 }}
+            sx={{ ...standardFieldSx, width: 170, maxWidth: "100%", minWidth: 0 }}
             value={groupFilter === "All" ? "" : groupFilter}
           />
           <AutoCompleteField
@@ -549,7 +549,7 @@ export function UserManagementPage() {
             onChange={(value) => setDeptFilter(value || "All")}
             placeholder="전체"
             source={{ type: "department" }}
-            sx={{ ...standardFieldSx, minWidth: 220 }}
+            sx={{ ...standardFieldSx, width: 220, maxWidth: "100%", minWidth: 0 }}
             value={deptFilter === "All" ? "" : deptFilter}
           />
         </SearchPanel>
@@ -810,8 +810,6 @@ export function UserManagementPage() {
                     {selectedUser ? (
                       <>
                         <MenuPermissionCard
-                          badgeLabel={`${permissionRows.length}건 메뉴`}
-                          description="사용자별 메뉴 접근 권한을 관리합니다."
                           expandedMenuCodeSet={expandedMenuCodeSet}
                           isPermissionChanged={isPermissionChanged}
                           menuTree={menuTree}
@@ -825,6 +823,7 @@ export function UserManagementPage() {
                           permissionByMenuCode={permissionByMenuCode}
                           onSave={handleSavePermissions}
                           saveDisabled={!selectedUser || !canUpdate || permissionLoading || permissionSaving || savePermissionMutation.isPending}
+                          searchable
                           title="메뉴 권한"
                         />
                       </>

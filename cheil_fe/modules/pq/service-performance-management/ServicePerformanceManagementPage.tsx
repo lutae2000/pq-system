@@ -311,11 +311,12 @@ export function ServicePerformanceManagementPage() {
                   ) : displayedUploadTypes.map((workType) => {
                     const upload = latestUploads.data?.find((item) => item.workType === workType);
                     const time = upload?.uploadedAt ? uploadDateTimeFormat.format(new Date(upload.uploadedAt)) : "업로드 이력 없음";
+                    const uploader = upload?.uploadedByName?.trim() || upload?.uploadedBy;
                     return (
                       <Typography key={workType} variant="body2" color="text.secondary">
                         <Box component="span" sx={{ fontWeight: 700 }}>{workTypeLabels[workType]}</Box>
                         {" · "}{latestUploads.isPending ? "업로드 정보 조회 중" : time}
-                        {upload?.uploadedBy ? ` · 업로드자 ${upload.uploadedBy}` : ""}
+                        {uploader ? ` · 업로드자: ${uploader}` : ""}
                       </Typography>
                     );
                   })}

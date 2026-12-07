@@ -105,11 +105,18 @@ public class ServicePerformanceRepositoryAdapter implements ServicePerformanceRe
 
   @Override
   public List<ServicePerformanceUpload> findLatestUploads() {
-    return jdbcClient.sql("SELECT * FROM (" + LATEST_IMPORTS + ") latest WHERE upload_work_type IS NOT NULL")
+    return jdbcClient.sql("""
+        SELECT latest.upload_work_type, latest.uploaded_at, latest.uploaded_by, uploader.user_name AS uploaded_by_name
+        FROM (
+        """ + LATEST_IMPORTS + """
+        ) latest
+        LEFT JOIN auth_users uploader ON uploader.employee_no = latest.uploaded_by
+        WHERE latest.upload_work_type IS NOT NULL
+        """)
         .query((rs, rowNum) -> {
           Timestamp uploadedAt = rs.getTimestamp("uploaded_at");
           return new ServicePerformanceUpload(ServicePerformanceWorkType.valueOf(rs.getString("upload_work_type")),
-              uploadedAt == null ? null : uploadedAt.toInstant(), rs.getString("uploaded_by"));
+              uploadedAt == null ? null : uploadedAt.toInstant(), rs.getString("uploaded_by"), rs.getString("uploaded_by_name"));
         })
         .list();
   }

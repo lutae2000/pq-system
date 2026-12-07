@@ -56,11 +56,11 @@ public class ServicePerformanceController {
     @GetMapping("/imports/latest")
     public List<LatestUploadResponse> latestUploads() {
         return servicePerformanceUseCase.findLatestUploads().stream()
-                .map(upload -> new LatestUploadResponse(upload.workType(), upload.uploadedAt(), upload.uploadedBy()))
+                .map(upload -> new LatestUploadResponse(upload.workType(), upload.uploadedAt(), upload.uploadedBy(), upload.uploadedByName()))
                 .toList();
     }
 
-    public record LatestUploadResponse(ServicePerformanceWorkType workType, Instant uploadedAt, String uploadedBy) {
+    public record LatestUploadResponse(ServicePerformanceWorkType workType, Instant uploadedAt, String uploadedBy, String uploadedByName) {
     }
 
     @GetMapping

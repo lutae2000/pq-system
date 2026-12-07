@@ -150,6 +150,7 @@ export type ServicePerformanceLatestUpload = {
   workType: ServicePerformanceWorkType;
   uploadedAt: string | null;
   uploadedBy: string | null;
+  uploadedByName: string | null;
 };
 
 export type ServicePerformanceImportFilters = {

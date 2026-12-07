@@ -536,8 +536,6 @@ export function RolePermissionManagementPage() {
           </Card>
 
           <MenuPermissionCard
-            badgeLabel={`${permissionRows.length}건 메뉴`}
-            description="그룹 행에서 체크하면 하위 페이지 권한이 함께 적용됩니다."
             expandedMenuCodeSet={expandedMenuCodeSet}
             isPermissionChanged={isPermissionChanged}
             menuTree={menuTree}
@@ -551,6 +549,7 @@ export function RolePermissionManagementPage() {
             permissionByMenuCode={permissionByMenuCode}
             onSave={handleSavePermissions}
             saveDisabled={!selectedRoleCode || permissionsQuery.isFetching || savePermissionsMutation.isPending}
+            searchable
             title="메뉴 권한"
           />
         </Stack>

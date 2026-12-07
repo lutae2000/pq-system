@@ -17,11 +17,13 @@ import {
   TableContainer,
   TableHead,
   TableRow,
+  TextField,
   Typography,
 } from "@mui/material";
-import type { ReactNode } from "react";
+import { useMemo, useState, type ReactNode } from "react";
 
-import type { MenuTreeNode } from "@/lib/permissions/menuPermissionTree";
+import { filterMenuTree, type MenuTreeNode } from "@/lib/permissions/menuPermissionTree";
+import { standardFieldSx } from "@/components/common/FormControls";
 
 export type MenuPermissionRowLike = {
   create: boolean;
@@ -32,7 +34,7 @@ export type MenuPermissionRowLike = {
 };
 
 export type MenuPermissionCardProps = {
-  badgeLabel: string;
+  badgeLabel?: string;
   expandedMenuCodeSet: Set<string>;
   isPermissionChanged: (menuCode: string) => boolean;
   menuTree: MenuTreeNode[];
@@ -42,8 +44,9 @@ export type MenuPermissionCardProps = {
   permissionByMenuCode: Map<string, MenuPermissionRowLike>;
   onSave: (items: MenuPermissionRowLike[]) => void | Promise<void>;
   saveDisabled?: boolean;
+  searchable?: boolean;
   title: string;
-  description: string;
+  description?: string;
 };
 
 export function MenuPermissionCard({
@@ -57,9 +60,13 @@ export function MenuPermissionCard({
   permissionByMenuCode,
   onSave,
   saveDisabled = false,
+  searchable = false,
   title,
   description,
 }: MenuPermissionCardProps) {
+  const [keyword, setKeyword] = useState("");
+  const search = searchable ? keyword.trim() : "";
+  const filtered = useMemo(() => search ? filterMenuTree(menuTree, search) : undefined, [menuTree, search]);
   const changedPermissionItems = collectChangedPermissionItems(menuTree, permissionByMenuCode, isPermissionChanged);
 
   return (
@@ -70,12 +77,12 @@ export function MenuPermissionCard({
             <Typography sx={{ fontWeight: 800 }} variant="h6">
               {title}
             </Typography>
-            <Typography color="text.secondary" variant="body2">
-              {description}
-            </Typography>
-            <Typography color="text.secondary" sx={{ fontSize: 12, mt: 0.5 }} variant="body2">
-              {badgeLabel}
-            </Typography>
+            {description && (
+              <Typography color="text.secondary" variant="body2">{description}</Typography>
+            )}
+            {badgeLabel && (
+              <Typography color="text.secondary" sx={{ fontSize: 12, mt: 0.5 }} variant="body2">{badgeLabel}</Typography>
+            )}
           </Box>
           <Button
             disabled={saveDisabled || changedPermissionItems.length === 0}
@@ -91,6 +98,19 @@ export function MenuPermissionCard({
         </Box>
 
         <Divider sx={{ my: 1.5 }} />
+
+        {searchable && (
+          <TextField
+            fullWidth
+            label="메뉴 검색"
+            onChange={(event) => setKeyword(event.target.value)}
+            placeholder="메뉴명, 메뉴코드, 경로 검색"
+            size="small"
+            sx={{ ...standardFieldSx, mb: 1.5 }}
+            type="search"
+            value={keyword}
+          />
+        )}
 
         <TableContainer
           sx={{
@@ -129,7 +149,12 @@ export function MenuPermissionCard({
               </TableRow>
             </TableHead>
             <TableBody>
-              {menuTree.map((root) =>
+              {filtered?.nodes.length === 0 && (
+                <TableRow>
+                  <TableCell align="center" colSpan={6}>검색 결과가 없습니다.</TableCell>
+                </TableRow>
+              )}
+              {(filtered?.nodes ?? menuTree).map((root) =>
                 renderMenuRows(
                   root,
                   0,
@@ -139,6 +164,7 @@ export function MenuPermissionCard({
                   onToggleCell,
                   onToggleExpand,
                   permissionByMenuCode,
+                  filtered?.ancestorCodes,
                 ),
               )}
             </TableBody>
@@ -158,10 +184,12 @@ const renderMenuRows = (
   onToggleCell: (menuCode: string, field: "read" | "create" | "update" | "delete", menuType: string) => void,
   onToggleExpand: (menuCode: string) => void,
   permissionByMenuCode: Map<string, MenuPermissionRowLike>,
+  ancestorCodes?: Set<string>,
 ): ReactNode[] => {
   const permission = permissionByMenuCode.get(node.record.menuCode);
   const hasChildren = node.children.length > 0;
-  const isExpanded = expandedMenuCodeSet.has(node.record.menuCode);
+  const isExpanded = Boolean(ancestorCodes) || expandedMenuCodeSet.has(node.record.menuCode);
+  const isContextMenu = ancestorCodes?.has(node.record.menuCode) ?? false;
   const allChecked = Boolean(permission?.read && permission?.create && permission?.update && permission?.delete);
   const isChanged = isPermissionChanged(node.record.menuCode);
 
@@ -178,7 +206,7 @@ const renderMenuRows = (
     >
       <TableCell sx={{ py: 0.75, pr: 1 }}>
         <Box sx={{ display: "flex", alignItems: "center", minWidth: 0, pl: `${depth * 16}px` }}>
-          {hasChildren ? (
+          {hasChildren && !ancestorCodes ? (
             <IconButton onClick={() => onToggleExpand(node.record.menuCode)} size="small" sx={{ mr: 0.25, p: 0.5 }}>
               {isExpanded ? <ExpandMoreOutlinedIcon fontSize="inherit" /> : <ChevronRightOutlinedIcon fontSize="inherit" />}
             </IconButton>
@@ -196,19 +224,19 @@ const renderMenuRows = (
         </Box>
       </TableCell>
       <TableCell align="center" padding="checkbox" sx={{ py: 0.5, whiteSpace: "nowrap", px: 0.5 }}>
-        <Checkbox checked={allChecked} onChange={() => onToggleAll(node.record.menuCode, node.record.menuType)} />
+        <Checkbox checked={allChecked} disabled={isContextMenu} onChange={() => onToggleAll(node.record.menuCode, node.record.menuType)} />
       </TableCell>
       <TableCell align="center" padding="checkbox" sx={{ py: 0.5, whiteSpace: "nowrap", px: 0.5 }}>
-        <Checkbox checked={permission?.read ?? false} onChange={() => onToggleCell(node.record.menuCode, "read", node.record.menuType)} />
+        <Checkbox checked={permission?.read ?? false} disabled={isContextMenu} onChange={() => onToggleCell(node.record.menuCode, "read", node.record.menuType)} />
       </TableCell>
       <TableCell align="center" padding="checkbox" sx={{ py: 0.5, whiteSpace: "nowrap", px: 0.5 }}>
-        <Checkbox checked={permission?.create ?? false} onChange={() => onToggleCell(node.record.menuCode, "create", node.record.menuType)} />
+        <Checkbox checked={permission?.create ?? false} disabled={isContextMenu} onChange={() => onToggleCell(node.record.menuCode, "create", node.record.menuType)} />
       </TableCell>
       <TableCell align="center" padding="checkbox" sx={{ py: 0.5, whiteSpace: "nowrap", px: 0.5 }}>
-        <Checkbox checked={permission?.update ?? false} onChange={() => onToggleCell(node.record.menuCode, "update", node.record.menuType)} />
+        <Checkbox checked={permission?.update ?? false} disabled={isContextMenu} onChange={() => onToggleCell(node.record.menuCode, "update", node.record.menuType)} />
       </TableCell>
       <TableCell align="center" padding="checkbox" sx={{ py: 0.5, whiteSpace: "nowrap", px: 0.5 }}>
-        <Checkbox checked={permission?.delete ?? false} onChange={() => onToggleCell(node.record.menuCode, "delete", node.record.menuType)} />
+        <Checkbox checked={permission?.delete ?? false} disabled={isContextMenu} onChange={() => onToggleCell(node.record.menuCode, "delete", node.record.menuType)} />
       </TableCell>
     </TableRow>,
   ];
@@ -225,6 +253,7 @@ const renderMenuRows = (
           onToggleCell,
           onToggleExpand,
           permissionByMenuCode,
+          ancestorCodes,
         ),
       );
     });
