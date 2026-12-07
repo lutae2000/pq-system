@@ -6,6 +6,8 @@ import static com.cheil.cheil_be.application.common.validation.InputValues.requi
 import static com.cheil.cheil_be.common.text.StringValues.trimToNull;
 
 import com.cheil.cheil_be.application.common.port.out.CurrentActorPort;
+import com.cheil.cheil_be.application.notice.port.in.BusinessNotificationUseCase;
+import com.cheil.cheil_be.application.workoverlap.contract.model.WorkOverlapContract;
 import com.cheil.cheil_be.application.workoverlap.contract.model.WorkOverlapContractEngineer;
 import com.cheil.cheil_be.application.workoverlap.contract.model.WorkOverlapContractEngineerCandidate;
 import com.cheil.cheil_be.application.workoverlap.contract.model.WorkOverlapContractEngineerChangeCommand;
@@ -16,6 +18,7 @@ import com.cheil.cheil_be.application.workoverlap.contract.model.WorkOverlapCont
 import com.cheil.cheil_be.application.workoverlap.contract.model.WorkOverlapContractEngineerSaveCommand;
 import com.cheil.cheil_be.application.workoverlap.contract.port.in.WorkOverlapContractEngineerUseCase;
 import com.cheil.cheil_be.application.workoverlap.contract.port.out.WorkOverlapContractEngineerRepository;
+import com.cheil.cheil_be.application.workoverlap.contract.port.out.WorkOverlapContractRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -29,7 +32,9 @@ import com.cheil.cheil_be.application.common.exception.ApplicationException;
 public class WorkOverlapContractEngineerService implements WorkOverlapContractEngineerUseCase {
 
     private final WorkOverlapContractEngineerRepository repository;
+    private final WorkOverlapContractRepository contracts;
     private final CurrentActorPort currentActorPort;
+    private final BusinessNotificationUseCase notifications;
 
     @Transactional(readOnly = true)
     public List<WorkOverlapContractEngineerCandidate> findEngineerCandidates(
@@ -69,7 +74,7 @@ public class WorkOverlapContractEngineerService implements WorkOverlapContractEn
 
         String normalizedContractNo = requiredText(contractNo, "contractNo");
         String engineerId = requiredText(request.engineerId(), "engineerId");
-        repository.create(new WorkOverlapContractEngineerSaveCommand(
+        var command = new WorkOverlapContractEngineerSaveCommand(
                 normalizedContractNo,
                 null,
                 engineerId,
@@ -80,8 +85,12 @@ public class WorkOverlapContractEngineerService implements WorkOverlapContractEn
                 Boolean.TRUE.equals(request.pqTargetYn()),
                 trimToNull(request.remark()),
                 currentActorPort.currentActor()
-        ));
-        return findByEngineerId(normalizedContractNo, engineerId);
+        );
+        var contract = findContract(normalizedContractNo);
+        repository.create(command);
+        var created = findByEngineerId(normalizedContractNo, engineerId);
+        notifyChange(contract, "등록");
+        return created;
     }
 
     @Transactional
@@ -132,6 +141,7 @@ public class WorkOverlapContractEngineerService implements WorkOverlapContractEn
                 actor
         );
 
+        var contract = findContract(normalizedContractNo);
         boolean updated = repository.update(assignment);
         if (!updated) {
             throw ApplicationException.notFound("참여 기술자 정보를 찾을 수 없습니다.");
@@ -140,17 +150,31 @@ public class WorkOverlapContractEngineerService implements WorkOverlapContractEn
         if (history != null) {
             repository.createHistory(history);
         }
-        return findByEngineerId(normalizedContractNo, afterEngineerId);
+        var saved = findByEngineerId(normalizedContractNo, afterEngineerId);
+        notifyChange(contract, "수정");
+        return saved;
     }
 
     @Transactional
     public void delete(String contractNo, String engineerId) {
         String normalizedContractNo = requiredText(contractNo, "contractNo");
         String normalizedEngineerId = requiredText(engineerId, "engineerId");
+        var contract = findContract(normalizedContractNo);
         findByEngineerId(normalizedContractNo, normalizedEngineerId);
         if (!repository.delete(normalizedContractNo, normalizedEngineerId)) {
             throw ApplicationException.notFound("참여 기술자 정보를 찾을 수 없습니다.");
         }
+        notifyChange(contract, "삭제");
+    }
+
+    private WorkOverlapContract findContract(String contractNo) {
+        return contracts.findById(contractNo)
+                .orElseThrow(() -> ApplicationException.notFound("업무중복도 계약 정보를 찾을 수 없습니다."));
+    }
+
+    private void notifyChange(WorkOverlapContract contract, String action) {
+        notifications.publish(WorkOverlapContractNoticeTarget.detail(contract.contractNo()),
+                "업무중복도 계약 참여기술인 " + action, contract.serviceName());
     }
 
     private WorkOverlapContractEngineer findByEngineerId(String contractNo, String engineerId) {

@@ -173,7 +173,6 @@ public class WorkOverlapContractController {
             @PathVariable String contractNo,
             @Valid @RequestBody WorkOverlapContractEngineerRequest request
     ) {
-        workOverlapContractService.requireContract(contractNo);
         return ResponseEntity.ok(WorkOverlapContractEngineerResponse.from(
                 workOverlapContractEngineerService.create(contractNo, request.toCommand())
         ));
@@ -185,7 +184,6 @@ public class WorkOverlapContractController {
             @PathVariable String engineerId,
             @Valid @RequestBody WorkOverlapContractEngineerChangeRequest request
     ) {
-        workOverlapContractService.requireContract(contractNo);
         return ResponseEntity.ok(WorkOverlapContractEngineerResponse.from(
                 workOverlapContractEngineerService.update(contractNo, engineerId, request.toCommand())
         ));
@@ -196,7 +194,6 @@ public class WorkOverlapContractController {
             @PathVariable String contractNo,
             @PathVariable String engineerId
     ) {
-        workOverlapContractService.requireContract(contractNo);
         workOverlapContractEngineerService.delete(contractNo, engineerId);
         return ResponseEntity.noContent().build();
     }

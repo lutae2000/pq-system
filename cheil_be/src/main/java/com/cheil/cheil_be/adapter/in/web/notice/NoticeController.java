@@ -34,7 +34,7 @@ public class NoticeController {
     public ResponseEntity<List<NoticeResponse>> list(@RequestParam(defaultValue = "DASHBOARD") NoticeListScope scope) {
         return ResponseEntity.ok(noticeAdminService.findAll(scope).stream()
                 .filter(notice -> !BusinessNotificationUseCase.NOTICE_TYPE.equals(notice.getType())
-                        || permissions.hasForPath(notice.getTargetPath(), MenuPermissionAction.READ))
+                        || permissions.hasForPath(menuPath(notice), MenuPermissionAction.READ))
                 .map(NoticeResponse::from)
                 .toList());
     }
@@ -43,9 +43,14 @@ public class NoticeController {
     public ResponseEntity<NoticeResponse> get(@PathVariable String noticeId) {
         Notice notice = noticeAdminService.findById(noticeId);
         if (BusinessNotificationUseCase.NOTICE_TYPE.equals(notice.getType())) {
-            permissions.requireForPath(notice.getTargetPath(), MenuPermissionAction.READ);
+            permissions.requireForPath(menuPath(notice), MenuPermissionAction.READ);
         }
         return ResponseEntity.ok(NoticeResponse.from(notice));
+    }
+
+    private String menuPath(Notice notice) {
+        String targetPath = notice.getTargetPath();
+        return targetPath == null ? "" : targetPath.trim().split("[?#]", 2)[0];
     }
 
     @PostMapping

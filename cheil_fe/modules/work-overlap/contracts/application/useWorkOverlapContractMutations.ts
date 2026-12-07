@@ -1,9 +1,11 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { useCallback } from "react";
 
 import { noticeQueryKeys } from "@/modules/system/notices/application/queryKeys";
 import {
   createWorkOverlapContract,
   deleteWorkOverlapContract,
+  getWorkOverlapContract,
   updateWorkOverlapContract,
   type WorkOverlapContractRecord,
   type WorkOverlapContractRequest,
@@ -17,6 +19,7 @@ export function useWorkOverlapContractMutations({
   canDelete,
   canUpdate,
   onDeleted,
+  onDetailLoaded,
   onError,
   onSaved,
   toRequest,
@@ -25,6 +28,7 @@ export function useWorkOverlapContractMutations({
   canDelete: boolean;
   canUpdate: boolean;
   onDeleted: () => void;
+  onDetailLoaded: (record: WorkOverlapContractRecord) => void;
   onError: (error: unknown, fallback: string) => void;
   onSaved: (record: WorkOverlapContractRecord) => void;
   toRequest: (payload: WorkOverlapContractSavePayload) => WorkOverlapContractRequest;
@@ -35,6 +39,14 @@ export function useWorkOverlapContractMutations({
     queryClient.invalidateQueries({ queryKey: noticeQueryKeys.dashboard() }),
     invalidateOverlapEligibility(queryClient),
   ]);
+  const { mutate: fetchDetail } = useMutation({ mutationFn: getWorkOverlapContract });
+  const loadDetail = useCallback((contractNo: string) => {
+    fetchDetail(contractNo, {
+      onSuccess: onDetailLoaded,
+      onError: (error) => onError(error, "업무중복도 계약 상세를 불러오지 못했습니다."),
+    });
+  }, [fetchDetail, onDetailLoaded, onError]);
+
   const saveMutation = useMutation({
     mutationFn: (payload: WorkOverlapContractSavePayload) => {
       const request = toRequest(payload);
@@ -61,5 +73,5 @@ export function useWorkOverlapContractMutations({
     onSuccess: () => { onDeleted(); void invalidate(); },
     onError: (error) => onError(error, "삭제에 실패했습니다."),
   });
-  return { deleteMutation, saveMutation };
+  return { deleteMutation, loadDetail, saveMutation };
 }

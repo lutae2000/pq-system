@@ -11,7 +11,8 @@ import TrendingUpOutlinedIcon from "@mui/icons-material/TrendingUpOutlined";
 import { Alert, Box, Button, Card, CardContent, Chip, MenuItem, Stack, TextField, Typography } from "@mui/material";
 import type { GridColDef, GridPaginationModel, GridRenderCellParams, GridRowParams } from "@mui/x-data-grid";
 import dynamic from "next/dynamic";
-import { useEffect, useMemo, useState } from "react";
+import { useSearchParams } from "next/navigation";
+import { Suspense, useCallback, useEffect, useMemo, useState } from "react";
 import { AutoCompleteField } from "@/components/common/AutoCompleteField";
 
 import { ConfirmActionDialog, ConfirmDeleteDialog } from "@/components/common/ConfirmActionDialog";
@@ -50,6 +51,25 @@ const WorkOverlapContractDetailDialog = dynamic(
   () => import("@/modules/work-overlap/contracts/WorkOverlapContractDetailDialog").then((module) => module.WorkOverlapContractDetailDialog),
   { ssr: false },
 );
+
+const WORK_OVERLAP_CONTRACT_PATH = "/work-overlap/contracts";
+const CONTRACT_NO_PARAM = "contractNo";
+
+function WorkOverlapContractDetailLink({ enabled, onOpen }: { enabled: boolean; onOpen: (contractNo: string) => void }) {
+  const linkedContractNo = useSearchParams().get(CONTRACT_NO_PARAM);
+
+  useEffect(() => {
+    if (!enabled || !linkedContractNo?.trim()) return;
+
+    const url = new URL(window.location.href);
+    if (url.pathname !== WORK_OVERLAP_CONTRACT_PATH || url.searchParams.get(CONTRACT_NO_PARAM) !== linkedContractNo) return;
+    url.searchParams.delete(CONTRACT_NO_PARAM);
+    window.history.replaceState(null, "", url);
+    onOpen(linkedContractNo);
+  }, [enabled, linkedContractNo, onOpen]);
+
+  return null;
+}
 
 type WorkOverlapContractFilters = Omit<WorkOverlapContractSearchParams, "page" | "size" | "referenceDate"> & {
   cemsConfirm: "" | "true" | "false";
@@ -377,10 +397,17 @@ export function WorkOverlapContractManagementPage() {
       renderCell: ({ row }: GridRenderCellParams<WorkOverlapContractRecord>) => renderCemsChip(row.cemsConfirm),
     },
   ];
-  const { deleteMutation, saveMutation } = useWorkOverlapContractMutations({
+  const openEditDialog = useCallback((record: WorkOverlapContractRecord) => {
+    setEditingRecord(record);
+    setDialogSeed((current) => current + 1);
+    setDialogOpen(true);
+  }, []);
+
+  const { deleteMutation, loadDetail, saveMutation } = useWorkOverlapContractMutations({
     canCreate,
     canDelete,
     canUpdate,
+    onDetailLoaded: openEditDialog,
     onDeleted: () => {
       setDeleteTarget(null);
       setDialogOpen(false);
@@ -419,22 +446,15 @@ export function WorkOverlapContractManagementPage() {
     setDialogOpen(true);
   };
 
-  const openEditDialog = (record: WorkOverlapContractRecord | null) => {
-    if (!record) {
-      return;
-    }
-
-    setEditingRecord(record);
-    setDialogSeed((current) => current + 1);
-    setDialogOpen(true);
-  };
-
   return (
     <Box>
       <PageHeader
         title="업무중복도 계약관리"
-        action={canRead ? <NotificationPreferenceButton menuPath="/work-overlap/contracts" /> : undefined}
+        action={canRead ? <NotificationPreferenceButton menuPath={WORK_OVERLAP_CONTRACT_PATH} /> : undefined}
       />
+      <Suspense fallback={null}>
+        <WorkOverlapContractDetailLink enabled={tabQueryEnabled} onOpen={loadDetail} />
+      </Suspense>
 
       {!canRead ? (
         <Alert severity="warning">업무중복도 계약관리 조회 권한이 없습니다.</Alert>

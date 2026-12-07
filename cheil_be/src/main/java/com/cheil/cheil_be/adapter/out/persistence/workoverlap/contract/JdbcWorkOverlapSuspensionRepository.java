@@ -1,6 +1,7 @@
 package com.cheil.cheil_be.adapter.out.persistence.workoverlap.contract;
 
 import java.util.List;
+import java.util.Optional;
 import com.cheil.cheil_be.application.workoverlap.contract.model.WorkOverlapSuspension;
 import com.cheil.cheil_be.application.workoverlap.contract.port.out.WorkOverlapSuspensionRepository;
 import lombok.RequiredArgsConstructor;
@@ -13,9 +14,9 @@ public class JdbcWorkOverlapSuspensionRepository implements WorkOverlapSuspensio
     private final JdbcClient jdbcClient;
 
     @Override
-    public boolean contractExists(String contractNo) {
-        return jdbcClient.sql("SELECT EXISTS (SELECT 1 FROM work_overlap_contracts WHERE contract_no = :contractNo)")
-                .param("contractNo", contractNo).query(Boolean.class).single();
+    public Optional<String> findContractName(String contractNo) {
+        return jdbcClient.sql("SELECT service_name FROM work_overlap_contracts WHERE contract_no = :contractNo")
+                .param("contractNo", contractNo).query(String.class).optional();
     }
 
     @Override

@@ -162,7 +162,7 @@ public class WorkOverlapContractService implements WorkOverlapContractUseCase {
     public WorkOverlapContract create(WorkOverlapContractCommand request) {
         var command = normalize(request);
         var saved = repository.create(generateContractNo(), command);
-        notifyChange(saved, "등록");
+        notifyChange(saved, "등록", WorkOverlapContractNoticeTarget.detail(saved.contractNo()));
         return withRemainingDays(saved);
     }
 
@@ -172,7 +172,7 @@ public class WorkOverlapContractService implements WorkOverlapContractUseCase {
         var updated = repository.update(InputValues.requiredText(contractNo, "contractNo"), normalize(request))
                 .orElseThrow(WorkOverlapContractService::contractNotFound);
         if (updated.changed()) {
-            notifyChange(updated.contract(), "수정");
+            notifyChange(updated.contract(), "수정", WorkOverlapContractNoticeTarget.detail(updated.contract().contractNo()));
         }
         return withRemainingDays(updated.contract());
     }
@@ -182,12 +182,11 @@ public class WorkOverlapContractService implements WorkOverlapContractUseCase {
     public void delete(String contractNo) {
         var deleted = repository.delete(InputValues.requiredText(contractNo, "contractNo"))
                 .orElseThrow(WorkOverlapContractService::contractNotFound);
-        notifyChange(deleted, "삭제");
+        notifyChange(deleted, "삭제", WorkOverlapContractNoticeTarget.MENU_PATH);
     }
 
-    private void notifyChange(WorkOverlapContract contract, String action) {
-        notifications.publish("/work-overlap/contracts", "업무중복도 계약 " + action,
-                contract.contractNo() + " " + contract.serviceName());
+    private void notifyChange(WorkOverlapContract contract, String action, String targetPath) {
+        notifications.publish(targetPath, "업무중복도 계약 " + action, contract.serviceName());
     }
 
     private WorkOverlapContract withRemainingDays(WorkOverlapContract contract) {

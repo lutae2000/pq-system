@@ -10,11 +10,15 @@ import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 import java.util.List;
+import java.util.Optional;
 
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 
 import com.cheil.cheil_be.application.common.exception.ApplicationException;
+import com.cheil.cheil_be.application.notice.port.in.BusinessNotificationUseCase;
+import com.cheil.cheil_be.application.workoverlap.contract.model.WorkOverlapContract;
 import com.cheil.cheil_be.application.workoverlap.contract.model.WorkOverlapContractEngineer;
 import com.cheil.cheil_be.application.workoverlap.contract.model.WorkOverlapContractEngineerChangeCommand;
 import com.cheil.cheil_be.application.workoverlap.contract.model.WorkOverlapContractEngineerCreateCommand;
@@ -23,10 +27,21 @@ import com.cheil.cheil_be.application.workoverlap.contract.model.WorkOverlapCont
 import com.cheil.cheil_be.application.workoverlap.contract.model.WorkOverlapContractEngineerSaveCommand;
 import com.cheil.cheil_be.application.workoverlap.contract.port.in.WorkOverlapContractEngineerUseCase;
 import com.cheil.cheil_be.application.workoverlap.contract.port.out.WorkOverlapContractEngineerRepository;
+import com.cheil.cheil_be.application.workoverlap.contract.port.out.WorkOverlapContractRepository;
 
 class WorkOverlapContractEngineerServiceTest {
     private final WorkOverlapContractEngineerRepository repository = mock(WorkOverlapContractEngineerRepository.class);
-    private final WorkOverlapContractEngineerUseCase useCase = new WorkOverlapContractEngineerService(repository, () -> "actor");
+    private final WorkOverlapContractRepository contracts = mock(WorkOverlapContractRepository.class);
+    private final BusinessNotificationUseCase notifications = mock(BusinessNotificationUseCase.class);
+    private final WorkOverlapContractEngineerUseCase useCase = new WorkOverlapContractEngineerService(repository, contracts, () -> "actor", notifications);
+
+    @BeforeEach
+    void provideContract() {
+        var contract = mock(WorkOverlapContract.class);
+        when(contract.contractNo()).thenReturn("C0001");
+        when(contract.serviceName()).thenReturn("교량 설계 용역");
+        when(contracts.findById("C0001")).thenReturn(Optional.of(contract));
+    }
 
     @Test
     void createPassesBothDatesToRepository() {
@@ -41,6 +56,7 @@ class WorkOverlapContractEngineerServiceTest {
         assertThat(command.getValue().participationDate()).isEqualTo("20261101");
         assertThat(command.getValue().participationEndDate()).isEqualTo("20261130");
         assertThat(result.participationEndDate()).isEqualTo("2026-11-30");
+        verify(notifications).publish("/work-overlap/contracts?contractNo=C0001", "업무중복도 계약 참여기술인 등록", "교량 설계 용역");
     }
 
     @Test
@@ -60,6 +76,7 @@ class WorkOverlapContractEngineerServiceTest {
         assertThat(command.getValue().remark()).isEqualTo("수정한 비고");
         assertThat(command.getValue().participationEndDate()).isNull();
         verify(repository, never()).createHistory(any());
+        verify(notifications).publish("/work-overlap/contracts?contractNo=C0001", "업무중복도 계약 참여기술인 수정", "교량 설계 용역");
     }
 
     @Test
@@ -95,7 +112,7 @@ class WorkOverlapContractEngineerServiceTest {
         );
 
         assertThatThrownBy(() -> useCase.create("C0001", command)).isInstanceOf(ApplicationException.class);
-        verifyNoInteractions(repository);
+        verifyNoInteractions(repository, notifications);
     }
 
     private WorkOverlapContractEngineer engineer(String endDate) {

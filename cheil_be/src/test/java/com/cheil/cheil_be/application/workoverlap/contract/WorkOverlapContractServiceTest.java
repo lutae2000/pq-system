@@ -26,6 +26,7 @@ import org.springframework.data.domain.Sort;
 class WorkOverlapContractServiceTest {
     private static final String MENU_PATH = "/work-overlap/contracts";
     private static final String CONTRACT_NO = "C0000001";
+    private static final String DETAIL_PATH = MENU_PATH + "?contractNo=" + CONTRACT_NO;
     private static final WorkOverlapContractCommand COMMAND = new WorkOverlapContractCommand(
             null, null, null, true, "용역명", null, null, null, null, null, null, false, false, false, null);
     private static final WorkOverlapContract CONTRACT = new WorkOverlapContract(
@@ -66,7 +67,7 @@ class WorkOverlapContractServiceTest {
 
         service.create(COMMAND);
 
-        verify(notifications).publish(MENU_PATH, "업무중복도 계약 등록", CONTRACT_NO + " 용역명");
+        verify(notifications).publish(DETAIL_PATH, "업무중복도 계약 등록", "용역명");
     }
 
     @Test
@@ -75,7 +76,7 @@ class WorkOverlapContractServiceTest {
 
         service.update(CONTRACT_NO, COMMAND);
 
-        verify(notifications).publish(MENU_PATH, "업무중복도 계약 수정", CONTRACT_NO + " 용역명");
+        verify(notifications).publish(DETAIL_PATH, "업무중복도 계약 수정", "용역명");
     }
 
     @Test
@@ -93,7 +94,7 @@ class WorkOverlapContractServiceTest {
 
         service.delete(CONTRACT_NO);
 
-        verify(notifications).publish(MENU_PATH, "업무중복도 계약 삭제", CONTRACT_NO + " 용역명");
+        verify(notifications).publish(MENU_PATH, "업무중복도 계약 삭제", "용역명");
     }
 
     @Test
