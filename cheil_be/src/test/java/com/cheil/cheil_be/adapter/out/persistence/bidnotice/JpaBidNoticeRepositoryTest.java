@@ -100,36 +100,38 @@ class JpaBidNoticeRepositoryTest {
         when(listQuery.unwrap(org.hibernate.query.Query.class)).thenReturn(listQuery);
         when(countQuery.unwrap(org.hibernate.query.Query.class)).thenReturn(countQuery);
         when(listQuery.getResultList()).thenReturn(List.of());
-        when(countQuery.getSingleResult()).thenReturn(3L);
+        when(countQuery.getSingleResult()).thenReturn(250L);
         var repository = new JpaBidNoticeRepository(mock(BidNoticeJpaRepository.class), entityManager,
                 new JPAQueryFactory(HQLTemplates.DEFAULT, entityManager));
         var condition = new BidNoticeSearchCondition(
-                null, " Water ", " FAK ", " Urgent ", null, null, null, "CAA", null, null,
+                null, " Water ", " FAK ", " Urgent ", null, null, null, " ZA ", "CAA", null, null,
                 null, null, null, null, null, null, null, List.of(" Y ", "", "N", "Y"));
 
-        var pageable = PageRequest.of(1, 5, Sort.by(Sort.Order.asc("pqSubmitDate"), Sort.Order.desc("unknown")));
-        assertThat(repository.findAll(condition, pageable, null).getTotalElements()).isEqualTo(3);
+        var pageable = PageRequest.of(2, 100, Sort.by(Sort.Order.asc("pqSubmitDate"), Sort.Order.desc("unknown")));
+        assertThat(repository.findAll(condition, pageable, null).getTotalElements()).isEqualTo(250);
 
         ArgumentCaptor<String> queries = ArgumentCaptor.forClass(String.class);
         verify(entityManager, times(2)).createQuery(queries.capture());
         assertThat(queries.getAllValues()).allSatisfy(query -> assertThat(query)
                 .contains("left join ClientEntity client", "lower(client.orderNameLong) like",
                         "lower(bidNoticeEntity.orderClient) like", "and lower(bidNoticeEntity.remark) like",
-                        "and bidNoticeEntity.orderMethod =", "and bidNoticeEntity.businessType =",
+                        "and bidNoticeEntity.orderMethod =", "and trim(bidNoticeEntity.bidMethod) =", "and bidNoticeEntity.businessType =",
                         "and bidNoticeEntity.participateYn in"));
         assertThat(queries.getAllValues().getFirst())
                 .contains("order by case when length(trim(bidNoticeEntity.pqSubmitDate)) = 12",
                         "end asc nulls last, bidNoticeEntity.bidSeq desc")
                 .doesNotContain("unknown");
         assertThat(queries.getAllValues().getLast()).doesNotContain("order by");
-        verify(listQuery).setFirstResult(5);
+        verify(listQuery).setFirstResult(200);
+        verify(listQuery).setMaxResults(100);
         for (Query query : List.of(listQuery, countQuery)) {
             verify(query).setParameter(1, "%water%");
             verify(query).setParameter(2, "%water%");
             verify(query).setParameter(3, "%urgent%");
             verify(query).setParameter(4, "FAK");
-            verify(query).setParameter(5, "CAA");
-            verify(query).setParameter(6, List.of("Y", "N"));
+            verify(query).setParameter(5, "ZA");
+            verify(query).setParameter(6, "CAA");
+            verify(query).setParameter(7, List.of("Y", "N"));
         }
     }
 }

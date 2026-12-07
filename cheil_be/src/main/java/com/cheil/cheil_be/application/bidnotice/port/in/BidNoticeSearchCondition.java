@@ -14,6 +14,7 @@ public record BidNoticeSearchCondition(
         String departmentCode,
         String superDecideEmpno,
         String bidType,
+        String bidMethod,
         String businessType,
         String fieldOfWorkCode,
         String scopeOfWorkCode,

@@ -143,7 +143,8 @@ public class CompanyPerformanceAdminService implements CompanyPerformanceAdminUs
                 createdAt,
                 createdId,
                 lastChangedAt,
-                lastChangedId
+                lastChangedId,
+                false
         );
     }
 

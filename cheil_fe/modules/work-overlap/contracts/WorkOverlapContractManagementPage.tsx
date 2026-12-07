@@ -19,6 +19,7 @@ import { EnterpriseDataGrid } from "@/components/common/EnterpriseDataGrid";
 import { standardFieldSx } from "@/components/common/FormControls";
 import { useTabQueryEnabled } from "@/components/layout/TabActivityContext";
 import { PageHeader } from "@/components/common/PageHeader";
+import { NotificationPreferenceButton } from "@/components/common/NotificationPreferenceButton";
 import { SearchPanel } from "@/components/common/SearchPanel";
 import { todayLocalDate } from "@/modules/common/formatters";
 import { useAppSnackbar } from "@/lib/providers/AppSnackbarProvider";
@@ -430,7 +431,10 @@ export function WorkOverlapContractManagementPage() {
 
   return (
     <Box>
-      <PageHeader title="업무중복도 계약관리" />
+      <PageHeader
+        title="업무중복도 계약관리"
+        action={canRead ? <NotificationPreferenceButton menuPath="/work-overlap/contracts" /> : undefined}
+      />
 
       {!canRead ? (
         <Alert severity="warning">업무중복도 계약관리 조회 권한이 없습니다.</Alert>

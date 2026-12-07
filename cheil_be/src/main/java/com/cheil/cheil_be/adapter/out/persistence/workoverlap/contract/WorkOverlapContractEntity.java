@@ -1,6 +1,7 @@
 package com.cheil.cheil_be.adapter.out.persistence.workoverlap.contract;
 
 import java.math.BigDecimal;
+import java.math.RoundingMode;
 
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
@@ -11,8 +12,8 @@ import lombok.AccessLevel;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 
-import com.cheil.cheil_be.adapter.in.web.workoverlap.contract.WorkOverlapContractRequest;
-import com.cheil.cheil_be.adapter.in.web.workoverlap.contract.WorkOverlapContractResponse;
+import com.cheil.cheil_be.application.workoverlap.contract.model.WorkOverlapContractCommand;
+import com.cheil.cheil_be.application.workoverlap.contract.model.WorkOverlapContract;
 import com.cheil.cheil_be.adapter.out.persistence.common.AuditEntity;
 
 @Entity
@@ -88,12 +89,12 @@ public class WorkOverlapContractEntity extends AuditEntity {
     @Column(name = "remark", columnDefinition = "TEXT")
     private String remark;
 
-    public WorkOverlapContractEntity(String contractNo, WorkOverlapContractRequest request) {
+    public WorkOverlapContractEntity(String contractNo, WorkOverlapContractCommand request) {
         this.contractNo = contractNo;
         update(request);
     }
 
-    public void update(WorkOverlapContractRequest request) {
+    public void update(WorkOverlapContractCommand request) {
         serviceType = request.serviceType();
         clientName = request.clientName();
         supervisingDepartmentCode = request.supervisingDepartmentCode();
@@ -102,8 +103,8 @@ public class WorkOverlapContractEntity extends AuditEntity {
         constructionStartDate = request.constructionStartDate();
         constructionCompleteDate = request.constructionCompleteDate();
         managementServiceCompleteDate = request.managementServiceCompleteDate();
-        contractAmount = request.contractAmount();
-        shareAmount = request.shareAmount();
+        contractAmount = amountAfterUpdate(contractAmount, request.contractAmount());
+        shareAmount = amountAfterUpdate(shareAmount, request.shareAmount());
         jointContractRatio = request.jointContractRatio();
         performanceCertification = Boolean.TRUE.equals(request.performanceCertification());
         participateListDocument = Boolean.TRUE.equals(request.participateListDocument());
@@ -111,8 +112,16 @@ public class WorkOverlapContractEntity extends AuditEntity {
         remark = request.remark();
     }
 
-    public WorkOverlapContractResponse toResponse(Integer remainDate) {
-        return new WorkOverlapContractResponse(
+    private BigDecimal amountAfterUpdate(BigDecimal existing, BigDecimal requested) {
+        if (existing != null && requested != null
+                && existing.compareTo(requested.setScale(0, RoundingMode.HALF_UP)) == 0) {
+            return existing;
+        }
+        return requested;
+    }
+
+    public WorkOverlapContract toModel() {
+        return new WorkOverlapContract(
                 contractNo,
                 serviceType,
                 clientName,
@@ -136,7 +145,7 @@ public class WorkOverlapContractEntity extends AuditEntity {
                 createdId,
                 lastChangedAt == null ? null : lastChangedAt.toString(),
                 lastChangedId,
-                remainDate
+                null
         );
     }
 }

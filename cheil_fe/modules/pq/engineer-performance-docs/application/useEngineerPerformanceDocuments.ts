@@ -16,6 +16,7 @@ import {
 } from "@/modules/pq/engineer-performance-docs/api";
 import { engineerPerformanceDocumentsQueryKeys } from "@/modules/pq/engineer-performance-docs/application/queryKeys";
 import { downloadEngineerPerformanceReviewWorkbook } from "@/modules/pq/engineer-performance-docs/engineerPerformanceDocumentsExcel";
+import { projectHistoryDateSortValue } from "../domain/projectHistoryOrder";
 
 type InlineDocumentValueChange = {
   educationId: number | null;
@@ -52,14 +53,9 @@ const invalidateReviewResults = (queryClient: ReturnType<typeof useQueryClient>)
 
 const text = (value: string | number | null | undefined) => String(value ?? "").trim();
 
-const dateSortValue = (value: string | number | null | undefined) => {
-  const digits = text(value).replace(/\D/g, "").slice(0, 8);
-  return digits.length === 8 ? Number(digits) : Number.MAX_SAFE_INTEGER;
-};
-
 const compareHistoryRowsForDisplayOrder = (left: EngineerProjectHistoryReviewRecord, right: EngineerProjectHistoryReviewRecord) =>
-  dateSortValue(left.contractFromDate) - dateSortValue(right.contractFromDate) ||
-  dateSortValue(left.startDate) - dateSortValue(right.startDate);
+  projectHistoryDateSortValue(left.contractFromDate) - projectHistoryDateSortValue(right.contractFromDate)
+  || projectHistoryDateSortValue(left.startDate) - projectHistoryDateSortValue(right.startDate);
 
 export function useEngineerPerformanceDocuments({
   activeEngineerId,

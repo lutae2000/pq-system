@@ -23,6 +23,9 @@ import java.util.zip.ZipInputStream;
 import java.util.zip.ZipOutputStream;
 import javax.xml.parsers.DocumentBuilderFactory;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.NullSource;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.mockito.ArgumentMatchers;
 import org.springframework.jdbc.core.RowMapper;
 import org.springframework.jdbc.core.simple.JdbcClient;
@@ -30,6 +33,38 @@ import org.springframework.mock.web.MockMultipartFile;
 import org.w3c.dom.Element;
 
 class HwpxDocumentGenerationServiceTest {
+
+    @ParameterizedTest
+    @ValueSource(strings = "부장")
+    @NullSource
+    void generatesTheBasicPositionFromTheEngineerMasterGrade(String grade) throws Exception {
+        var engineerService = mock(EngineerAdminUseCase.class);
+        var basic = new EngineerDtos.Basic("E100", "기술인", null, null, null, grade, null, null, null,
+                null, "설계", null, null);
+        when(engineerService.findByEngrId("E100")).thenReturn(
+                new EngineerDtos.Profile(basic, List.of(), List.of(), List.of(), List.of(), List.of(), List.of()));
+
+        var reviewService = mock(EngineerPerformanceDocumentService.class);
+        when(reviewService.findReviewResults(7L, "E100", null)).thenReturn(List.of());
+        var jdbc = mock(JdbcClient.class);
+        var query = mock(JdbcClient.StatementSpec.class);
+        var settings = mock(JdbcClient.MappedQuerySpec.class);
+        when(jdbc.sql(anyString())).thenReturn(query);
+        when(query.params(anyMap())).thenReturn(query);
+        when(query.query(ArgumentMatchers.<RowMapper<Object>>any())).thenReturn(settings);
+        when(settings.optional()).thenReturn(Optional.empty());
+
+        var service = new HwpxDocumentGenerationService(engineerService, mock(BidNoticeAdminService.class), reviewService, jdbc);
+        String position = "기본_직위";
+        var request = new HwpxGenerateRequest(7L, List.of("E100"), null, Map.of(position, "summary.position"));
+        byte[] result = service.generate(template(position), request);
+
+        byte[] document = zipEntry(result, "기술인_기술인실적.hwpx");
+        byte[] section = zipEntry(document, "Contents/section0.xml");
+        var cell = DocumentBuilderFactory.newInstance().newDocumentBuilder()
+                .parse(new ByteArrayInputStream(section)).getElementsByTagName("hp:tc").item(0);
+        assertThat(cell.getTextContent()).isEqualTo(grade == null ? "" : grade);
+    }
 
     @Test
     void generatesTheLicenseIssueDateInTheFormatRequestedByEachFieldName() throws Exception {

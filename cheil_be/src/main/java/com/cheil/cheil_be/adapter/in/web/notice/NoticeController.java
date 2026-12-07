@@ -15,7 +15,10 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
 import com.cheil.cheil_be.application.notice.port.in.NoticeAdminUseCase;
+import com.cheil.cheil_be.application.notice.port.in.BusinessNotificationUseCase;
 import com.cheil.cheil_be.application.notice.port.in.NoticeAdminUseCase.NoticeListScope;
+import com.cheil.cheil_be.common.security.MenuPermissionAction;
+import com.cheil.cheil_be.common.security.MenuPermissionGuard;
 import com.cheil.cheil_be.domain.notice.Notice;
 
 /** 시스템 공지사항을 조회하고 관리하는 API다. */
@@ -25,15 +28,24 @@ import com.cheil.cheil_be.domain.notice.Notice;
 public class NoticeController {
 
     private final NoticeAdminUseCase noticeAdminService;
+    private final MenuPermissionGuard permissions;
 
     @GetMapping
     public ResponseEntity<List<NoticeResponse>> list(@RequestParam(defaultValue = "DASHBOARD") NoticeListScope scope) {
-        return ResponseEntity.ok(noticeAdminService.findAll(scope).stream().map(NoticeResponse::from).toList());
+        return ResponseEntity.ok(noticeAdminService.findAll(scope).stream()
+                .filter(notice -> !BusinessNotificationUseCase.NOTICE_TYPE.equals(notice.getType())
+                        || permissions.hasForPath(notice.getTargetPath(), MenuPermissionAction.READ))
+                .map(NoticeResponse::from)
+                .toList());
     }
 
     @GetMapping("/{noticeId}")
     public ResponseEntity<NoticeResponse> get(@PathVariable String noticeId) {
-        return ResponseEntity.ok(NoticeResponse.from(noticeAdminService.findById(noticeId)));
+        Notice notice = noticeAdminService.findById(noticeId);
+        if (BusinessNotificationUseCase.NOTICE_TYPE.equals(notice.getType())) {
+            permissions.requireForPath(notice.getTargetPath(), MenuPermissionAction.READ);
+        }
+        return ResponseEntity.ok(NoticeResponse.from(notice));
     }
 
     @PostMapping

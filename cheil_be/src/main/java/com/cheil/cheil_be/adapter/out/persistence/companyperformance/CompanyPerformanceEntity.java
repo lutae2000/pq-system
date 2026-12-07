@@ -15,6 +15,7 @@ import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
+import org.hibernate.annotations.Formula;
 
 import com.cheil.cheil_be.domain.companyperformance.CompanyPerformance;
 
@@ -100,6 +101,15 @@ class CompanyPerformanceEntity {
     @Column(name = "last_changed_id", length = 100)
     private String lastChangedId;
 
+    @Formula("""
+            exists (
+                select 1
+                from company_performance_construction_kinds kind
+                where kind.seq = {alias}.seq
+            )
+            """)
+    private boolean hasConstructionKinds;
+
     static CompanyPerformanceEntity from(CompanyPerformance companyPerformance) {
         return CompanyPerformanceEntity.builder()
                 .seq(companyPerformance.seq())
@@ -180,7 +190,8 @@ class CompanyPerformanceEntity {
                 createdAt,
                 createdId,
                 lastChangedAt,
-                lastChangedId
+                lastChangedId,
+                hasConstructionKinds
         );
     }
 }

@@ -14,6 +14,7 @@ import { useAuthSession } from "@/lib/auth/useAuthSession";
 import { NoticeLayerDialog } from "@/modules/system/notices/NoticeLayerDialog";
 import { NotificationCenterDialog } from "@/modules/system/notices/NotificationCenterDialog";
 import { getNotificationPreferences, listNoticesDashboard } from "@/modules/system/notices/api";
+import { noticeQueryKeys } from "@/modules/system/notices/application/queryKeys";
 import { findMenuPermissionByPath, getReadableMenuPermissions } from "@/shared/navigation/menuPermissionUtils";
 import { useMounted } from "@/hooks/useMounted";
 import { useLayoutStore } from "@/store/layoutStore";
@@ -97,9 +98,10 @@ export function AppShell({ children }: { children: ReactNode }) {
     ROUTE_GUARD_ENABLED && !isPublicRoute ? "checking" : "allowed",
   );
   const noticesQuery = useQuery({
-    queryKey: ["system-notices"],
+    queryKey: noticeQueryKeys.dashboard(),
     queryFn: listNoticesDashboard,
     enabled: shouldLoadNotices && authState === "allowed",
+    refetchInterval: 30_000,
   });
   const notificationPreferencesQuery = useQuery({
     queryKey: ["notification-preferences"],

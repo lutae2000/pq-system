@@ -381,54 +381,21 @@ const includesKeyword = (row: WorkOverlapEngineerRow, keyword: string) => {
     .some((value) => value.includes(normalized));
 };
 
-function SummaryCard({
-  color,
+function ContractSummaryItem({
   icon,
   label,
   value,
 }: {
-  color: string;
   icon: ReactNode;
   label: string;
   value: string;
 }) {
   return (
-    <Card sx={{ border: "1px solid", borderColor: "divider", height: 80 }}>
-      <CardContent
-        sx={{
-          alignItems: "center",
-          display: "flex",
-          height: "100%",
-          justifyContent: "space-between",
-          p: 1.25,
-          "&:last-child": { pb: 1.25 },
-        }}
-      >
-        <Box sx={{ minWidth: 0 }}>
-          <Typography color="text.secondary" variant="caption">
-            {label}
-          </Typography>
-          <Typography sx={{ fontWeight: 900, lineHeight: 1.15, mt: 0.5 }} variant="h5">
-            {value}
-          </Typography>
-        </Box>
-        <Box
-          sx={{
-            alignItems: "center",
-            bgcolor: color,
-            borderRadius: 1.5,
-            color: "common.white",
-            display: "flex",
-            flexShrink: 0,
-            height: 38,
-            justifyContent: "center",
-            width: 38,
-          }}
-        >
-          {icon}
-        </Box>
-      </CardContent>
-    </Card>
+    <Box sx={{ alignItems: "center", border: "1px solid", borderColor: "divider", borderRadius: 1, display: "flex", flex: "1 0 auto", gap: 0.75, px: 1, py: 0.5 }}>
+      {icon}
+      <Typography color="text.secondary" noWrap variant="caption">{label}</Typography>
+      <Typography noWrap sx={{ fontWeight: 700, ml: "auto" }} variant="body2">{value}</Typography>
+    </Box>
   );
 }
 
@@ -873,27 +840,6 @@ export function WorkOverlapEngineerListPage() {
             </Box>
           </SearchPanel>
 
-          <Box sx={{ display: "grid", gap: 1.25, gridTemplateColumns: { xs: "1fr", sm: "repeat(3, minmax(0, 1fr))" } }}>
-            <SummaryCard
-              color="primary.main"
-              icon={<BadgeOutlinedIcon fontSize="small" />}
-              label="선택 건수"
-              value={`${selectedContractCount}건`}
-            />
-            <SummaryCard
-              color="success.main"
-              icon={<WorkOutlineOutlinedIcon fontSize="small" />}
-              label="인정일수 합계"
-              value={`${recognizedDaysTotal.toLocaleString("ko-KR")}일`}
-            />
-            <SummaryCard
-              color="warning.main"
-              icon={<EngineeringOutlinedIcon fontSize="small" />}
-              label="업무 중복도"
-              value={overlapRate === null ? "-" : `${overlapRate.toFixed(1)}%`}
-            />
-          </Box>
-
           <Box
             sx={{
               display: "grid",
@@ -968,7 +914,7 @@ export function WorkOverlapEngineerListPage() {
 
             <Card sx={{ display: "flex", height: ENGINEER_LIST_CARD_HEIGHT, minWidth: 0, overflow: "hidden", width: "100%" }}>
               <CardContent sx={{ display: "flex", flex: 1, flexDirection: "column", gap: 1.5, minHeight: 0, minWidth: 0, overflow: "hidden", p: 2 }}>
-                <Box sx={{ alignItems: "flex-start", display: "flex", justifyContent: "space-between", gap: 1, mb: 2 }}>
+                <Box sx={{ alignItems: "flex-start", display: "flex", justifyContent: "space-between", gap: 1 }}>
                   <Box sx={{ minWidth: 0 }}>
                     <Typography sx={{ fontWeight: 800 }} variant="h6">
                       참여 계약 현황
@@ -1034,6 +980,24 @@ export function WorkOverlapEngineerListPage() {
                       {engineerListCollapsed ? <KeyboardDoubleArrowRightOutlinedIcon fontSize="small" /> : <KeyboardDoubleArrowLeftOutlinedIcon fontSize="small" />}
                     </IconButton>
                   </Tooltip>
+                </Box>
+
+                <Box sx={{ display: "flex", flexWrap: "wrap", gap: 0.75 }}>
+                  <ContractSummaryItem
+                    icon={<BadgeOutlinedIcon color="primary" fontSize="small" />}
+                    label="선택 건수"
+                    value={`${selectedContractCount}건`}
+                  />
+                  <ContractSummaryItem
+                    icon={<WorkOutlineOutlinedIcon color="success" fontSize="small" />}
+                    label="인정일수 합계"
+                    value={`${recognizedDaysTotal.toLocaleString("ko-KR")}일`}
+                  />
+                  <ContractSummaryItem
+                    icon={<EngineeringOutlinedIcon color="warning" fontSize="small" />}
+                    label="업무 중복도"
+                    value={overlapRate === null ? "-" : `${overlapRate.toFixed(1)}%`}
+                  />
                 </Box>
 
                 {!selectedEngineer ? (

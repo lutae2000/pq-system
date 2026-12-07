@@ -1422,7 +1422,7 @@ public class HwpxDocumentGenerationService {
       case "summary.name" -> profile.basic().nameKor();
       case "summary.id" -> profile.basic().engrId();
       case "summary.department" -> profile.basic().deptName();
-      case "summary.position" -> profile.basic().dutyPart();
+      case "summary.position" -> string(profile.basic().grade());
       case "detail.birthDate" ->
           HwpxFieldFormatter.formatBirthDateWithAge(
               fieldName, profile.basic().birthday(), age(profile.basic().birthday()));

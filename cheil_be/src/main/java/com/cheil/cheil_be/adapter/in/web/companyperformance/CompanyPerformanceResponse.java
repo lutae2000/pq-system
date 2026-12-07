@@ -28,7 +28,8 @@ public record CompanyPerformanceResponse(
         String createdAt,
         String createdId,
         String lastChangedAt,
-        String lastChangedId
+        String lastChangedId,
+        boolean hasConstructionKinds
 ) {
     public static CompanyPerformanceResponse from(CompanyPerformance companyPerformance) {
         return new CompanyPerformanceResponse(
@@ -55,7 +56,8 @@ public record CompanyPerformanceResponse(
                 companyPerformance.createdAt() == null ? null : companyPerformance.createdAt().toString(),
                 companyPerformance.createdId(),
                 companyPerformance.lastChangedAt() == null ? null : companyPerformance.lastChangedAt().toString(),
-                companyPerformance.lastChangedId()
+                companyPerformance.lastChangedId(),
+                companyPerformance.hasConstructionKinds()
         );
     }
 }

@@ -263,6 +263,9 @@ public class JpaBidNoticeRepository implements BidNoticeRepository {
         addEqualsIfPresent(predicate, bidNoticeEntity.orderMethod, condition.orderMethod());
         addEqualsIfPresent(predicate, bidNoticeEntity.superDecideEmpno, condition.superDecideEmpno());
         addEqualsIfPresent(predicate, bidNoticeEntity.bidType, condition.bidType());
+        if (StringUtils.hasText(condition.bidMethod())) {
+            predicate.and(bidNoticeEntity.bidMethod.trim().eq(condition.bidMethod().trim()));
+        }
         addEqualsIfPresent(predicate, bidNoticeEntity.businessType, condition.businessType());
         addEqualsIfPresent(predicate, bidNoticeEntity.fieldOfWorkCode, condition.fieldOfWorkCode());
         addEqualsIfPresent(predicate, bidNoticeEntity.scopeOfWorkCode, condition.scopeOfWorkCode());

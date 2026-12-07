@@ -4,7 +4,7 @@ import { DateInput } from "@/components/common/DateTimeInput";
 import RefreshOutlinedIcon from "@mui/icons-material/RefreshOutlined";
 import SearchOutlinedIcon from "@mui/icons-material/SearchOutlined";
 import { Box, Button, Chip, Dialog, DialogActions, DialogContent, DialogTitle, MenuItem, Stack, TextField } from "@mui/material";
-import type { GridColDef, GridPaginationModel, GridRowParams } from "@mui/x-data-grid";
+import type { GridColDef, GridPaginationModel, GridRowParams, GridSortModel } from "@mui/x-data-grid";
 import dayjs from "dayjs";
 import { useEffect, useMemo, useState, type FormEvent } from "react";
 
@@ -12,7 +12,7 @@ import { DEFAULT_GRID_PAGE_SIZE, EnterpriseDataGrid } from "@/components/common/
 import { compactFieldSx } from "@/components/common/FormControls";
 import { dateOnly, dateTimeText, formatMoney, text } from "@/modules/common/formatters";
 import { useCommonCodeLevel2Options, useDepartmentOptions } from "@/modules/common/reference/useReferenceOptions";
-import { BID_NOTICE_PAGE_SIZE, type BidNoticeRecord, type BidNoticeSearchParams } from "@/modules/pq/bid-notice/bidNoticeApi";
+import type { BidNoticeRecord, BidNoticeSearchParams } from "@/modules/pq/bid-notice/bidNoticeApi";
 import { useBidNoticeList } from "@/modules/pq/bid-notice/application/useBidNoticeQueries";
 
 type PeriodType = "NOTICE" | "BID" | "PQ";
@@ -45,25 +45,36 @@ const emptySearchState = (): BidNoticeSearchState => ({
   periodType: "NOTICE",
 });
 
-const toSearchParams = (search: BidNoticeSearchState): BidNoticeSearchParams => ({
+const toSearchParams = (
+  search: BidNoticeSearchState,
+  pagination: GridPaginationModel,
+  sortModel: GridSortModel,
+): BidNoticeSearchParams => ({
   bidClosingDateFrom: search.periodType === "NOTICE" ? search.periodStartDate : "",
   bidClosingDateTo: search.periodType === "NOTICE" ? search.periodEndDate : "",
   bidDateFrom: search.periodType === "BID" ? search.periodStartDate : "",
   bidDateTo: search.periodType === "BID" ? search.periodEndDate : "",
+  bidMethod: search.bidMethod,
   bidSuccessYn: search.bidSuccessYn,
   bidType: "",
   businessType: "",
   departmentCode: search.departmentCode,
   keyword: search.keyword,
-  page: 0,
+  page: pagination.page,
   pqSubmitDateFrom: search.periodType === "PQ" ? search.periodStartDate : "",
   pqSubmitDateTo: search.periodType === "PQ" ? search.periodEndDate : "",
-  size: BID_NOTICE_PAGE_SIZE,
+  size: pagination.pageSize,
+  sort: sortModel.flatMap(({ field, sort }) => {
+    const property = field === "departmentCode" ? "departmentName" : field === "orderClient" ? "orderClientName" : field;
+    return sort ? [`${property},${sort}`] : [];
+  }),
   superDecideEmpno: "",
 });
 
 const getRowId = (row: BidNoticeRecord) => row.bidSeq ?? `${row.projectName}-${row.announceDate ?? ""}-${row.bidDate ?? ""}`;
 const PAGE_SIZE_OPTIONS = [25, 50, 100];
+const DEFAULT_SORT_MODEL: GridSortModel = [{ field: "pqSubmitDate", sort: "asc" }];
+const EMPTY_ROWS: BidNoticeRecord[] = [];
 
 type BidNoticeSelectDialogCachedState = {
   draft: BidNoticeSearchState;
@@ -90,20 +101,15 @@ export function BidNoticeSelectDialog({ open, onClose, onSelect, stateCacheKey, 
   const [search, setSearch] = useState<BidNoticeSearchState>(() => initialDialogState.search);
   const [selectedRecord, setSelectedRecord] = useState<BidNoticeRecord | null>(() => initialDialogState.selectedRecord);
   const [paginationModel, setPaginationModel] = useState<GridPaginationModel>({ page: 0, pageSize: DEFAULT_GRID_PAGE_SIZE });
+  const [sortModel, setSortModel] = useState<GridSortModel>(DEFAULT_SORT_MODEL);
+  const [searchRevision, setSearchRevision] = useState(0);
 
-  const searchParams = useMemo(() => toSearchParams(search), [search]);
+  const searchParams = useMemo(() => toSearchParams(search, paginationModel, sortModel), [search, paginationModel, sortModel]);
   const departmentOptions = useDepartmentOptions({ useYn: true });
   const bidMethodOptions = useCommonCodeLevel2Options("ZA");
 
-  const bidNoticesQuery = useBidNoticeList(searchParams, 0, open);
-
-  const rows = useMemo(() => {
-    const content = bidNoticesQuery.data?.content ?? [];
-    if (!search.bidMethod) {
-      return content;
-    }
-    return content.filter((row) => text(row.bidMethod) === search.bidMethod);
-  }, [bidNoticesQuery.data?.content, search.bidMethod]);
+  const bidNoticesQuery = useBidNoticeList(searchParams, searchRevision, open);
+  const rows = bidNoticesQuery.data?.content ?? EMPTY_ROWS;
 
   useEffect(() => {
     if (!stateCacheKey) {
@@ -176,6 +182,7 @@ export function BidNoticeSelectDialog({ open, onClose, onSelect, stateCacheKey, 
   const handleSubmit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     setSearch({ ...draft });
+    setSearchRevision((current) => current + 1);
     setSelectedRecord(null);
     setPaginationModel((current) => ({ ...current, page: 0 }));
   };
@@ -307,15 +314,24 @@ export function BidNoticeSelectDialog({ open, onClose, onSelect, stateCacheKey, 
             getRowClassName={({ row }) => row.workedByCurrentUser ? "worked-by-me-row" : ""}
             hideFooterSelectedRowCount
             loading={bidNoticesQuery.isLoading || bidNoticesQuery.isFetching}
+            localeText={{ noRowsLabel: bidNoticesQuery.isError ? bidNoticesQuery.error.message : "조회된 공고문이 없습니다." }}
             onRowClick={(params: GridRowParams<BidNoticeRecord>) => setSelectedRecord(params.row)}
             onRowDoubleClick={(params: GridRowParams<BidNoticeRecord>) => handleSelect(params.row)}
             onPaginationModelChange={setPaginationModel}
+            onSortModelChange={(model) => {
+              setSortModel(model.length > 0 ? model : DEFAULT_SORT_MODEL);
+              setPaginationModel((current) => ({ ...current, page: 0 }));
+            }}
             pageSizeOptions={PAGE_SIZE_OPTIONS}
+            paginationMode="server"
             paginationModel={paginationModel}
+            rowCount={bidNoticesQuery.data?.totalElements}
             rowHeight={30}
             rows={rows}
             showPageNumbers
             showToolbar={false}
+            sortingMode="server"
+            sortModel={sortModel}
             stateCacheKey={stateCacheKey ? `${stateCacheKey}:grid` : undefined}
             wrapperMinHeight="56vh"
             sx={{

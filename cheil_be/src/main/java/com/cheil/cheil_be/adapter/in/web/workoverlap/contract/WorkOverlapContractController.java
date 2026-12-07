@@ -1,7 +1,6 @@
 package com.cheil.cheil_be.adapter.in.web.workoverlap.contract;
 
 import lombok.RequiredArgsConstructor;
-import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.web.PageableDefault;
 import org.springframework.http.ResponseEntity;
@@ -21,7 +20,7 @@ import com.cheil.cheil_be.application.workoverlap.contract.port.in.WorkOverlapCo
 import com.cheil.cheil_be.application.workoverlap.contract.port.in.WorkOverlapEngineerContractQueryUseCase;
 import com.cheil.cheil_be.application.workoverlap.contract.port.in.WorkOverlapRemainingDaysUseCase;
 import jakarta.validation.Valid;
-import com.cheil.cheil_be.application.workoverlap.contract.WorkOverlapContractService;
+import com.cheil.cheil_be.application.workoverlap.contract.port.in.WorkOverlapContractUseCase;
 import com.cheil.cheil_be.common.paging.PageRequests;
 import com.cheil.cheil_be.common.web.PageResponse;
 
@@ -31,7 +30,7 @@ import com.cheil.cheil_be.common.web.PageResponse;
 @RequiredArgsConstructor
 public class WorkOverlapContractController {
 
-    private final WorkOverlapContractService workOverlapContractService;
+    private final WorkOverlapContractUseCase workOverlapContractService;
     private final WorkOverlapContractEngineerUseCase workOverlapContractEngineerService;
     private final WorkOverlapEngineerContractQueryUseCase engineerContractQuery;
     private final WorkOverlapRemainingDaysUseCase remainingDays;
@@ -51,7 +50,7 @@ public class WorkOverlapContractController {
             @RequestParam(required = false) String referenceDate,
             @PageableDefault(size = 20) Pageable pageable
     ) {
-        Page<WorkOverlapContractResponse> result = workOverlapContractService.findAll(
+        var result = workOverlapContractService.findAll(
                 keyword,
                 serviceType,
                 clientName,
@@ -65,7 +64,7 @@ public class WorkOverlapContractController {
                 referenceDate,
                 PageRequests.of(pageable)
         );
-        return ResponseEntity.ok(PageResponse.from(result));
+        return ResponseEntity.ok(PageResponse.from(result, WorkOverlapContractResponse::from));
     }
 
     @GetMapping("/summary")
@@ -82,7 +81,7 @@ public class WorkOverlapContractController {
             @RequestParam(required = false) String status,
             @RequestParam(required = false) String referenceDate
     ) {
-        return ResponseEntity.ok(workOverlapContractService.summary(
+        return ResponseEntity.ok(WorkOverlapContractSummaryResponse.from(workOverlapContractService.summary(
                 keyword,
                 serviceType,
                 clientName,
@@ -94,12 +93,12 @@ public class WorkOverlapContractController {
                 cemsConfirm,
                 status,
                 referenceDate
-        ));
+        )));
     }
 
     @GetMapping("/{contractNo}")
     public ResponseEntity<WorkOverlapContractResponse> get(@PathVariable String contractNo) {
-        return ResponseEntity.ok(workOverlapContractService.findByContractNo(contractNo));
+        return ResponseEntity.ok(WorkOverlapContractResponse.from(workOverlapContractService.findByContractNo(contractNo)));
     }
 
     @GetMapping("/remaining-days")
@@ -203,16 +202,16 @@ public class WorkOverlapContractController {
     }
 
     @PostMapping
-    public ResponseEntity<WorkOverlapContractResponse> create(@RequestBody WorkOverlapContractRequest request) {
-        return ResponseEntity.ok(workOverlapContractService.create(request));
+    public ResponseEntity<WorkOverlapContractResponse> create(@Valid @RequestBody WorkOverlapContractRequest request) {
+        return ResponseEntity.ok(WorkOverlapContractResponse.from(workOverlapContractService.create(request.toCommand())));
     }
 
     @PutMapping("/{contractNo}")
     public ResponseEntity<WorkOverlapContractResponse> update(
             @PathVariable String contractNo,
-            @RequestBody WorkOverlapContractRequest request
+            @Valid @RequestBody WorkOverlapContractRequest request
     ) {
-        return ResponseEntity.ok(workOverlapContractService.update(contractNo, request));
+        return ResponseEntity.ok(WorkOverlapContractResponse.from(workOverlapContractService.update(contractNo, request.toCommand())));
     }
 
     @DeleteMapping("/{contractNo}")

@@ -1,39 +1,38 @@
 package com.cheil.cheil_be.application.workoverlap.contract;
 
-import com.cheil.cheil_be.application.common.validation.InputValues;
-
 import static com.cheil.cheil_be.application.common.exception.ApplicationException.badRequest;
 import static com.cheil.cheil_be.application.common.exception.ApplicationException.notFound;
 import static com.cheil.cheil_be.application.common.validation.InputValues.nonNegative;
 import static com.cheil.cheil_be.common.text.StringValues.trimToNull;
 
+import com.cheil.cheil_be.application.common.exception.ApplicationException;
+import com.cheil.cheil_be.application.common.validation.InputValues;
+import com.cheil.cheil_be.application.notice.port.in.BusinessNotificationUseCase;
+import com.cheil.cheil_be.application.workoverlap.contract.model.WorkOverlapContract;
+import com.cheil.cheil_be.application.workoverlap.contract.model.WorkOverlapContractCommand;
+import com.cheil.cheil_be.application.workoverlap.contract.model.WorkOverlapContractSearch;
+import com.cheil.cheil_be.application.workoverlap.contract.model.WorkOverlapContractSummary;
+import com.cheil.cheil_be.application.workoverlap.contract.port.in.WorkOverlapContractUseCase;
+import com.cheil.cheil_be.application.workoverlap.contract.port.out.WorkOverlapContractRepository;
 import java.math.BigDecimal;
+import java.time.Clock;
 import java.time.LocalDate;
+import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
-import java.util.Locale;
 import java.util.List;
-
+import java.util.Locale;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
-import org.springframework.data.jpa.domain.Specification;
-import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-
-import com.cheil.cheil_be.adapter.in.web.workoverlap.contract.WorkOverlapContractRequest;
-import com.cheil.cheil_be.adapter.in.web.workoverlap.contract.WorkOverlapContractResponse;
-import com.cheil.cheil_be.adapter.in.web.workoverlap.contract.WorkOverlapContractSummaryResponse;
-import com.cheil.cheil_be.adapter.out.persistence.workoverlap.contract.WorkOverlapContractEntity;
-import com.cheil.cheil_be.adapter.out.persistence.workoverlap.contract.WorkOverlapContractJpaRepository;
-import com.cheil.cheil_be.common.text.StringValues;
 
 /** 업무중복도 계약의 본문과 계약별 요약을 조회하고 관리하는 서비스. */
 @Service
 @RequiredArgsConstructor
-public class WorkOverlapContractService {
+public class WorkOverlapContractService implements WorkOverlapContractUseCase {
 
     private static final int CONTRACT_NO_MAX_LENGTH = 8;
     private static final int SHORT_TEXT_MAX_LENGTH = 100;
@@ -46,12 +45,14 @@ public class WorkOverlapContractService {
             Sort.Order.asc("contractNo")
     );
 
-    private final WorkOverlapContractJpaRepository repository;
-    private final JdbcClient jdbcClient;
+    private final WorkOverlapContractRepository repository;
+    private final BusinessNotificationUseCase notifications;
     private final WorkOverlapRemainingDaysService remainingDays;
+    private final Clock clock;
 
+    @Override
     @Transactional(readOnly = true)
-    public Page<WorkOverlapContractResponse> findAll(
+    public Page<WorkOverlapContract> findAll(
             String keyword,
             String serviceType,
             String clientName,
@@ -71,61 +72,19 @@ public class WorkOverlapContractService {
                     ? PageRequest.of(pageable.getPageNumber(), pageable.getPageSize(), DEFAULT_CONTRACT_SORT)
                     : Pageable.unpaged(DEFAULT_CONTRACT_SORT);
         }
-        String normalizedKeyword = keyword(keyword);
-        String normalizedServiceType = trimToNull(serviceType);
-        String normalizedClientName = trimToNull(clientName);
-        String normalizedEngineerName = trimToNull(engineerName);
-        String normalizedConstructionStartDateFrom = date(constructionStartDateFrom, "constructionStartDateFrom");
-        String normalizedConstructionStartDateTo = date(constructionStartDateTo, "constructionStartDateTo");
-        Boolean normalizedPerformanceCertification = performanceCertification;
-        Boolean normalizedParticipateListDocument = participateListDocument;
-        Boolean normalizedCemsConfirm = cemsConfirm;
-        String normalizedStatus = trimToNull(status);
-        String normalizedReferenceDate = referenceDate(referenceDate);
-        List<String> engineerContractNos = normalizedEngineerName == null ? null : findContractNosByEngineerName(normalizedEngineerName);
-
-        if (engineerContractNos != null && engineerContractNos.isEmpty()) {
-            return Page.empty(contractPageable);
-        }
-
-        if (normalizedKeyword == null
-                && normalizedServiceType == null
-                && normalizedClientName == null
-                && normalizedEngineerName == null
-                && normalizedConstructionStartDateFrom == null
-                && normalizedConstructionStartDateTo == null
-                && normalizedPerformanceCertification == null
-                && normalizedParticipateListDocument == null
-                && normalizedCemsConfirm == null
-                && normalizedStatus == null) {
-            return withRemainingDays(repository.findAll(contractPageable));
-        }
-
-        return withRemainingDays(repository.findAll(
-                        searchSpec(
-                                normalizedKeyword,
-                                normalizedServiceType,
-                                normalizedClientName,
-                                engineerContractNos,
-                                normalizedConstructionStartDateFrom,
-                                normalizedConstructionStartDateTo,
-                                normalizedPerformanceCertification,
-                                normalizedParticipateListDocument,
-                                normalizedCemsConfirm,
-                                normalizedStatus,
-                                normalizedReferenceDate
-                        ),
-                        contractPageable
-                ));
+        var search = normalizeSearch(keyword, serviceType, clientName, engineerName, constructionStartDateFrom,
+                constructionStartDateTo, performanceCertification, participateListDocument, cemsConfirm, status, referenceDate);
+        return withRemainingDays(repository.findAll(search, contractPageable));
     }
 
-    private Page<WorkOverlapContractResponse> withRemainingDays(Page<WorkOverlapContractEntity> contracts) {
-        var days = remainingDays.forContracts(contracts.stream().map(WorkOverlapContractEntity::getContractNo).toList());
-        return contracts.map(contract -> contract.toResponse(days.get(contract.getContractNo())));
+    private Page<WorkOverlapContract> withRemainingDays(Page<WorkOverlapContract> contracts) {
+        var days = remainingDays.forContracts(contracts.stream().map(WorkOverlapContract::contractNo).toList());
+        return contracts.map(contract -> contract.withRemainDate(days.get(contract.contractNo())));
     }
 
+    @Override
     @Transactional(readOnly = true)
-    public WorkOverlapContractSummaryResponse summary(
+    public WorkOverlapContractSummary summary(
             String keyword,
             String serviceType,
             String clientName,
@@ -138,47 +97,9 @@ public class WorkOverlapContractService {
             String status,
             String referenceDate
     ) {
-        String normalizedKeyword = keyword(keyword);
-        String normalizedServiceType = trimToNull(serviceType);
-        String normalizedClientName = trimToNull(clientName);
-        String normalizedEngineerName = trimToNull(engineerName);
-        String normalizedConstructionStartDateFrom = date(constructionStartDateFrom, "constructionStartDateFrom");
-        String normalizedConstructionStartDateTo = date(constructionStartDateTo, "constructionStartDateTo");
-        Boolean normalizedPerformanceCertification = performanceCertification;
-        Boolean normalizedParticipateListDocument = participateListDocument;
-        Boolean normalizedCemsConfirm = cemsConfirm;
-        String normalizedStatus = trimToNull(status);
-        String normalizedReferenceDate = referenceDate(referenceDate);
-        List<String> engineerContractNos = normalizedEngineerName == null ? null : findContractNosByEngineerName(normalizedEngineerName);
-
-        List<WorkOverlapContractEntity> entities = engineerContractNos != null && engineerContractNos.isEmpty()
-                ? List.of()
-                : normalizedKeyword == null
-                && normalizedServiceType == null
-                && normalizedClientName == null
-                && normalizedEngineerName == null
-                && normalizedConstructionStartDateFrom == null
-                && normalizedConstructionStartDateTo == null
-                && normalizedPerformanceCertification == null
-                && normalizedParticipateListDocument == null
-                && normalizedCemsConfirm == null
-                && normalizedStatus == null
-                ? repository.findAll()
-                : repository.findAll(
-                        searchSpec(
-                                normalizedKeyword,
-                                normalizedServiceType,
-                                normalizedClientName,
-                                engineerContractNos,
-                                normalizedConstructionStartDateFrom,
-                                normalizedConstructionStartDateTo,
-                                normalizedPerformanceCertification,
-                                normalizedParticipateListDocument,
-                                normalizedCemsConfirm,
-                                normalizedStatus,
-                                normalizedReferenceDate
-                        )
-                );
+        var search = normalizeSearch(keyword, serviceType, clientName, engineerName, constructionStartDateFrom,
+                constructionStartDateTo, performanceCertification, participateListDocument, cemsConfirm, status, referenceDate);
+        List<WorkOverlapContract> contracts = repository.findAll(search);
 
         long progressCount = 0L;
         long completedCount = 0L;
@@ -187,12 +108,12 @@ public class WorkOverlapContractService {
         long unprocessedCount = 0L;
         BigDecimal contractAmount = BigDecimal.ZERO;
 
-        for (WorkOverlapContractEntity entity : entities) {
-            boolean stopped = isBetweenDates(normalizedReferenceDate, entity.getConstructionStopFromDate(), entity.getConstructionStopToDate());
-            boolean completed = entity.getConstructionCompleteDate() != null && normalizedReferenceDate.compareTo(entity.getConstructionCompleteDate()) > 0;
-            boolean processed = entity.isPerformanceCertification()
-                    && entity.isParticipateListDocument()
-                    && entity.isCemsConfirm();
+        for (WorkOverlapContract entity : contracts) {
+            boolean stopped = isBetweenDates(search.referenceDate(), entity.constructionStopFromDate(), entity.constructionStopToDate());
+            boolean completed = entity.constructionCompleteDate() != null && search.referenceDate().compareTo(entity.constructionCompleteDate()) > 0;
+            boolean processed = entity.performanceCertification()
+                    && entity.participateListDocument()
+                    && entity.cemsConfirm();
 
             if (stopped) {
                 stoppedCount++;
@@ -208,69 +129,86 @@ public class WorkOverlapContractService {
                 unprocessedCount++;
             }
 
-            if (entity.getContractAmount() != null) {
-                contractAmount = contractAmount.add(entity.getContractAmount());
+            if (entity.contractAmount() != null) {
+                contractAmount = contractAmount.add(entity.contractAmount());
             }
         }
 
-        return new WorkOverlapContractSummaryResponse(
+        return new WorkOverlapContractSummary(
                 progressCount,
                 completedCount,
                 stoppedCount,
                 processedCount,
                 unprocessedCount,
-                entities.size(),
+                contracts.size(),
                 contractAmount
         );
     }
 
+    @Override
     @Transactional(readOnly = true)
-    public WorkOverlapContractResponse findByContractNo(String contractNo) {
-        return toResponse(findEntity(contractNo));
+    public WorkOverlapContract findByContractNo(String contractNo) {
+        return withRemainingDays(findContract(contractNo));
     }
 
+    @Override
     @Transactional(readOnly = true)
     public void requireContract(String contractNo) {
-        findEntity(contractNo);
+        findContract(contractNo);
     }
 
+    @Override
     @Transactional
-    public WorkOverlapContractResponse create(WorkOverlapContractRequest request) {
-        WorkOverlapContractEntity saved = repository.save(new WorkOverlapContractEntity(generateContractNo(), normalize(request)));
-        return toResponse(saved);
+    public WorkOverlapContract create(WorkOverlapContractCommand request) {
+        var command = normalize(request);
+        var saved = repository.create(generateContractNo(), command);
+        notifyChange(saved, "등록");
+        return withRemainingDays(saved);
     }
 
+    @Override
     @Transactional
-    public WorkOverlapContractResponse update(String contractNo, WorkOverlapContractRequest request) {
-        WorkOverlapContractEntity entity = findEntity(contractNo);
-        entity.update(normalize(request));
-        return toResponse(entity);
+    public WorkOverlapContract update(String contractNo, WorkOverlapContractCommand request) {
+        var updated = repository.update(InputValues.requiredText(contractNo, "contractNo"), normalize(request))
+                .orElseThrow(WorkOverlapContractService::contractNotFound);
+        if (updated.changed()) {
+            notifyChange(updated.contract(), "수정");
+        }
+        return withRemainingDays(updated.contract());
     }
 
+    @Override
     @Transactional
     public void delete(String contractNo) {
-        repository.delete(findEntity(contractNo));
+        var deleted = repository.delete(InputValues.requiredText(contractNo, "contractNo"))
+                .orElseThrow(WorkOverlapContractService::contractNotFound);
+        notifyChange(deleted, "삭제");
     }
 
-    private WorkOverlapContractResponse toResponse(WorkOverlapContractEntity contract) {
-        return contract.toResponse(remainingDays.forDates(contract.getContractNo(),
-                contract.getConstructionCompleteDate(), contract.getManagementServiceCompleteDate()));
+    private void notifyChange(WorkOverlapContract contract, String action) {
+        notifications.publish("/work-overlap/contracts", "업무중복도 계약 " + action,
+                contract.contractNo() + " " + contract.serviceName());
     }
 
-    private WorkOverlapContractEntity findEntity(String contractNo) {
-        String normalizedContractNo = trimToNull(contractNo);
-        if (normalizedContractNo == null) {
-            throw badRequest("contractNo is required.");
-        }
-        return repository.findById(normalizedContractNo)
-                .orElseThrow(() -> notFound("업무중복도 계약 정보를 찾을 수 없습니다."));
+    private WorkOverlapContract withRemainingDays(WorkOverlapContract contract) {
+        return contract.withRemainDate(remainingDays.forDates(contract.contractNo(),
+                contract.constructionCompleteDate(), contract.managementServiceCompleteDate()));
     }
 
-    private WorkOverlapContractRequest normalize(WorkOverlapContractRequest request) {
+    private WorkOverlapContract findContract(String contractNo) {
+        return repository.findById(InputValues.requiredText(contractNo, "contractNo"))
+                .orElseThrow(WorkOverlapContractService::contractNotFound);
+    }
+
+    private static ApplicationException contractNotFound() {
+        return notFound("업무중복도 계약 정보를 찾을 수 없습니다.");
+    }
+
+    private WorkOverlapContractCommand normalize(WorkOverlapContractCommand request) {
         if (request == null) {
             throw badRequest("Request body is required.");
         }
-        return new WorkOverlapContractRequest(
+        return new WorkOverlapContractCommand(
                 limitedText(request.serviceType(), SHORT_TEXT_MAX_LENGTH, "serviceType"),
                 limitedText(request.clientName(), CLIENT_NAME_MAX_LENGTH, "clientName"),
                 limitedText(request.supervisingDepartmentCode(), SHORT_TEXT_MAX_LENGTH, "supervisingDepartmentCode"),
@@ -296,110 +234,19 @@ public class WorkOverlapContractService {
         return contractNo;
     }
 
-    private Specification<WorkOverlapContractEntity> searchSpec(
-            String keyword,
-            String serviceType,
-            String clientName,
-            List<String> engineerContractNos,
-            String constructionStartDateFrom,
-            String constructionStartDateTo,
-            Boolean performanceCertification,
-            Boolean participateListDocument,
-            Boolean cemsConfirm,
-            String status,
-            String referenceDate
+    private WorkOverlapContractSearch normalizeSearch(
+            String keyword, String serviceType, String clientName, String engineerName,
+            String constructionStartDateFrom, String constructionStartDateTo,
+            Boolean performanceCertification, Boolean participateListDocument, Boolean cemsConfirm,
+            String status, String referenceDate
     ) {
-        return (root, query, criteriaBuilder) -> {
-            var predicate = criteriaBuilder.conjunction();
-
-            if (keyword != null) {
-                predicate = criteriaBuilder.and(
-                        predicate,
-                        criteriaBuilder.or(
-                                criteriaBuilder.like(criteriaBuilder.lower(root.get("contractNo")), keyword),
-                                criteriaBuilder.like(criteriaBuilder.lower(criteriaBuilder.coalesce(root.get("serviceType"), "")), keyword),
-                                criteriaBuilder.like(criteriaBuilder.lower(criteriaBuilder.coalesce(root.get("clientName"), "")), keyword),
-                                criteriaBuilder.like(criteriaBuilder.lower(root.get("serviceName")), keyword),
-                                criteriaBuilder.like(criteriaBuilder.lower(criteriaBuilder.coalesce(root.get("remark"), "")), keyword)
-                        )
-                );
-            }
-            if (serviceType != null) {
-                predicate = criteriaBuilder.and(predicate, criteriaBuilder.like(root.get("serviceType"), "%" + serviceType + "%"));
-            }
-            if (clientName != null) {
-                predicate = criteriaBuilder.and(predicate, criteriaBuilder.like(root.get("clientName"), "%" + clientName + "%"));
-            }
-            if (engineerContractNos != null) {
-                predicate = criteriaBuilder.and(predicate, root.get("contractNo").in(engineerContractNos));
-            }
-            if (constructionStartDateFrom != null) {
-                predicate = criteriaBuilder.and(predicate, criteriaBuilder.greaterThanOrEqualTo(root.get("constructionStartDate"), constructionStartDateFrom));
-            }
-            if (constructionStartDateTo != null) {
-                predicate = criteriaBuilder.and(predicate, criteriaBuilder.lessThanOrEqualTo(root.get("constructionStartDate"), constructionStartDateTo));
-            }
-            if (performanceCertification != null) {
-                predicate = criteriaBuilder.and(predicate, criteriaBuilder.equal(root.get("performanceCertification"), performanceCertification));
-            }
-            if (participateListDocument != null) {
-                predicate = criteriaBuilder.and(predicate, criteriaBuilder.equal(root.get("participateListDocument"), participateListDocument));
-            }
-            if (cemsConfirm != null) {
-                predicate = criteriaBuilder.and(predicate, criteriaBuilder.equal(root.get("cemsConfirm"), cemsConfirm));
-            }
-            if (status != null) {
-                predicate = criteriaBuilder.and(predicate, statusPredicate(criteriaBuilder, root, status, referenceDate));
-            }
-
-            return predicate;
-        };
-    }
-
-    private List<String> findContractNosByEngineerName(String engineerName) {
-        return jdbcClient.sql("""
-                        SELECT DISTINCT e.contract_no
-                        FROM work_overlap_contract_engineers e
-                        LEFT JOIN pq_engineer_master m ON m.engr_id = e.engr_id
-                        WHERE LOWER(e.engr_id) LIKE LOWER(CONCAT('%', :engineerName, '%'))
-                           OR LOWER(COALESCE(m.namekor, '')) LIKE LOWER(CONCAT('%', :engineerName, '%'))
-                        ORDER BY e.contract_no
-                        """)
-                .param("engineerName", engineerName)
-                .query(String.class)
-                .list();
-    }
-
-    private jakarta.persistence.criteria.Predicate statusPredicate(
-            jakarta.persistence.criteria.CriteriaBuilder criteriaBuilder,
-            jakarta.persistence.criteria.Root<WorkOverlapContractEntity> root,
-            String status,
-            String referenceDate
-    ) {
-        jakarta.persistence.criteria.Expression<String> stopFrom = root.get("constructionStopFromDate").as(String.class);
-        jakarta.persistence.criteria.Expression<String> stopTo = root.get("constructionStopToDate").as(String.class);
-        jakarta.persistence.criteria.Expression<String> completeDate = root.get("constructionCompleteDate").as(String.class);
-
-        jakarta.persistence.criteria.Predicate stopped = criteriaBuilder.and(
-                criteriaBuilder.or(criteriaBuilder.isNotNull(stopFrom), criteriaBuilder.isNotNull(stopTo)),
-                criteriaBuilder.or(criteriaBuilder.isNull(stopFrom), criteriaBuilder.lessThanOrEqualTo(stopFrom, referenceDate)),
-                criteriaBuilder.or(criteriaBuilder.isNull(stopTo), criteriaBuilder.greaterThanOrEqualTo(stopTo, referenceDate))
+        return new WorkOverlapContractSearch(
+                keyword(keyword), trimToNull(serviceType), trimToNull(clientName), trimToNull(engineerName),
+                date(constructionStartDateFrom, "constructionStartDateFrom"),
+                date(constructionStartDateTo, "constructionStartDateTo"),
+                performanceCertification, participateListDocument, cemsConfirm, trimToNull(status),
+                referenceDate(referenceDate)
         );
-        jakarta.persistence.criteria.Predicate completed = criteriaBuilder.and(
-                criteriaBuilder.isNotNull(completeDate),
-                criteriaBuilder.lessThan(completeDate, referenceDate)
-        );
-        jakarta.persistence.criteria.Predicate progress = criteriaBuilder.and(
-                criteriaBuilder.not(stopped),
-                criteriaBuilder.not(completed)
-        );
-
-        return switch (status) {
-            case "stopped" -> stopped;
-            case "completed" -> criteriaBuilder.and(criteriaBuilder.not(stopped), completed);
-            case "progress" -> progress;
-            default -> criteriaBuilder.conjunction();
-        };
     }
 
     private String limitedText(String value, int maxLength, String fieldName) {
@@ -429,7 +276,7 @@ public class WorkOverlapContractService {
         String normalized = trimToNull(value);
         if (normalized == null) {
             // 상태와 잔여일 계산은 호출 시점의 오늘을 기준으로 하여 화면의 기본 조회가 동작하도록 한다.
-            return LocalDate.now().format(BASIC_DATE_FORMATTER);
+            return LocalDate.now(clock.withZone(ZoneId.systemDefault())).format(BASIC_DATE_FORMATTER);
         }
         return date(normalized, "referenceDate");
     }

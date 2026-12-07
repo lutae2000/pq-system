@@ -73,6 +73,7 @@ export type BidNoticeSearchParams = {
   bidClosingDateTo: string;
   bidDateFrom: string;
   bidDateTo: string;
+  bidMethod?: string;
   bidSuccessYn: string;
   bidType: string;
   businessType: string;
@@ -108,6 +109,7 @@ export async function listBidNotices(params: BidNoticeSearchParams): Promise<Bid
         bidClosingDateTo: normalizeQueryValue(params.bidClosingDateTo),
         bidDateFrom: normalizeQueryValue(params.bidDateFrom),
         bidDateTo: normalizeQueryValue(params.bidDateTo),
+        bidMethod: normalizeQueryValue(params.bidMethod),
         bidSuccessYn: normalizeQueryValue(params.bidSuccessYn),
         bidType: normalizeQueryValue(params.bidType),
         businessType: normalizeQueryValue(params.businessType),

@@ -41,6 +41,7 @@ import { useCompanyPerformanceQueries } from "@/modules/pq/company-performance/a
 import { COMPANY_PERFORMANCE_DETAIL_PARAM, COMPANY_PERFORMANCE_PATH } from "@/modules/pq/company-performance/navigation";
 
 const EMPTY_ROWS: CompanyPerformanceRecord[] = [];
+const MISSING_CONSTRUCTION_KINDS_COLOR = "#fff3bf";
 const CompanyPerformanceDetailDialog = dynamic(
   () => import("@/modules/pq/company-performance/CompanyPerformanceDetailDialog").then((module) => module.CompanyPerformanceDetailDialog),
   { ssr: false },
@@ -89,6 +90,7 @@ const emptyDraft = (): CompanyPerformanceRecord => ({
   createdId: null,
   lastChangedAt: null,
   lastChangedId: null,
+  hasConstructionKinds: false,
 });
 
 const text = (value: string | null | undefined) => value ?? "";
@@ -285,14 +287,16 @@ export function CompanyPerformanceManagementPage() {
         flex: 1.4,
         renderCell: (params) => {
           const summary = text(params.row.summary).trim();
+          const missingConstructionKinds = params.row.hasConstructionKinds === false;
           return (
             <Tooltip
               arrow
               enterDelay={400}
               placement="top-start"
               title={
-                summary ? (
+                summary || missingConstructionKinds ? (
                   <Box sx={{ fontSize: 13, lineHeight: 1.6, maxWidth: 560, whiteSpace: "pre-line" }}>
+                    {missingConstructionKinds && <Box sx={{ fontWeight: 700 }}>공사종류 미등록</Box>}
                     {summary}
                   </Box>
                 ) : (
@@ -425,7 +429,6 @@ export function CompanyPerformanceManagementPage() {
         <CompanyPerformanceDetailLink enabled={tabQueryEnabled} onOpen={loadDetail} />
       </Suspense>
 
-
       <SearchPanel
         keyword={keyword}
         keywordLabel="통합검색"
@@ -477,15 +480,22 @@ export function CompanyPerformanceManagementPage() {
           p: 2,
         }}
       >
-        <Box sx={{ alignItems: "center", display: "flex", gap: 2, justifyContent: "space-between" }}>
+        <Box sx={{ alignItems: "center", display: "flex", flexWrap: "wrap", gap: 2, justifyContent: "space-between" }}>
           <Typography sx={{ fontWeight: 800 }} variant="h6">
             회사 실적 목록
           </Typography>
-          <Chip label={`총 ${companyPerformancesPage.totalElements}건`} size="small" variant="outlined" />
+          <Box sx={{ alignItems: "center", display: "flex", flexWrap: "wrap", gap: 1.5, justifyContent: "flex-end", ml: "auto" }}>
+            <Box role="group" aria-label="회사실적 행 색상 안내" sx={{ alignItems: "center", display: "flex", gap: 0.5, whiteSpace: "nowrap" }}>
+              <Box component="span" aria-hidden="true" sx={{ backgroundColor: MISSING_CONSTRUCTION_KINDS_COLOR, borderRadius: 0.5, flexShrink: 0, height: 16, width: 24 }} />
+              <Typography color="text.secondary" variant="caption">공사종류 미등록</Typography>
+            </Box>
+            <Chip label={`총 ${companyPerformancesPage.totalElements}건`} size="small" variant="outlined" />
+          </Box>
         </Box>
         <Divider sx={{ my: 1.5 }} />
         <EnterpriseDataGrid<CompanyPerformanceRecord>
           columns={columns}
+          getRowClassName={({ row }) => row.hasConstructionKinds === false ? "missing-construction-kinds" : ""}
           getRowId={(row) => row.seq}
           hideFooterSelectedRowCount
           loading={companyPerformancesQuery.isLoading || companyPerformancesQuery.isFetching}
@@ -511,6 +521,8 @@ export function CompanyPerformanceManagementPage() {
             border: 0,
             height: "100%",
             "& .MuiDataGrid-row:hover": { cursor: "pointer" },
+            "& .MuiDataGrid-row.missing-construction-kinds": { backgroundColor: MISSING_CONSTRUCTION_KINDS_COLOR },
+            "& .MuiDataGrid-row.missing-construction-kinds:hover": { backgroundColor: "#ffe8a1" },
           }}
         />
       </Box>

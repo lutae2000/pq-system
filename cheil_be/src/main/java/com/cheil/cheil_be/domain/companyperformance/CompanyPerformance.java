@@ -27,6 +27,7 @@ public record CompanyPerformance(
         Instant createdAt,
         String createdId,
         Instant lastChangedAt,
-        String lastChangedId
+        String lastChangedId,
+        boolean hasConstructionKinds
 ) {
 }

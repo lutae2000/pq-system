@@ -15,7 +15,7 @@ import {
   type GridRenderEditCellParams,
   type GridRowModesModel,
 } from "@mui/x-data-grid";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQuery } from "@tanstack/react-query";
 import { useCallback, useMemo, useState } from "react";
 
 import { EnterpriseDataGrid, type EnterpriseRowActionConfirm } from "@/components/common/EnterpriseDataGrid";
@@ -30,6 +30,8 @@ import {
   type CompanyPerformanceConstructionKindRequest,
   type CompanyPerformanceRecord,
 } from "@/modules/pq/company-performance/api";
+import { companyPerformanceQueryKeys } from "@/modules/pq/company-performance/application/queryKeys";
+import { useInvalidateCompanyPerformanceConstructionKinds } from "@/modules/pq/company-performance/application/useCompanyPerformanceMutations";
 import { displayBlank, displayTarget, tempId, text, type CodeOption } from "@/modules/pq/company-performance/detail-tabs/detailTabUtils";
 
 type ConstructionKindsTabProps = {
@@ -110,13 +112,13 @@ function ConstructionKindAutocompleteEditCell({
 }
 
 export function ConstructionKindsTab({ readOnly = false, record, requestConfirmation }: ConstructionKindsTabProps) {
-  const queryClient = useQueryClient();
+  const invalidateConstructionKinds = useInvalidateCompanyPerformanceConstructionKinds(record.seq);
   const { canCreate, canDelete, canUpdate } = useCurrentMenuPermission();
   const [newRows, setNewRows] = useState<CompanyPerformanceConstructionKindRecord[]>([]);
   const [rowModesModel, setRowModesModel] = useState<GridRowModesModel>({});
 
   const constructionKindsQuery = useQuery({
-    queryKey: ["company-performance-construction-kinds", record.seq],
+    queryKey: companyPerformanceQueryKeys.constructionKinds(record.seq),
     queryFn: () => listCompanyPerformanceConstructionKinds(record.seq),
     enabled: Boolean(record.seq),
   });
@@ -232,11 +234,6 @@ export function ConstructionKindsTab({ readOnly = false, record, requestConfirma
   const rows = useMemo(
     () => [...newRows, ...(constructionKindsQuery.data ?? [])].sort(sortConstructionKindRows),
     [constructionKindsQuery.data, newRows],
-  );
-
-  const invalidateConstructionKinds = useCallback(
-    () => queryClient.invalidateQueries({ queryKey: ["company-performance-construction-kinds", record.seq] }),
-    [queryClient, record.seq],
   );
 
   const saveMutation = useMutation({

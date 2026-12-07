@@ -4,7 +4,7 @@ import AddOutlinedIcon from "@mui/icons-material/AddOutlined";
 import RefreshOutlinedIcon from "@mui/icons-material/RefreshOutlined";
 import SearchOutlinedIcon from "@mui/icons-material/SearchOutlined";
 import { Box, Button, Card, CardContent, Stack, TextField, Typography } from "@mui/material";
-import { useGridApiRef, type GridPaginationModel, type GridRowParams, type GridSortModel } from "@mui/x-data-grid";
+import { useGridApiRef, type GridColDef, type GridPaginationModel, type GridRowParams, type GridSortModel } from "@mui/x-data-grid";
 import dayjs from "dayjs";
 import dynamic from "next/dynamic";
 import { useCallback, useMemo, useState, type KeyboardEvent, type PointerEvent as ReactPointerEvent } from "react";
@@ -238,7 +238,21 @@ export function BidNoticePage() {
     setSearchRevision((current) => current + 1);
   };
 
-  const columns = useMemo(() => buildBidNoticeGridColumns<BidNoticeRecord>(userNameByEmployeeNo), [userNameByEmployeeNo]);
+  const columns = useMemo<GridColDef<BidNoticeRecord>[]>(() => [
+    ...buildBidNoticeGridColumns<BidNoticeRecord>(userNameByEmployeeNo),
+    {
+      field: "draftNote",
+      headerName: "비고",
+      headerAlign: "center",
+      width: 200,
+      sortable: false,
+      renderCell: ({ row }) => (
+        <Box component="span" title={row.draftNote || undefined} sx={{ display: "block", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+          {row.draftNote}
+        </Box>
+      ),
+    },
+  ], [userNameByEmployeeNo]);
 
   const bidNoticeGridHeight = Math.max(320, bidNoticeGridCardHeight - BID_NOTICE_GRID_CARD_OFFSET);
 

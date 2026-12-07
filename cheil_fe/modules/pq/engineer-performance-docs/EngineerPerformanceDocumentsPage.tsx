@@ -26,7 +26,7 @@ import {
   Tooltip,
   Typography,
 } from "@mui/material";
-import { useGridApiRef, type GridColDef, type GridPaginationModel, type GridRenderEditCellParams, type GridRowParams, type GridRowSelectionModel } from "@mui/x-data-grid";
+import { useGridApiRef, type GridColDef, type GridPaginationModel, type GridRenderEditCellParams, type GridRowParams, type GridRowSelectionModel, type GridSortModel } from "@mui/x-data-grid";
 import dynamic from "next/dynamic";
 import { useCallback, useMemo, useRef, useState } from "react";
 
@@ -53,6 +53,7 @@ import type { EngineerProjectHistoryReviewRecord } from "@/modules/pq/engineer-p
 import { useRelatedProjectHistoryConditions } from "@/modules/pq/pq-participating-engineers/application/useRelatedProjectHistoryConditions";
 import { useEngineerPerformanceDocuments } from "@/modules/pq/engineer-performance-docs/application/useEngineerPerformanceDocuments";
 import { useEngineerPerformanceDocumentsQueries } from "@/modules/pq/engineer-performance-docs/application/useEngineerPerformanceDocumentsQueries";
+import { projectHistoryDateSortValue } from "./domain/projectHistoryOrder";
 
 const BidNoticeSelectDialog = dynamic(
   () => import("@/modules/pq/bid-notice/BidNoticeSelectDialog").then((module) => module.BidNoticeSelectDialog),
@@ -121,6 +122,7 @@ const HISTORY_CARD_MIN_HEIGHT = 320;
 const HISTORY_CARD_MAX_HEIGHT = 900;
 const HISTORY_CARD_RESERVED_HEIGHT = 80;
 const reviewGridHeight = { xs: 240, md: "clamp(260px, calc(100vh - 400px), 440px)" } as const;
+const DEFAULT_HISTORY_SORT_MODEL: GridSortModel = [{ field: "contractFromDate", sort: "asc" }];
 const text = (value: string | number | null | undefined) => String(value ?? "").trim();
 
 const historySelectionKey = (row: PerformanceHistoryRow) => {
@@ -155,6 +157,15 @@ const formatDateYmd = (value: string | number | null | undefined) => {
   return raw;
 };
 
+const contractStartColumn = {
+  field: "contractFromDate",
+  headerName: "계약시작",
+  width: 110,
+  ...center,
+  sortComparator: (left, right) => projectHistoryDateSortValue(left) - projectHistoryDateSortValue(right),
+  valueFormatter: (value) => formatDateYmd(value),
+} satisfies GridColDef<EngineerProjectHistoryReviewRecord>;
+
 export function EngineerPerformanceDocumentsPage() {
   const { canCreate, canDelete, canRead, canUpdate } = useCurrentMenuPermission();
   const { showError, showSuccess } = useAppSnackbar();
@@ -172,6 +183,8 @@ export function EngineerPerformanceDocumentsPage() {
   const [selectedReviewIds, setSelectedReviewIds] = useState<string[]>([]);
   const [historyPaginationModel, setHistoryPaginationModel] = useState<GridPaginationModel>({ page: 0, pageSize: DEFAULT_GRID_PAGE_SIZE });
   const [reviewPaginationModel, setReviewPaginationModel] = useState<GridPaginationModel>({ page: 0, pageSize: DEFAULT_GRID_PAGE_SIZE });
+  const [historySortModel, setHistorySortModel] = useState<GridSortModel>(DEFAULT_HISTORY_SORT_MODEL);
+  const [reviewSortModel, setReviewSortModel] = useState<GridSortModel>(DEFAULT_HISTORY_SORT_MODEL);
   const [selectedEngineerIds, setSelectedEngineerIds] = useState<string[]>([]);
   const [historySelectionAnchorId, setHistorySelectionAnchorId] = useState<string | null>(null);
   const [reviewSelectionAnchorId, setReviewSelectionAnchorId] = useState<string | null>(null);
@@ -182,6 +195,7 @@ export function EngineerPerformanceDocumentsPage() {
   const [selectorPanelWidth, setSelectorPanelWidth] = useState(DEFAULT_SELECTOR_PANEL_WIDTH);
   const selectorPanelRestoreWidthRef = useRef(DEFAULT_SELECTOR_PANEL_WIDTH);
   const [selectorPanelCollapsed, setSelectorPanelCollapsed] = useState(false);
+  const historyGridApiRef = useGridApiRef();
   const reviewGridApiRef = useGridApiRef();
   const [historyCardHeight, setHistoryCardHeight] = useState(DEFAULT_HISTORY_CARD_HEIGHT);
   const historyGridHeight = Math.max(160, historyCardHeight - HISTORY_CARD_RESERVED_HEIGHT);
@@ -311,9 +325,10 @@ export function EngineerPerformanceDocumentsPage() {
         }
 
         if (isRangeClick) {
+          const orderedIds = historyGridApiRef.current?.getSortedRowIds().map(String) ?? historyRowIds;
           const anchorId = historySelectionAnchorId ?? current[current.length - 1] ?? id;
-          const anchorIndex = historyRowIds.indexOf(anchorId);
-          const targetIndex = historyRowIds.indexOf(id);
+          const anchorIndex = orderedIds.indexOf(anchorId);
+          const targetIndex = orderedIds.indexOf(id);
 
           if (anchorIndex < 0 || targetIndex < 0) {
             setHistorySelectionAnchorId(id);
@@ -321,7 +336,7 @@ export function EngineerPerformanceDocumentsPage() {
           }
 
           const [start, end] = anchorIndex < targetIndex ? [anchorIndex, targetIndex] : [targetIndex, anchorIndex];
-          const rangeIds = historyRowIds.slice(start, end + 1);
+          const rangeIds = orderedIds.slice(start, end + 1);
           setHistorySelectionAnchorId(anchorId);
           return Array.from(new Set([...current, ...rangeIds]));
         }
@@ -330,7 +345,7 @@ export function EngineerPerformanceDocumentsPage() {
         return current.includes(id) ? current.filter((item) => item !== id) : [...current, id];
       });
     },
-    [historyRowIds, historySelectionAnchorId],
+    [historyGridApiRef, historyRowIds, historySelectionAnchorId],
   );
 
   const handleReviewSelection = useCallback(
@@ -348,9 +363,10 @@ export function EngineerPerformanceDocumentsPage() {
         }
 
         if (isRangeClick) {
+          const orderedIds = reviewGridApiRef.current?.getSortedRowIds().map(String) ?? reviewRowIds;
           const anchorId = reviewSelectionAnchorId ?? current[current.length - 1] ?? reviewId;
-          const anchorIndex = reviewRowIds.indexOf(anchorId);
-          const targetIndex = reviewRowIds.indexOf(reviewId);
+          const anchorIndex = orderedIds.indexOf(anchorId);
+          const targetIndex = orderedIds.indexOf(reviewId);
 
           if (anchorIndex < 0 || targetIndex < 0) {
             setReviewSelectionAnchorId(reviewId);
@@ -358,7 +374,7 @@ export function EngineerPerformanceDocumentsPage() {
           }
 
           const [start, end] = anchorIndex < targetIndex ? [anchorIndex, targetIndex] : [targetIndex, anchorIndex];
-          const rangeIds = reviewRowIds.slice(start, end + 1);
+          const rangeIds = orderedIds.slice(start, end + 1);
           setReviewSelectionAnchorId(anchorId);
           return Array.from(new Set([...current, ...rangeIds]));
         }
@@ -367,7 +383,7 @@ export function EngineerPerformanceDocumentsPage() {
         return current.includes(reviewId) ? current.filter((item) => item !== reviewId) : [...current, reviewId];
       });
     },
-    [reviewRowIds, reviewSelectionAnchorId],
+    [reviewGridApiRef, reviewRowIds, reviewSelectionAnchorId],
   );
   const labelByJobField = jobFieldReferences.labelByValue;
   const labelByJobClass = jobClassReferences.labelByValue;
@@ -545,7 +561,7 @@ export function EngineerPerformanceDocumentsPage() {
       { field: "contractAmt", headerName: "계약금액", width: 120, align: "right", headerAlign: "center", valueFormatter: (value) => formatMoney(value) },
       { field: "ownAmt", headerName: "자사금액", width: 120, align: "right", headerAlign: "center", valueFormatter: (value) => formatMoney(value) },
       { field: "divisionRate", headerName: "지분율", width: 90, align: "right", headerAlign: "center", valueFormatter: (value) => formatDivisionRate(value) },
-      { field: "contractFromDate", headerName: "계약시작", width: 110, ...center, valueFormatter: (value) => formatDateYmd(value) },
+      contractStartColumn,
       { field: "contractToDate", headerName: "계약종료", width: 110, ...center, valueFormatter: (value) => formatDateYmd(value) },
       { field: "startDate", headerName: "참여시작", width: 110, ...center, valueFormatter: (value) => formatDateYmd(value) },
       { field: "endDate", headerName: "참여종료", width: 110, ...center, valueFormatter: (value) => formatDateYmd(value) },
@@ -593,7 +609,7 @@ export function EngineerPerformanceDocumentsPage() {
       { field: "contractAmt", headerName: "계약금액", width: 120, align: "right", headerAlign: "center", valueFormatter: (value) => formatMoney(value) },
       { field: "ownAmt", headerName: "자사금액", width: 120, align: "right", headerAlign: "center", valueFormatter: (value) => formatMoney(value) },
       { field: "divisionRate", headerName: "지분율", width: 90, align: "right", headerAlign: "center", valueFormatter: (value) => formatDivisionRate(value) },
-      { field: "contractFromDate", headerName: "계약시작", width: 110, ...center, valueFormatter: (value) => formatDateYmd(value) },
+      contractStartColumn,
       { field: "contractToDate", headerName: "계약종료", width: 110, ...center, valueFormatter: (value) => formatDateYmd(value) },
       { field: "startDate", headerName: "참여시작", width: 110, ...center, valueFormatter: (value) => formatDateYmd(value) },
       { field: "endDate", headerName: "참여종료", width: 110, ...center, valueFormatter: (value) => formatDateYmd(value) },
@@ -662,10 +678,18 @@ export function EngineerPerformanceDocumentsPage() {
       }));
   }, [reviewColumns]);
 
+  const resetHistoryViewOrder = () => {
+    setHistorySortModel(DEFAULT_HISTORY_SORT_MODEL);
+    setReviewSortModel(DEFAULT_HISTORY_SORT_MODEL);
+    setHistoryPaginationModel((current) => ({ ...current, page: 0 }));
+    setReviewPaginationModel((current) => ({ ...current, page: 0 }));
+  };
+
   const handleLoad = () => {
     if (!canRead || !selectedBidNotice) {
       return;
     }
+    resetHistoryViewOrder();
     setSelectedHistoryIds([]);
     setHistorySelectionAnchorId(null);
     setSelectedReviewIds([]);
@@ -680,6 +704,7 @@ export function EngineerPerformanceDocumentsPage() {
   };
 
   const handleReset = () => {
+    resetHistoryViewOrder();
     setKeyword("");
     setSubmittedKeyword("");
     setActiveEngineerId("");
@@ -886,6 +911,7 @@ export function EngineerPerformanceDocumentsPage() {
                   hideFooterSelectedRowCount
                   loading={engineersQuery.isLoading || engineersQuery.isFetching}
                   onRowClick={(params: GridRowParams<EngineerDocumentRow>) => {
+                    if (params.row.engineerId !== activeEngineerId) resetHistoryViewOrder();
                     setActiveEngineerId(params.row.engineerId);
                     setSelectedHistoryIds([]);
                     setHistorySelectionAnchorId(null);
@@ -988,6 +1014,7 @@ export function EngineerPerformanceDocumentsPage() {
                   </Box>
                   <Box sx={{ minHeight: 0 }}>
                     <EnterpriseDataGrid<PerformanceHistoryRow>
+                      apiRef={historyGridApiRef}
                       checkboxSelection
                       columns={orderedHistoryColumns}
                       enableRowClickCheckboxSelection={false}
@@ -1004,11 +1031,13 @@ export function EngineerPerformanceDocumentsPage() {
                       }}
                       onPaginationModelChange={setHistoryPaginationModel}
                       onRowSelectionModelChange={handleHistorySelectionModelChange}
+                      onSortModelChange={setHistorySortModel}
                       paginationModel={historyPaginationModel}
                       pageSizeOptions={[25, 50, 100]}
                       rows={availableHistoryRows}
                       rowSpanning
                       rowSelectionModel={{ type: "include", ids: new Set(selectedHistoryIds) }}
+                      sortModel={historySortModel}
                       columnHeaderHeight={36}
                       rowHeight={30}
                       showPageNumbers
@@ -1062,6 +1091,7 @@ export function EngineerPerformanceDocumentsPage() {
                         disabled={(!canCreate && !canUpdate) || engineersQuery.isFetching || profiles.length === 0}
                         onSaved={async (conditions) => {
                           await documentActions.syncReviewResults(conditions);
+                          resetHistoryViewOrder();
                           setSelectedHistoryIds([]);
                           setHistorySelectionAnchorId(null);
                           setSelectedReviewIds([]);
@@ -1127,12 +1157,14 @@ export function EngineerPerformanceDocumentsPage() {
                     editMode="cell"
                     onPaginationModelChange={setReviewPaginationModel}
                     onProcessRowUpdateError={() => undefined}
+                    onSortModelChange={setReviewSortModel}
                     pageSizeOptions={[25, 50, 100]}
                     paginationModel={reviewPaginationModel}
                     processRowUpdate={canUpdate ? documentActions.processReviewRowUpdate : undefined}
                     rows={reviewGridRows}
                     rowSpanning
                     rowSelectionModel={{ type: "include", ids: new Set(selectedReviewIds.map(Number)) }}
+                    sortModel={reviewSortModel}
                     summaryColumns={[
                       { field: "contractAmt", label: "계약금액", format: (value) => formatMoney(value) },
                       { field: "ownAmt", label: "자사금액", format: (value) => formatMoney(value) },
@@ -1173,6 +1205,7 @@ export function EngineerPerformanceDocumentsPage() {
           onClose={() => setBidNoticeDialogOpen(false)}
           stateCacheKey="engineer-performance-docs:bid-notice-select"
           onSelect={(record) => {
+            resetHistoryViewOrder();
             setSelectedBidNotice(record);
             setBidNoticeDialogOpen(false);
             setKeyword("");

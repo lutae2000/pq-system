@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import java.time.Clock;
+import java.time.Duration;
 import java.time.Instant;
 import java.time.ZoneOffset;
 import java.util.HashMap;
@@ -22,6 +23,22 @@ class NoticeAdminServiceTest {
     private final InMemoryNoticeRepository repository = new InMemoryNoticeRepository();
     private final Clock clock = Clock.fixed(Instant.parse("2026-06-18T03:00:00Z"), ZoneOffset.UTC);
     private final NoticeAdminService service = new NoticeAdminService(repository, clock);
+
+    @Test
+    void publishedBusinessNotificationIsVisibleInDashboardForFourteenDays() {
+        var publisher = new BusinessNotificationService(repository, clock);
+        publisher.publish("/work-overlap/contracts", "업무중복도 계약 수정", "C0000001 용역명");
+
+        assertThat(service.findAll(NoticeListScope.DASHBOARD)).singleElement().satisfies(notice -> {
+            assertThat(notice.getTargetPath()).isEqualTo("/work-overlap/contracts");
+            assertThat(notice.getPublishAt()).isEqualTo("2026-06-18 12:00");
+            assertThat(notice.getExposureEndAt()).isEqualTo("2026-07-02 12:00");
+        });
+        assertThat(service.findAll(NoticeListScope.ADMIN)).isEmpty();
+
+        var later = new NoticeAdminService(repository, Clock.offset(clock, Duration.ofDays(15)));
+        assertThat(later.findAll(NoticeListScope.DASHBOARD)).isEmpty();
+    }
 
     @Test
     void findAllForSystemNoticeReturnsOnlyNoticesVisibleToday() {

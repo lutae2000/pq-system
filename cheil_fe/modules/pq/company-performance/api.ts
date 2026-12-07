@@ -29,6 +29,7 @@ export type CompanyPerformanceRecord = {
   createdId: string | null;
   lastChangedAt: string | null;
   lastChangedId: string | null;
+  hasConstructionKinds: boolean;
 };
 
 export type CompanyPerformancePageResponse = {
@@ -56,7 +57,7 @@ export type CompanyPerformanceSearchParams = {
 
 export type CompanyPerformanceUpsertRequest = Omit<
   CompanyPerformanceRecord,
-  "seq" | "createdAt" | "lastChangedAt"
+  "seq" | "createdAt" | "lastChangedAt" | "hasConstructionKinds"
 >;
 
 export type CompanyPerformanceMatchCandidate = {

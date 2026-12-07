@@ -44,7 +44,7 @@ type DepartmentFilters = {
 
 const initialFilters: DepartmentFilters = {
   keyword: "",
-  useYn: "",
+  useYn: "true",
 };
 
 type DepartmentFormState = {

@@ -14,6 +14,17 @@ import { COMPANY_PERFORMANCE_DETAIL_PARAM, COMPANY_PERFORMANCE_PATH } from "@/mo
 import { createTechnologyNotice } from "@/modules/system/notices/api";
 import { noticeQueryKeys } from "@/modules/system/notices/application/queryKeys";
 
+export function useInvalidateCompanyPerformanceConstructionKinds(seq: number) {
+  const queryClient = useQueryClient();
+  return useCallback(
+    () => Promise.all([
+      queryClient.invalidateQueries({ queryKey: companyPerformanceQueryKeys.constructionKinds(seq) }),
+      queryClient.invalidateQueries({ queryKey: companyPerformanceQueryKeys.lists }),
+    ]),
+    [queryClient, seq],
+  );
+}
+
 type Params = {
   canCreate: boolean;
   canDelete: boolean;

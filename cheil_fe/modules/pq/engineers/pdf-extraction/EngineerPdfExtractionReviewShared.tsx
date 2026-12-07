@@ -33,6 +33,11 @@ import type {
   EngineerPdfExtraction,
   EngineerPdfExtractionRow,
 } from "@/modules/pq/engineers/pdf-extraction/pdfExtractionApi";
+import {
+  isProjectHistoryRemarkField,
+  readProjectHistoryRemarkField,
+  updateProjectHistoryRemarkField,
+} from "@/modules/pq/engineers/pdf-extraction/projectHistoryRemark";
 
 type ExtractionGridRow = GridValidRowModel & {
   comparisonSide: "db" | "pdf" | "single";
@@ -111,11 +116,13 @@ const sectionColumns: Record<
   projectHistories: [
     { field: "seq", headerName: "회사실적 SEQ", minWidth: 110 },
     { field: "jobname", headerName: "사업명", minWidth: 260 },
+    { field: "order_client", headerName: "발주자", minWidth: 150 },
     { field: "startdt", headerName: "참여시작일", minWidth: 100 },
     { field: "enddt", headerName: "참여종료일", minWidth: 100 },
     { field: "recognition_days", headerName: "인정일", minWidth: 90 },
     { field: "participation_days", headerName: "참여일", minWidth: 90 },
     { field: "jobclass", headerName: "책임정도", minWidth: 160 },
+    { field: "construction_type", headerName: "공사종류", minWidth: 160 },
     { field: "jobpart", headerName: "직무분야", minWidth: 70 },
     { field: "propart", headerName: "전문분야", minWidth: 130 },
     { field: "compname", headerName: "참여회사", minWidth: 170 },
@@ -124,6 +131,7 @@ const sectionColumns: Record<
     { field: "duty", headerName: "업무", minWidth: 150 },
     { field: "returnyn", headerName: "신고", minWidth: 80 },
     { field: "joinyn", headerName: "참여", minWidth: 80 },
+    { field: "summary", headerName: "개요", minWidth: 260 },
     { field: "remark", headerName: "비고", minWidth: 280 },
   ],
 };
@@ -362,15 +370,17 @@ export function ExtractionGrid({
           minWidth: minWidth ?? 160,
           align:
             sectionKey === "projectHistories" &&
-            !["jobname", "remark"].includes(field)
+            !["jobname", "summary", "remark"].includes(field)
               ? ("center" as const)
               : undefined,
           headerAlign:
             sectionKey === "projectHistories" &&
-            !["jobname", "remark"].includes(field)
+            !["jobname", "summary", "remark"].includes(field)
               ? ("center" as const)
               : undefined,
           valueGetter: (_value: unknown, row: ExtractionGridRow) => {
+            if (sectionKey === "projectHistories" && isProjectHistoryRemarkField(field))
+              return readProjectHistoryRemarkField(row.values.remark, field) ?? "";
             if (field === "valid_major_yn" || field === "returnyn")
               return row.values[field]?.trim() || "Y";
             const value = row.values[field] ?? "";
@@ -385,6 +395,15 @@ export function ExtractionGrid({
           },
           valueSetter: (value: unknown, row: ExtractionGridRow) => {
             const textValue = String(value ?? "");
+            if (sectionKey === "projectHistories" && isProjectHistoryRemarkField(field)) {
+              return {
+                ...row,
+                values: {
+                  ...row.values,
+                  remark: updateProjectHistoryRemarkField(row.values.remark ?? "", field, textValue),
+                },
+              };
+            }
             const labels =
               valueLabels?.[field] ??
               (valueLabel?.field === field ? valueLabel.labels : undefined);
@@ -424,31 +443,31 @@ export function ExtractionGrid({
               params.row.values.compname_uncertain === "Y"
             )
               classes.push("pdf-company-uncertain");
-            const dbValue = params.row.values[`_db_${field}`];
+            const fromProjectRemark = sectionKey === "projectHistories" && isProjectHistoryRemarkField(field);
+            const dbValue = fromProjectRemark
+              ? readProjectHistoryRemarkField(params.row.values._db_remark, field)
+              : params.row.values[`_db_${field}`];
             const labels =
               valueLabels?.[field] ??
               (valueLabel?.field === field ? valueLabel.labels : undefined);
-            const displayDbValue = dateFields.has(field)
-              ? toDisplayDate(dbValue)
-              : amountFields.has(field)
-                ? toDisplayAmount(dbValue)
-                : (labels?.get(dbValue) ?? dbValue);
+            const comparisonValue = (value: string) => {
+              if (dateFields.has(field)) return toDisplayDate(value);
+              if (amountFields.has(field)) return toDisplayAmount(value);
+              return labels?.get(value) ?? value;
+            };
             if (
               params.row.values[PDF_MERGE_STATUS_FIELD] === "update" &&
               dbValue !== undefined &&
-              displayDbValue !== String(params.value ?? "")
+              comparisonValue(dbValue) !== String(params.value ?? "")
             )
               classes.push("pdf-field-changed");
-            const pdfValue = params.row.values[`_pdf_${field}`];
-            const displayPdfValue = dateFields.has(field)
-              ? toDisplayDate(pdfValue)
-              : amountFields.has(field)
-                ? toDisplayAmount(pdfValue)
-                : (labels?.get(pdfValue) ?? pdfValue);
+            const pdfValue = fromProjectRemark
+              ? readProjectHistoryRemarkField(params.row.values._pdf_remark, field)
+              : params.row.values[`_pdf_${field}`];
             if (
               params.row.comparisonSide === "db" &&
               pdfValue !== undefined &&
-              displayPdfValue !== String(params.value ?? "")
+              comparisonValue(pdfValue) !== String(params.value ?? "")
             )
               classes.push("pdf-field-db-changed");
             return classes.join(" ");

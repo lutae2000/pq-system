@@ -199,6 +199,7 @@ class BidNoticeControllerRestDocsTest {
                         .param("departmentCode", "100906")
                         .param("superDecideEmpno", "150801")
                         .param("bidSuccessYn", "Y")
+                        .param("bidMethod", "ZA")
                         .param("businessType", "CAA")
                         .param("bidClosingDateFrom", "20261101")
                         .param("bidClosingDateTo", "20261130")
@@ -207,12 +208,15 @@ class BidNoticeControllerRestDocsTest {
                         .param("pqSubmitDateFrom", "20261115")
                         .param("pqSubmitDateTo", "20261122")
                         .param("participationStatuses", "Y", "N")
+                        .param("page", "2")
+                        .param("size", "100")
                         .param("sort", "pqSubmitDate,asc"))
                 .andExpect(status().isOk());
 
         verify(bidNoticeAdminUseCase).findAll(argThat(condition ->
                         "수자원".equals(condition.orderClient()) && "FAK".equals(condition.orderMethod())
                                 && "재공고".equals(condition.remark()) && "CAA".equals(condition.businessType())
+                                && "ZA".equals(condition.bidMethod())
                                 && "설계용역".equals(condition.keyword()) && "100906".equals(condition.departmentCode())
                                 && "150801".equals(condition.superDecideEmpno()) && "Y".equals(condition.bidSuccessYn())
                                 && LocalDate.of(2026, 11, 1).equals(condition.bidClosingDateFrom())
@@ -222,7 +226,8 @@ class BidNoticeControllerRestDocsTest {
                                 && LocalDate.of(2026, 11, 15).equals(condition.pqSubmitDateFrom())
                                 && LocalDate.of(2026, 11, 22).equals(condition.pqSubmitDateTo())
                                 && List.of("Y", "N").equals(condition.participationStatuses())),
-                argThat(pageable -> pageable.getSort().equals(Sort.by("pqSubmitDate"))));
+                argThat(pageable -> pageable.getPageNumber() == 2 && pageable.getPageSize() == 100
+                        && pageable.getSort().equals(Sort.by("pqSubmitDate"))));
     }
 
     @Test
