@@ -6,6 +6,7 @@ import static org.mockito.Mockito.mock;
 import com.cheil.cheil_be.adapter.in.web.companyperformance.CompanyPerformanceResponse;
 import com.cheil.cheil_be.application.common.port.out.AuthenticatedAccountPort;
 import com.cheil.cheil_be.application.companyperformance.port.out.CompanyPerformanceDocumentTargetRepository;
+import com.cheil.cheil_be.domain.companyperformance.CompanyPerformance;
 import com.querydsl.jpa.HQLTemplates;
 import com.querydsl.jpa.impl.JPAQueryFactory;
 import org.hibernate.cfg.AvailableSettings;
@@ -13,12 +14,13 @@ import org.hibernate.cfg.Configuration;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
 import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Pageable;
 
 class JpaCompanyPerformanceRepositoryTest {
 
     @Test
     @EnabledIfEnvironmentVariable(named = "COMPANY_PERFORMANCE_TEST_JDBC_URL", matches = ".+")
-    void reportsConstructionKindPresenceWithoutDuplicatingPagedPerformances() {
+    void ordersPerformancesByLatestContractEndDateAndReportsConstructionKindPresence() {
         // Use session-local fixtures against a migrated PostgreSQL database.
         var configuration = new Configuration()
                 .addAnnotatedClass(CompanyPerformanceEntity.class)
@@ -30,7 +32,11 @@ class JpaCompanyPerformanceRepositoryTest {
                     try (var statement = connection.createStatement()) {
                         statement.execute("CREATE TEMP TABLE company_performances (LIKE cheileng.company_performances) ON COMMIT DROP");
                         statement.execute("CREATE TEMP TABLE company_performance_construction_kinds (seq bigint NOT NULL) ON COMMIT DROP");
-                        statement.executeUpdate("INSERT INTO company_performances (seq, job_name) VALUES (2, 'With kinds'), (1, 'Without kinds')");
+                        statement.executeUpdate("""
+                                INSERT INTO company_performances (seq, job_name, contract_to_date)
+                                VALUES (2, 'With kinds', '20261207'), (1, 'Without kinds', '20261207'),
+                                       (5, 'Earlier end date', '20250101'), (4, 'Missing date', NULL), (3, 'Blank date', '')
+                                """);
                         statement.executeUpdate("INSERT INTO company_performance_construction_kinds (seq) VALUES (2), (2)");
                     }
                 });
@@ -41,7 +47,7 @@ class JpaCompanyPerformanceRepositoryTest {
                 var first = repository.findAll(null, PageRequest.of(0, 1)).map(CompanyPerformanceResponse::from);
                 var second = repository.findAll(null, PageRequest.of(1, 1)).map(CompanyPerformanceResponse::from);
 
-                assertThat(first.getTotalElements()).isEqualTo(2);
+                assertThat(first.getTotalElements()).isEqualTo(5);
                 assertThat(first.getContent()).singleElement().satisfies(row -> {
                     assertThat(row.seq()).isEqualTo(2L);
                     assertThat(row.hasConstructionKinds()).isTrue();
@@ -50,6 +56,8 @@ class JpaCompanyPerformanceRepositoryTest {
                     assertThat(row.seq()).isEqualTo(1L);
                     assertThat(row.hasConstructionKinds()).isFalse();
                 });
+                assertThat(repository.findAll(null, Pageable.unpaged()).getContent())
+                        .extracting(CompanyPerformance::seq).containsExactly(2L, 1L, 5L, 3L, 4L);
             } finally {
                 transaction.rollback();
             }

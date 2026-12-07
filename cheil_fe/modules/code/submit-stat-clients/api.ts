@@ -16,9 +16,16 @@ export type SubmissionStatClientDto = {
 
 export type SubmissionStatClientOptionDto = Pick<SubmissionStatClientDto, "code" | "clientName" | "enabled">;
 
-export function listSubmissionStatClients(page: number, size: number) {
+export type SubmissionStatClientSearchParams = {
+  page: number;
+  size: number;
+  keyword: string;
+  enabled?: boolean;
+};
+
+export function listSubmissionStatClients(params: SubmissionStatClientSearchParams) {
   return apiRequest(
-    apiClient.get<{ content: SubmissionStatClientDto[]; totalElements: number }>(CLIENT_API, { params: { page, size } }),
+    apiClient.get<{ content: SubmissionStatClientDto[]; totalElements: number }>(CLIENT_API, { params }),
     "제출현황 통계 발주처 목록을 불러오지 못했습니다.",
   );
 }

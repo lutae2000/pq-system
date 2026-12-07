@@ -1,5 +1,7 @@
+import type { SubmissionStatClientSearchParams } from "../api";
+
 export const submissionStatClientKeys = {
   all: ["submission-stat-clients"] as const,
-  page: (page: number, size: number) => [...submissionStatClientKeys.all, "page", page, size] as const,
+  page: (params: SubmissionStatClientSearchParams) => [...submissionStatClientKeys.all, "page", params] as const,
   options: () => [...submissionStatClientKeys.all, "options"] as const,
 };

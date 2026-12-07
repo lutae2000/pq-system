@@ -1,6 +1,7 @@
 package com.cheil.cheil_be.adapter.in.web.bidnotice;
 
 import com.cheil.cheil_be.application.bidnotice.model.SubmissionStatClient;
+import com.cheil.cheil_be.application.bidnotice.model.SubmissionStatClientSearch;
 import com.cheil.cheil_be.application.bidnotice.port.in.SubmissionStatClientUseCase;
 import com.cheil.cheil_be.common.paging.PageRequests;
 import com.cheil.cheil_be.common.security.MenuPermissionAction;
@@ -19,6 +20,7 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
@@ -32,9 +34,14 @@ public class SubmissionStatClientController {
     private final MenuPermissionGuard menuPermissionGuard;
 
     @GetMapping
-    public PageResponse<ClientResponse> list(Pageable pageable) {
+    public PageResponse<ClientResponse> list(
+            @RequestParam(required = false) String keyword,
+            @RequestParam(required = false) Boolean enabled,
+            Pageable pageable
+    ) {
         menuPermissionGuard.requireForPath(MENU_PATH, MenuPermissionAction.READ);
-        return PageResponse.from(useCase.findAll(PageRequests.of(pageable)), ClientResponse::from);
+        return PageResponse.from(useCase.findAll(new SubmissionStatClientSearch(keyword, enabled), PageRequests.of(pageable)),
+                ClientResponse::from);
     }
 
     @PostMapping

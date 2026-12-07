@@ -5,10 +5,12 @@ import static com.cheil.cheil_be.application.common.validation.InputValues.requi
 import static com.cheil.cheil_be.application.common.validation.InputValues.requiredText;
 
 import com.cheil.cheil_be.application.bidnotice.model.SubmissionStatClient;
+import com.cheil.cheil_be.application.bidnotice.model.SubmissionStatClientSearch;
 import com.cheil.cheil_be.application.bidnotice.port.in.SubmissionStatClientUseCase;
 import com.cheil.cheil_be.application.bidnotice.port.out.SubmissionStatClientRepository;
 import com.cheil.cheil_be.application.common.exception.ApplicationException;
 import com.cheil.cheil_be.application.common.port.out.CurrentActorPort;
+import com.cheil.cheil_be.common.text.StringValues;
 import java.time.Clock;
 import java.util.List;
 import lombok.RequiredArgsConstructor;
@@ -26,8 +28,9 @@ public class SubmissionStatClientService implements SubmissionStatClientUseCase 
 
     @Override
     @Transactional(readOnly = true)
-    public Page<SubmissionStatClient> findAll(Pageable pageable) {
-        return repository.findAll(pageable);
+    public Page<SubmissionStatClient> findAll(SubmissionStatClientSearch search, Pageable pageable) {
+        requireNonNull(search, "조회 조건이 필요합니다.");
+        return repository.findAll(new SubmissionStatClientSearch(StringValues.trimToNull(search.keyword()), search.enabled()), pageable);
     }
 
     @Override

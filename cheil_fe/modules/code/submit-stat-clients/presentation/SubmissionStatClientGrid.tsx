@@ -50,7 +50,7 @@ export function SubmissionStatClientGrid({
       hideFooterSelectedRowCount
       keepNonExistentRowsSelected
       loading={loading}
-      localeText={{ noRowsLabel: "등록된 발주처가 없습니다." }}
+      localeText={{ noRowsLabel: "조회된 발주처가 없습니다." }}
       onCellKeyDown={({ row }, event) => {
         if (event.key === "Enter") onSelectClient(row);
       }}

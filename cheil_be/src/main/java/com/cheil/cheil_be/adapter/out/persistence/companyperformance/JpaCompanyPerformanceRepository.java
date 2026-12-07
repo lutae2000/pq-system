@@ -81,6 +81,7 @@ public class JpaCompanyPerformanceRepository implements CompanyPerformanceReposi
                 .selectFrom(companyPerformanceEntity)
                 .where(where)
                 .orderBy(
+                        companyPerformanceEntity.contractToDate.desc().nullsLast(),
                         companyPerformanceEntity.seq.desc()
                 );
 

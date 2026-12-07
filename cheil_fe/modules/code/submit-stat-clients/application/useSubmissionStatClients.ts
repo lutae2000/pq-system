@@ -1,5 +1,5 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { listSubmissionStatClientOptions, listSubmissionStatClients, saveSubmissionStatClient } from "../api";
+import { listSubmissionStatClientOptions, listSubmissionStatClients, saveSubmissionStatClient, type SubmissionStatClientSearchParams } from "../api";
 import type { SubmissionStatClient } from "../domain/models";
 import { toClient, toClientOption, toClientRequest } from "./mapper";
 import { submissionStatClientKeys } from "./queryKeys";
@@ -11,12 +11,12 @@ type SaveOptions = {
   showSuccess: (message: string) => void;
 };
 
-export function useSubmissionStatClients(page: number, size: number, enabled: boolean, options: SaveOptions) {
+export function useSubmissionStatClients(params: SubmissionStatClientSearchParams, enabled: boolean, options: SaveOptions) {
   const queryClient = useQueryClient();
   const list = useQuery({
-    queryKey: submissionStatClientKeys.page(page, size),
+    queryKey: submissionStatClientKeys.page(params),
     queryFn: async () => {
-      const data = await listSubmissionStatClients(page, size);
+      const data = await listSubmissionStatClients(params);
       return { clients: data.content.map(toClient), total: data.totalElements };
     },
     enabled,
