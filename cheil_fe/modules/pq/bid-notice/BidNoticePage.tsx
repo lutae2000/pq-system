@@ -80,7 +80,7 @@ const bidNoticeSortFields: Partial<Record<string, string>> = {
   designAmt: "designAmt",
   writerName: "superDecideEmpno",
 };
-const defaultBidNoticeSortModel: GridSortModel = [{ field: "pqSubmissionDate", sort: "asc" }];
+const pqSubmissionDateField = "pqSubmissionDate";
 
 const handleSearchEnter =
   (onSearch: () => void) =>
@@ -106,20 +106,23 @@ export function BidNoticePage() {
   const [open, setOpen] = useState(false);
   const [deleteConfirmOpen, setDeleteConfirmOpen] = useState(false);
   const [paginationModel, setPaginationModel] = useState<GridPaginationModel>({ page: 0, pageSize: DEFAULT_GRID_PAGE_SIZE });
-  const [sortModel, setSortModel] = useState<GridSortModel>(defaultBidNoticeSortModel);
+  const [sortModel, setSortModel] = useState<GridSortModel>([]);
   const { showError, showSuccess } = useAppSnackbar();
   const [searchRevision, setSearchRevision] = useState(0);
   const [bidNoticeGridCardHeight, setBidNoticeGridCardHeight] = useState(BID_NOTICE_GRID_CARD_DEFAULT_HEIGHT);
   const hasG2bNotice = Boolean(draft.g2bBidNtceNo.trim() && draft.g2bBidNtceOrd.trim());
   const sourceAttachmentsQuery = useImportedBidNoticeAttachments(draft.seqNo, open && hasG2bNotice);
   const sourceCandidate = hasG2bNotice ? sourceAttachmentsQuery.data : null;
-  const searchParams = useMemo(() => ({
-    ...toSearchParams(filters, paginationModel),
-    sort: sortModel.flatMap(({ field, sort }) => {
+  const searchParams = useMemo(() => {
+    const requestedSort = sortModel.flatMap(({ field, sort }) => {
       const property = bidNoticeSortFields[field];
       return property && sort ? [`${property},${sort}`] : [];
-    }),
-  }), [filters, paginationModel, sortModel]);
+    });
+    return {
+      ...toSearchParams(filters, paginationModel),
+      sort: requestedSort.length ? requestedSort : undefined,
+    };
+  }, [filters, paginationModel, sortModel]);
   const bidNoticesQuery = useBidNoticeList(searchParams, searchRevision, tabQueryEnabled);
   const orderMethodOptions = useCommonCodeLevel2Options("FA", { useYn: "Y" }, undefined, "level2Code");
   const bidTypeOptions = useCommonCodeLevel2Options("MB");
@@ -239,7 +242,9 @@ export function BidNoticePage() {
   };
 
   const columns = useMemo<GridColDef<BidNoticeRecord>[]>(() => [
-    ...buildBidNoticeGridColumns<BidNoticeRecord>(userNameByEmployeeNo),
+    ...buildBidNoticeGridColumns<BidNoticeRecord>(userNameByEmployeeNo).map((column) =>
+      column.field === pqSubmissionDateField ? { ...column, sortingOrder: ["desc", "asc", null] as const } : column,
+    ),
     {
       field: "draftNote",
       headerName: "비고",
@@ -452,6 +457,7 @@ export function BidNoticePage() {
                   const defaultFilters = buildDefaultFilters();
                   setSearchDraft(defaultFilters);
                   setFilters(defaultFilters);
+                  setSortModel([]);
                   setPaginationModel((current) => ({ ...current, page: 0 }));
                   setSearchRevision((current) => current + 1);
                 }}
@@ -490,7 +496,7 @@ export function BidNoticePage() {
             sortingMode="server"
             sortModel={sortModel}
             onSortModelChange={(model) => {
-              setSortModel(model.length > 0 ? model : defaultBidNoticeSortModel);
+              setSortModel(model);
               setPaginationModel((current) => current.page === 0 ? current : { ...current, page: 0 });
             }}
             showXlsxExportButton

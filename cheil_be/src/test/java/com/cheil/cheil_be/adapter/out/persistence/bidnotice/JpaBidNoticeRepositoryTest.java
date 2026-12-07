@@ -48,7 +48,7 @@ class JpaBidNoticeRepositoryTest {
     }
 
     @Test
-    void defaultsToAscendingPqSubmissionDateBeforePaging() {
+    void defaultsToDescendingPqSubmissionDateBeforePaging() {
         EntityManager entityManager = mock(EntityManager.class);
         var query = mock(org.hibernate.query.Query.class);
         when(entityManager.createQuery(anyString())).thenReturn(query);
@@ -67,7 +67,7 @@ class JpaBidNoticeRepositoryTest {
                         "or exists (select 1 from pq_find_engr_info f",
                         "f.bid_seq = ? and f.work_duty_id = ?")
                 .contains("order by case when length(trim(bidNoticeEntity.pqSubmitDate)) = 12",
-                        "pg_input_is_valid", "end asc nulls last, bidNoticeEntity.bidSeq desc");
+                        "pg_input_is_valid", "end desc nulls last, bidNoticeEntity.bidSeq desc");
         verify(query).setMaxResults(5);
         verify(query).setParameter(1, "EMP-1");
     }

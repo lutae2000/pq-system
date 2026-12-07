@@ -37,7 +37,6 @@ import { standardFieldSx } from "@/components/common/FormControls";
 import type { UserSearchParams } from "@/modules/system/user-management/api";
 import { MenuPermissionCard, type MenuPermissionRowLike } from "@/components/common/MenuPermissionCard";
 import type { SystemMenuRecord } from "@/modules/system/menus/api";
-import type { SystemRoleRecord } from "@/modules/system/roles/api";
 import { useCurrentMenuPermission } from "@/lib/permissions/useCurrentMenuPermission";
 import { useAppSnackbar } from "@/lib/providers/AppSnackbarProvider";
 import { useUserManagementCommands } from "@/modules/system/user-management/application/useUserManagementCommands";
@@ -69,17 +68,9 @@ const cloneUser = (user: AuthUserAccount): AuthUserAccount => ({ ...user });
 
 const formatValue = (value: string) => (value.trim() ? value : "-");
 
-const optionLabel = (options: Array<{ label: string; value: string }>, value: string) =>
-  options.find((item) => item.value === value)?.label ?? value;
-
 const accountStatus = (user: AuthUserAccount) => ({
   color: user.useYn ? ("success" as const) : ("default" as const),
   label: user.useYn ? "활성" : "비활성",
-});
-
-const toRoleOption = (role: SystemRoleRecord) => ({
-  label: role.roleName,
-  value: role.roleCode,
 });
 
 const EMPTY_USERS: AuthUserAccount[] = [];
@@ -192,24 +183,8 @@ export function UserManagementPage() {
     [appliedKeyword, deptFilter, groupFilter, page, pageSize, useYnFilter],
   );
   const { departmentsQuery, menuQuery, rolesQuery, usersQuery } = useUserManagementQueries(tabQueryEnabled, queryCriteria, searchTick);
-  const { labelByValue: departmentLabels, options: activeDepartmentOptions } = departmentsQuery;
-
-  const deptOptions = useMemo(
-    () =>
-      activeDepartmentOptions
-        .slice()
-        .sort((left, right) => left.label.localeCompare(right.label)),
-    [activeDepartmentOptions],
-  );
-
-  const groupOptions = useMemo(
-    () =>
-      (rolesQuery.data ?? [])
-        .slice()
-        .sort((left, right) => left.sortSeq - right.sortSeq || left.roleCode.localeCompare(right.roleCode))
-        .map(toRoleOption),
-    [rolesQuery.data],
-  );
+  const { labelByValue: departmentLabels } = departmentsQuery;
+  const { labelByValue: groupLabels } = rolesQuery;
 
   const menus = useMemo(() => menuQuery.data ?? [], [menuQuery.data]);
   const menuTree = useMemo(() => buildMenuTree(menus), [menus]);
@@ -246,7 +221,7 @@ export function UserManagementPage() {
         width: 170,
         align: "center",
         headerAlign: "center",
-        valueGetter: (_value, row) => optionLabel(groupOptions, row.groupCode),
+        valueGetter: (_value, row) => groupLabels[row.groupCode] ?? row.groupCode,
       },
       {
         field: "useYn",
@@ -276,7 +251,7 @@ export function UserManagementPage() {
         valueFormatter: (value) => formatValue(typeof value === "string" ? value : ""),
       },
     ],
-    [departmentLabels, groupOptions],
+    [departmentLabels, groupLabels],
   );
 
   const selectedUser = useMemo(
@@ -559,23 +534,23 @@ export function UserManagementPage() {
             sx={{ ...standardFieldSx, minWidth: 150 }}
             value={useYnFilter}
           />
-          <AutoCompleteField mode="select" source={{ type: "role" }}
+          <AutoCompleteField
             label="그룹"
-            includeAll allValue="All"
+            includeAll
             onChange={(value) => setGroupFilter(value || "All")}
             placeholder="전체"
-            placeholderDisabled={false}
+            source={{ type: "role" }}
             sx={{ ...standardFieldSx, minWidth: 170 }}
-            value={groupFilter}
+            value={groupFilter === "All" ? "" : groupFilter}
           />
-          <AutoCompleteField mode="select"
+          <AutoCompleteField
             label="부서"
+            includeAll
             onChange={(value) => setDeptFilter(value || "All")}
-            options={[{ label: "전체", value: "All" }, ...deptOptions]}
             placeholder="전체"
-            placeholderDisabled={false}
+            source={{ type: "department" }}
             sx={{ ...standardFieldSx, minWidth: 220 }}
-            value={deptFilter}
+            value={deptFilter === "All" ? "" : deptFilter}
           />
         </SearchPanel>
 
@@ -651,7 +626,7 @@ export function UserManagementPage() {
                 <Box sx={{ display: "flex", flexWrap: "wrap", gap: 1, justifyContent: "flex-end" }}>
                   <Chip icon={<SecurityOutlinedIcon />} label={selectedStatus.label} color={selectedStatus.color} />
                   <Chip label={`부서 ${departmentLabels[draftUser.deptCode] ?? draftUser.deptCode}`} variant="outlined" />
-                  <Chip label={`그룹 ${optionLabel(groupOptions, draftUser.groupCode)}`} variant="outlined" />
+                  <Chip label={`그룹 ${groupLabels[draftUser.groupCode] ?? draftUser.groupCode}`} variant="outlined" />
                 </Box>
               </Box>
 
@@ -733,16 +708,16 @@ export function UserManagementPage() {
                             sx={standardFieldSx}
                             value={draftUser.email}
                           />
-                          <AutoCompleteField mode="select" source={{ type: "role" }}
-                                            label="그룹"
+                          <AutoCompleteField
+                            label="그룹"
                             onChange={(value) => updateDraft("groupCode", value)}
                             placeholder="선택"
+                            source={{ type: "role" }}
                             sx={standardFieldSx}
                             value={draftUser.groupCode}
                           />
                           <AutoCompleteField
                             label="부서"
-                            mode="select"
                             onChange={(value) => updateDraft("deptCode", value)}
                             source={{ type: "department" }}
                             placeholderDisabled={false}

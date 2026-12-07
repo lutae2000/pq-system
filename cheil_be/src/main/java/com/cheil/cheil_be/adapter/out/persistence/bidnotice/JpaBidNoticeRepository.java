@@ -118,7 +118,7 @@ public class JpaBidNoticeRepository implements BidNoticeRepository {
             }
         }
         if (order.isEmpty()) {
-            order.add(pqSubmissionSortKey().asc().nullsLast());
+            order.add(pqSubmissionSortKey().desc().nullsLast());
         }
         if (sort.getOrderFor("bidSeq") == null) {
             order.add(bidNoticeEntity.bidSeq.desc());

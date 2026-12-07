@@ -64,16 +64,15 @@ const toSearchParams = (
   pqSubmitDateFrom: search.periodType === "PQ" ? search.periodStartDate : "",
   pqSubmitDateTo: search.periodType === "PQ" ? search.periodEndDate : "",
   size: pagination.pageSize,
-  sort: sortModel.flatMap(({ field, sort }) => {
+  sort: sortModel.length > 0 ? sortModel.flatMap(({ field, sort }) => {
     const property = field === "departmentCode" ? "departmentName" : field === "orderClient" ? "orderClientName" : field;
     return sort ? [`${property},${sort}`] : [];
-  }),
+  }) : undefined,
   superDecideEmpno: "",
 });
 
 const getRowId = (row: BidNoticeRecord) => row.bidSeq ?? `${row.projectName}-${row.announceDate ?? ""}-${row.bidDate ?? ""}`;
 const PAGE_SIZE_OPTIONS = [25, 50, 100];
-const DEFAULT_SORT_MODEL: GridSortModel = [{ field: "pqSubmitDate", sort: "asc" }];
 const EMPTY_ROWS: BidNoticeRecord[] = [];
 
 type BidNoticeSelectDialogCachedState = {
@@ -101,7 +100,7 @@ export function BidNoticeSelectDialog({ open, onClose, onSelect, stateCacheKey, 
   const [search, setSearch] = useState<BidNoticeSearchState>(() => initialDialogState.search);
   const [selectedRecord, setSelectedRecord] = useState<BidNoticeRecord | null>(() => initialDialogState.selectedRecord);
   const [paginationModel, setPaginationModel] = useState<GridPaginationModel>({ page: 0, pageSize: DEFAULT_GRID_PAGE_SIZE });
-  const [sortModel, setSortModel] = useState<GridSortModel>(DEFAULT_SORT_MODEL);
+  const [sortModel, setSortModel] = useState<GridSortModel>([]);
   const [searchRevision, setSearchRevision] = useState(0);
 
   const searchParams = useMemo(() => toSearchParams(search, paginationModel, sortModel), [search, paginationModel, sortModel]);
@@ -191,6 +190,7 @@ export function BidNoticeSelectDialog({ open, onClose, onSelect, stateCacheKey, 
     const nextSearch = emptySearchState();
     setDraft(nextSearch);
     setSearch(nextSearch);
+    setSortModel([]);
     setSelectedRecord(null);
     setPaginationModel((current) => ({ ...current, page: 0 }));
   };
@@ -319,7 +319,7 @@ export function BidNoticeSelectDialog({ open, onClose, onSelect, stateCacheKey, 
             onRowDoubleClick={(params: GridRowParams<BidNoticeRecord>) => handleSelect(params.row)}
             onPaginationModelChange={setPaginationModel}
             onSortModelChange={(model) => {
-              setSortModel(model.length > 0 ? model : DEFAULT_SORT_MODEL);
+              setSortModel(model);
               setPaginationModel((current) => ({ ...current, page: 0 }));
             }}
             pageSizeOptions={PAGE_SIZE_OPTIONS}

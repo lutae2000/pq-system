@@ -391,10 +391,12 @@ function ContractSummaryItem({
   value: string;
 }) {
   return (
-    <Box sx={{ alignItems: "center", border: "1px solid", borderColor: "divider", borderRadius: 1, display: "flex", flex: "1 0 auto", gap: 0.75, px: 1, py: 0.5 }}>
+    <Box sx={{ alignItems: "center", border: "1px solid", borderColor: "divider", borderRadius: 1, display: "grid", gap: 0.75, gridTemplateColumns: "auto minmax(0, 1fr)", px: 1, py: 0.5 }}>
       {icon}
-      <Typography color="text.secondary" noWrap variant="caption">{label}</Typography>
-      <Typography noWrap sx={{ fontWeight: 700, ml: "auto" }} variant="body2">{value}</Typography>
+      <Box sx={{ minWidth: 0 }}>
+        <Typography color="text.secondary" component="div" sx={{ fontSize: 11, fontWeight: 700, lineHeight: 1.2 }} variant="caption">{label}</Typography>
+        <Typography noWrap title={value} sx={{ fontSize: 13, fontVariantNumeric: "tabular-nums", fontWeight: 700, lineHeight: 1.25, mt: 0.25 }} variant="body2">{value}</Typography>
+      </Box>
     </Box>
   );
 }
@@ -915,61 +917,9 @@ export function WorkOverlapEngineerListPage() {
             <Card sx={{ display: "flex", height: ENGINEER_LIST_CARD_HEIGHT, minWidth: 0, overflow: "hidden", width: "100%" }}>
               <CardContent sx={{ display: "flex", flex: 1, flexDirection: "column", gap: 1.5, minHeight: 0, minWidth: 0, overflow: "hidden", p: 2 }}>
                 <Box sx={{ alignItems: "flex-start", display: "flex", justifyContent: "space-between", gap: 1 }}>
-                  <Box sx={{ minWidth: 0 }}>
-                    <Typography sx={{ fontWeight: 800 }} variant="h6">
-                      참여 계약 현황
-                    </Typography>
-                    {selectedEngineer ? (
-                      <Box
-                        sx={{
-                          bgcolor: "rgba(25, 118, 210, 0.06)",
-                          border: "1px solid",
-                          borderColor: "rgba(25, 118, 210, 0.22)",
-                          borderRadius: 1,
-                          color: "text.secondary",
-                          display: "grid",
-                          gap: 1,
-                          gridTemplateColumns: {
-                            xs: "1fr",
-                            md: "minmax(180px, 1.2fr) minmax(160px, 1fr) minmax(160px, 1fr)",
-                          },
-                          mt: 0.75,
-                          px: 1.25,
-                          py: 0.75,
-                          width: "100%",
-                        }}
-                      >
-                        <Box sx={{ minWidth: 0 }}>
-                          <Typography sx={{ fontSize: 11, fontWeight: 700, lineHeight: 1.2 }} variant="caption">
-                            기술인
-                          </Typography>
-                          <Typography sx={{ color: "text.primary", fontSize: 14, fontWeight: 800, lineHeight: 1.25, mt: 0.25 }} noWrap>
-                            {selectedEngineer.name} ({selectedEngineer.engineerId})
-                          </Typography>
-                        </Box>
-                        <Box sx={{ minWidth: 0 }}>
-                          <Typography sx={{ fontSize: 11, fontWeight: 700, lineHeight: 1.2 }} variant="caption">
-                            직무분야
-                          </Typography>
-                          <Typography sx={{ color: "text.primary", fontSize: 13, fontWeight: 700, lineHeight: 1.25, mt: 0.25 }} noWrap>
-                            {jobFieldLabelByCode[selectedEngineer.jobField] ?? selectedEngineer.jobField ?? "-"}
-                          </Typography>
-                        </Box>
-                        <Box sx={{ minWidth: 0 }}>
-                          <Typography sx={{ fontSize: 11, fontWeight: 700, lineHeight: 1.2 }} variant="caption">
-                            전문분야
-                          </Typography>
-                          <Typography sx={{ color: "text.primary", fontSize: 13, fontWeight: 700, lineHeight: 1.25, mt: 0.25 }} noWrap>
-                            {specialtyFieldLabelByCode[selectedEngineer.specialtyField] ?? selectedEngineer.specialtyField ?? "-"}
-                          </Typography>
-                        </Box>
-                      </Box>
-                    ) : (
-                      <Typography color="text.secondary" sx={{ mt: 0.25, lineHeight: 1.25 }} variant="body2">
-                        선택된 기술인이 없습니다.
-                      </Typography>
-                    )}
-                  </Box>
+                  <Typography sx={{ fontWeight: 800 }} variant="h6">
+                    참여 계약 현황
+                  </Typography>
                   <Tooltip title={engineerListCollapsed ? "기술인 목록 펼치기" : "기술인 목록 접기"}>
                     <IconButton
                       color="primary"
@@ -982,22 +932,61 @@ export function WorkOverlapEngineerListPage() {
                   </Tooltip>
                 </Box>
 
-                <Box sx={{ display: "flex", flexWrap: "wrap", gap: 0.75 }}>
-                  <ContractSummaryItem
-                    icon={<BadgeOutlinedIcon color="primary" fontSize="small" />}
-                    label="선택 건수"
-                    value={`${selectedContractCount}건`}
-                  />
-                  <ContractSummaryItem
-                    icon={<WorkOutlineOutlinedIcon color="success" fontSize="small" />}
-                    label="인정일수 합계"
-                    value={`${recognizedDaysTotal.toLocaleString("ko-KR")}일`}
-                  />
-                  <ContractSummaryItem
-                    icon={<EngineeringOutlinedIcon color="warning" fontSize="small" />}
-                    label="업무 중복도"
-                    value={overlapRate === null ? "-" : `${overlapRate.toFixed(1)}%`}
-                  />
+                <Box sx={{ alignItems: "stretch", display: "flex", flexWrap: "wrap", gap: 0.75 }}>
+                  {selectedEngineer ? (
+                    <Box
+                      sx={{
+                        bgcolor: "rgba(25, 118, 210, 0.06)",
+                        border: "1px solid",
+                        borderColor: "rgba(25, 118, 210, 0.22)",
+                        borderRadius: 1,
+                        color: "text.secondary",
+                        display: "grid",
+                        flex: "1 1 250px",
+                        gap: 1,
+                        gridTemplateColumns: "minmax(0, 1.5fr) repeat(2, minmax(0, 1fr))",
+                        maxWidth: "min(100%, 340px)",
+                        minWidth: 0,
+                        px: 1,
+                        py: 0.5,
+                      }}
+                    >
+                      {[
+                        { label: "기술인", value: `${selectedEngineer.name} (${selectedEngineer.engineerId})` },
+                        { label: "직무분야", value: jobFieldLabelByCode[selectedEngineer.jobField] ?? selectedEngineer.jobField },
+                        { label: "전문분야", value: specialtyFieldLabelByCode[selectedEngineer.specialtyField] ?? selectedEngineer.specialtyField },
+                      ].map(({ label, value }) => (
+                        <Box key={label} sx={{ minWidth: 0 }}>
+                          <Typography component="div" sx={{ fontSize: 11, fontWeight: 700, lineHeight: 1.2 }} variant="caption">{label}</Typography>
+                          <Typography noWrap title={value} sx={{ color: "text.primary", fontSize: 13, fontWeight: 700, lineHeight: 1.25, mt: 0.25 }}>
+                            {value || "-"}
+                          </Typography>
+                        </Box>
+                      ))}
+                    </Box>
+                  ) : (
+                    <Typography color="text.secondary" sx={{ alignSelf: "center", lineHeight: 1.25 }} variant="body2">
+                      선택된 기술인이 없습니다.
+                    </Typography>
+                  )}
+
+                  <Box sx={{ display: "grid", flex: "1.5 1 360px", gap: 0.75, gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 116px), 1fr))", maxWidth: "min(100%, 600px)", minWidth: 0 }}>
+                    <ContractSummaryItem
+                      icon={<BadgeOutlinedIcon color="primary" fontSize="small" />}
+                      label="선택 건수"
+                      value={`${selectedContractCount}건`}
+                    />
+                    <ContractSummaryItem
+                      icon={<WorkOutlineOutlinedIcon color="success" fontSize="small" />}
+                      label="인정일수 합계"
+                      value={`${recognizedDaysTotal.toLocaleString("ko-KR")}일`}
+                    />
+                    <ContractSummaryItem
+                      icon={<EngineeringOutlinedIcon color="warning" fontSize="small" />}
+                      label="업무 중복도"
+                      value={overlapRate === null ? "-" : `${overlapRate.toFixed(1)}%`}
+                    />
+                  </Box>
                 </Box>
 
                 {!selectedEngineer ? (
