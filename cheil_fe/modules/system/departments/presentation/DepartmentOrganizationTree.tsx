@@ -3,6 +3,7 @@ import ChevronRightOutlinedIcon from "@mui/icons-material/ChevronRightOutlined";
 import DragIndicatorIcon from "@mui/icons-material/DragIndicator";
 import ExpandMoreOutlinedIcon from "@mui/icons-material/ExpandMoreOutlined";
 import { Box, Button, ButtonBase, Chip, IconButton, LinearProgress, Stack, Typography } from "@mui/material";
+import { alpha } from "@mui/material/styles";
 import { useMemo, useState, type DragEvent } from "react";
 import type { DepartmentRecord } from "../api";
 import { getDepartmentPlacementError, indexDepartmentTree, type DepartmentTreeNode, type DropPlacement } from "../domain/hierarchy";
@@ -21,6 +22,9 @@ type Props = {
 
 const ROOT = Symbol("root");
 const DRAG_TYPE = "application/x-cheil-department";
+const childMargin = { xs: 1.25, sm: 2.5 };
+const childPadding = 1.5;
+const rowGap = 0.75;
 
 function placementAt(event: DragEvent): DropPlacement {
   const row = event.currentTarget.getBoundingClientRect();
@@ -88,20 +92,40 @@ export function DepartmentOrganizationTree({
     };
   }
 
-  function renderBranch({ record, children }: DepartmentTreeNode<DepartmentRecord>, treeDepth: number) {
+  function renderBranch({ record, children }: DepartmentTreeNode<DepartmentRecord>, treeDepth: number, isLastChild = false) {
     const code = record.deptCode;
     const level = record.deptLevel;
     const selected = selectedCode === code;
     const hasChildren = children.length > 0;
     const expanded = hasChildren && !collapsedCodes.has(code);
     const drop = hovered?.target === code ? hovered : null;
-    const levelTone = level === 1 ? "primary" : level === 2 ? "info" : "default";
+    const levelTone = level === 1 ? "primary" : level === 2 ? "secondary" : "warning";
+    const missingAncestorLevels = treeDepth === 1 ? Math.max(0, level - 1) : 0;
+    const hasParent = treeDepth > 1;
 
     return (
-      <Box key={code} component="li" sx={{ position: "relative", listStyle: "none", mt: 0.75 }}>
+      <Box key={code} component="li" sx={(theme) => ({
+        position: "relative",
+        listStyle: "none",
+        mt: hasParent ? 0 : rowGap,
+        ml: {
+          xs: missingAncestorLevels * (childMargin.xs + childPadding),
+          sm: missingAncestorLevels * (childMargin.sm + childPadding),
+        },
+        "&::before": hasParent && !isLastChild ? {
+          content: '""',
+          position: "absolute",
+          top: `calc(0px - ${theme.spacing(rowGap)})`,
+          bottom: 0,
+          left: `calc(0px - ${theme.spacing(childPadding)})`,
+          borderLeft: 1,
+          borderColor: alpha(theme.palette.text.secondary, 0.45),
+          pointerEvents: "none",
+        } : undefined,
+      })}>
         <Box
           {...dropEvents(record)}
-          sx={{
+          sx={(theme) => ({
             position: "relative",
             display: "flex",
             alignItems: "center",
@@ -109,19 +133,29 @@ export function DepartmentOrganizationTree({
             gap: 0.5,
             px: 0.5,
             border: "1px solid",
-            borderColor: drop ? (drop.allowed ? "primary.main" : "error.main") : selected ? "primary.main" : "divider",
+            borderColor: drop ? (drop.allowed ? "primary.main" : "error.main") : selected ? "primary.main" : alpha(theme.palette[levelTone].main, 0.25),
             borderRadius: 1.5,
-            bgcolor: selected || (drop?.allowed && drop.placement === "inside") ? "action.selected" : "background.paper",
+            bgcolor: selected || (drop?.allowed && drop.placement === "inside") ? "action.selected" : alpha(theme.palette[levelTone].main, 0.06),
             opacity: dragged?.deptCode === code && !drop ? 0.55 : 1,
-            "&::before": treeDepth > 1 ? {
-              content: '""', position: "absolute", top: "50%", left: -13, width: 12, borderTop: 1, borderColor: "divider",
+            "&::before": hasParent ? {
+              content: '""',
+              position: "absolute",
+              top: isLastChild ? `calc(-1px - ${theme.spacing(rowGap)})` : "50%",
+              bottom: isLastChild ? "50%" : undefined,
+              left: `calc(-1px - ${theme.spacing(childPadding)})`,
+              width: `calc(1px + ${theme.spacing(childPadding)})`,
+              borderBottom: 1,
+              borderLeft: isLastChild ? 1 : undefined,
+              borderBottomLeftRadius: isLastChild ? 0.75 : undefined,
+              borderColor: alpha(theme.palette.text.secondary, 0.45),
+              pointerEvents: "none",
             } : undefined,
             "&::after": drop?.allowed && drop.placement !== "inside" ? {
               content: '""', position: "absolute", insetInline: 0,
               [drop.placement === "before" ? "top" : "bottom"]: -2,
               height: 3, bgcolor: "primary.main", borderRadius: 1, pointerEvents: "none",
             } : undefined,
-          }}
+          })}
         >
           {canDrag && (
             <Box
@@ -160,11 +194,12 @@ export function DepartmentOrganizationTree({
               <Typography variant="caption" color="text.secondary">{code}</Typography>
             </Box>
           </ButtonBase>
+          {missingAncestorLevels > 0 && <Chip size="small" variant="outlined" label="상위 부서 없음" sx={{ mr: 0.5 }} />}
           {!record.useYn && <Chip size="small" variant="outlined" label="미사용" sx={{ mr: 0.5 }} />}
         </Box>
         {expanded && (
-          <Box component="ul" sx={{ m: 0, ml: { xs: 1.25, sm: 2.5 }, pl: 1.5, borderLeft: 1, borderColor: "divider" }}>
-            {children.map((child) => renderBranch(child, treeDepth + 1))}
+          <Box component="ul" sx={{ m: 0, ml: childMargin, pl: childPadding, pt: rowGap, display: "grid", gap: rowGap }}>
+            {children.map((child, index) => renderBranch(child, treeDepth + 1, index === children.length - 1))}
           </Box>
         )}
       </Box>

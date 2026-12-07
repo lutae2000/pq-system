@@ -496,7 +496,6 @@ export function DepartmentManagementPage() {
                   value={draft.deptName}
                 />
                 <AutoCompleteField
-                  mode="select"
                   label="상위 부서"
                   onChange={(value) => setDraft((current) => ({ ...current, parentDeptCode: value ?? "" }))}
                   options={parentOptions}
