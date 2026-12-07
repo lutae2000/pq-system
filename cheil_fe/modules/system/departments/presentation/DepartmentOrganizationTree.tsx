@@ -6,10 +6,11 @@ import { Box, Button, ButtonBase, Chip, IconButton, LinearProgress, Stack, Typog
 import { alpha } from "@mui/material/styles";
 import { useMemo, useState, type DragEvent } from "react";
 import type { DepartmentRecord } from "../api";
-import { getDepartmentPlacementError, indexDepartmentTree, type DepartmentTreeNode, type DropPlacement } from "../domain/hierarchy";
+import { getDepartmentPlacementError, indexDepartmentTree, type DepartmentTreeNode, type DepartmentTreePosition, type DropPlacement } from "../domain/hierarchy";
 
 type Props = {
   nodes: DepartmentTreeNode<DepartmentRecord>[];
+  positions: ReadonlyMap<string, DepartmentTreePosition>;
   selectedCode: string | null;
   collapsedCodes: ReadonlySet<string>;
   loading: boolean;
@@ -33,9 +34,10 @@ function placementAt(event: DragEvent): DropPlacement {
 }
 
 export function DepartmentOrganizationTree({
-  nodes, selectedCode, collapsedCodes, loading, canDrag, onSelect, onToggle, onSetCollapsed, onMove,
+  nodes, positions, selectedCode, collapsedCodes, loading, canDrag, onSelect, onToggle, onSetCollapsed, onMove,
 }: Props) {
-  const positions = useMemo(() => indexDepartmentTree(nodes), [nodes]);
+  const branchCodes = useMemo(() => [...indexDepartmentTree(nodes)]
+    .filter(([, position]) => position.height > 1).map(([code]) => code), [nodes]);
   const [dragged, setDragged] = useState<DepartmentRecord | null>(null);
   const [hovered, setHovered] = useState<{
     target: string | typeof ROOT;
@@ -43,7 +45,6 @@ export function DepartmentOrganizationTree({
     label: string;
     allowed: boolean;
   } | null>(null);
-  const branchCodes = [...positions].filter(([, position]) => position.height > 1).map(([code]) => code);
 
   function finishDrag() {
     setDragged(null);

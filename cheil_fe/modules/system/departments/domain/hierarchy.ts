@@ -5,7 +5,7 @@ export type DepartmentTreeNode<T extends { deptCode: string }> = {
 
 export type DropPlacement = "before" | "inside" | "after";
 
-type DepartmentTreePosition = { deptCode: string; level: number; height: number; ancestors: string[] };
+export type DepartmentTreePosition = { deptCode: string; level: number; height: number; ancestors: string[] };
 
 const MAX_LEVEL = 3;
 

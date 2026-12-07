@@ -188,7 +188,8 @@ export function DepartmentManagementPage() {
   const [saving, setSaving] = useState(false);
   const { showError, showSuccess } = useAppSnackbar();
   const canSave = isNewDepartment ? canCreate : canUpdate;
-  const canDrag = canRead && canUpdate && !visibleCodes && !loading && !saving && !moveDepartment.isPending;
+  const hasKeywordFilter = Boolean(appliedFilters.keyword.trim());
+  const canDrag = canRead && canUpdate && !hasKeywordFilter && !loading && !saving && !moveDepartment.isPending;
 
   const selectedDepartment = useMemo(
     () => records.find((item) => item.deptCode === selectedDeptCode) ?? null,
@@ -243,7 +244,7 @@ export function DepartmentManagementPage() {
     if (!source) return;
     const targetParent = target ? parentByCode.get(target.deptCode) : null;
     const position: DepartmentPosition = placement === "inside"
-      ? { parentCode: target?.deptCode ?? null }
+      ? { parentCode: target?.deptCode ?? null, after: false }
       : {
           parentCode: records.some((item) => item.deptCode === targetParent) ? targetParent ?? null : null,
           siblingCode: target?.deptCode,
@@ -381,6 +382,7 @@ export function DepartmentManagementPage() {
   const organizationTree = useMemo(() => (
     <DepartmentOrganizationTree
       nodes={departmentTree}
+      positions={departmentPositions}
       selectedCode={selectedDeptCode}
       collapsedCodes={collapsedDeptCodeSet}
       loading={loading}
@@ -390,7 +392,7 @@ export function DepartmentManagementPage() {
       onSetCollapsed={setCollapsedDeptCodes}
       onMove={queueMove}
     />
-  ), [canDrag, collapsedDeptCodeSet, departmentTree, handleSelect, handleToggleExpand, loading, queueMove, selectedDeptCode]);
+  ), [canDrag, collapsedDeptCodeSet, departmentPositions, departmentTree, handleSelect, handleToggleExpand, loading, queueMove, selectedDeptCode]);
 
   return (
     <Box>
@@ -441,13 +443,10 @@ export function DepartmentManagementPage() {
                   총 {visibleCodes ? records.filter((item) => visibleCodes.has(item.deptCode)).length : records.length}건
                 </Typography>
               </Box>
-              <Button disabled={!canCreate} onClick={handleNewDepartment} startIcon={<AddOutlinedIcon />} size="small" variant="outlined">
-                신규 부서 추가
-              </Button>
             </Box>
-            {canUpdate && visibleCodes && (
+            {canUpdate && hasKeywordFilter && (
               <Typography variant="body2" color="text.secondary">
-                전체 조회에서 조직도를 드래그하여 편집할 수 있습니다.
+                검색어를 지우고 조회하면 부서를 드래그하여 이동할 수 있습니다.
               </Typography>
             )}
             {organizationTree}
@@ -470,9 +469,14 @@ export function DepartmentManagementPage() {
                         : "부서를 선택해 주세요."}
                   </Typography>
                 </Box>
-                <Button onClick={() => isNewDepartment ? void handleSave() : setConfirmSave(true)} startIcon={<SaveOutlinedIcon />} variant="contained" disabled={!canSave || saving || loading}>
-                  저장
-                </Button>
+                <Stack direction="row" spacing={1} sx={{ ml: "auto" }}>
+                  <Button disabled={!canCreate} onClick={handleNewDepartment} startIcon={<AddOutlinedIcon />} variant="outlined">
+                    신규 부서 추가
+                  </Button>
+                  <Button onClick={() => isNewDepartment ? void handleSave() : setConfirmSave(true)} startIcon={<SaveOutlinedIcon />} variant="contained" disabled={!canSave || saving || loading}>
+                    저장
+                  </Button>
+                </Stack>
               </Box>
 
               <Divider sx={{ my: 1.5 }} />

@@ -2,6 +2,7 @@ package com.cheil.cheil_be.adapter.in.web.reference;
 
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 import static org.springframework.restdocs.mockmvc.MockMvcRestDocumentation.document;
 import static org.springframework.restdocs.operation.preprocess.Preprocessors.preprocessRequest;
@@ -23,6 +24,8 @@ import java.util.List;
 import java.util.Map;
 
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.http.MediaType;
@@ -46,6 +49,7 @@ import com.cheil.cheil_be.application.department.service.DepartmentAdminService;
 import com.cheil.cheil_be.application.constructiontype.port.in.ConstructionTypeUseCase;
 import com.cheil.cheil_be.application.userauth.port.in.ValidateLoginSessionUseCase;
 import com.cheil.cheil_be.application.userauth.service.LoginAccessTokenService;
+import com.cheil.cheil_be.common.security.MenuPermissionGuard;
 import com.cheil.cheil_be.config.security.AppSecurityProperties;
 import com.cheil.cheil_be.config.security.ServiceCredentialRegistry;
 
@@ -74,6 +78,9 @@ class CommonReferenceControllersRestDocsTest {
 
     @MockitoBean
     private DepartmentAdminService departmentAdminService;
+
+    @MockitoBean
+    private MenuPermissionGuard menuPermissionGuard;
 
     @MockitoBean
     private ClientUseCase clientUseCase;
@@ -155,6 +162,27 @@ class CommonReferenceControllersRestDocsTest {
                                 parameterWithName("keyword").description("Optional department name search.").optional(),
                                 parameterWithName("useYn").description("Use status filter.").optional()
                         ), responseFields(fieldWithPath("[]").description("Department records."))));
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"{\"parentCode\":\"P01\"}", "{\"parentCode\":\"P01\",\"after\":null}",
+            "{\"parentCode\":\"P01\",\"after\":false}"})
+    void movesDepartmentUnderParentWithoutRequiringAnAfterFlag(String body) throws Exception {
+        mockMvc.perform(put("/code/department/D01/position").contentType(MediaType.APPLICATION_JSON).content(body))
+                .andExpect(status().isNoContent());
+
+        verify(departmentAdminService).move("D01", "P01", null, false);
+    }
+
+    @Test
+    void movesDepartmentAfterTheSpecifiedRootSibling() throws Exception {
+        mockMvc.perform(put("/code/department/D01/position").contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"parentCode":null,"siblingCode":"D02","after":true}
+                                """))
+                .andExpect(status().isNoContent());
+
+        verify(departmentAdminService).move("D01", null, "D02", true);
     }
 
     @Test

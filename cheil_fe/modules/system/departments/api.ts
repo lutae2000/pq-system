@@ -77,7 +77,7 @@ export async function updateDepartment(deptCode: string, request: DepartmentUpse
 export type DepartmentPosition = {
   parentCode: string | null;
   siblingCode?: string;
-  after?: boolean;
+  after: boolean;
 };
 
 export function moveDepartment(deptCode: string, position: DepartmentPosition) {

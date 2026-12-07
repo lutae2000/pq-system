@@ -34,11 +34,11 @@ public class DepartmentController {
     @PutMapping("/{deptCode}/position")
     public ResponseEntity<Void> move(@PathVariable String deptCode, @Valid @RequestBody PositionRequest request) {
         menuPermissionGuard.requireForPath("/system/departments", MenuPermissionAction.UPDATE);
-        departmentUseCase.move(deptCode, request.parentCode(), request.siblingCode(), request.after());
+        departmentUseCase.move(deptCode, request.parentCode(), request.siblingCode(), Boolean.TRUE.equals(request.after()));
         return ResponseEntity.noContent().build();
     }
 
-    public record PositionRequest(@Size(max = 20) String parentCode, @Size(max = 20) String siblingCode, boolean after) {
+    public record PositionRequest(@Size(max = 20) String parentCode, @Size(max = 20) String siblingCode, Boolean after) {
     }
 
     /**
