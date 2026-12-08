@@ -2,8 +2,10 @@ package com.cheil.cheil_be.adapter.in.web.workoverlap.contract;
 
 import com.cheil.cheil_be.application.workoverlap.contract.model.WorkOverlapContractEngineerCreateCommand;
 import jakarta.validation.constraints.Pattern;
+import jakarta.validation.constraints.Min;
 
 public record WorkOverlapContractEngineerRequest(
+        @Min(1) Integer sequenceNo,
         String engineerId,
         String field,
         String participationDate,
@@ -14,7 +16,7 @@ public record WorkOverlapContractEngineerRequest(
 ) {
     public WorkOverlapContractEngineerCreateCommand toCommand() {
         return new WorkOverlapContractEngineerCreateCommand(
-                engineerId, field, participationDate, participationEndDate, participationType, pqTargetYn, remark
+                sequenceNo, engineerId, field, participationDate, participationEndDate, participationType, pqTargetYn, remark
         );
     }
 }

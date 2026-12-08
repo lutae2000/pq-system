@@ -69,7 +69,7 @@ const emptyDraft = (): CompanyPerformanceRecord => ({
   seq: 0,
   jobSeq: null,
   jobName: "",
-  jobOwnYn: false,
+  jobOwnYn: true,
   generalManagementYn: false,
   contractFromDate: null,
   contractToDate: null,

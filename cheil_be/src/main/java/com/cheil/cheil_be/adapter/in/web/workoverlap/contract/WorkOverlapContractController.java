@@ -178,23 +178,25 @@ public class WorkOverlapContractController {
         ));
     }
 
-    @PutMapping("/{contractNo}/engineers/{engineerId}")
+    @PutMapping("/{contractNo}/engineers/{engineerId}/sequences/{sequenceNo}")
     public ResponseEntity<WorkOverlapContractEngineerResponse> updateEngineer(
             @PathVariable String contractNo,
             @PathVariable String engineerId,
+            @PathVariable int sequenceNo,
             @Valid @RequestBody WorkOverlapContractEngineerChangeRequest request
     ) {
         return ResponseEntity.ok(WorkOverlapContractEngineerResponse.from(
-                workOverlapContractEngineerService.update(contractNo, engineerId, request.toCommand())
+                workOverlapContractEngineerService.update(contractNo, engineerId, sequenceNo == 0 ? null : sequenceNo, request.toCommand())
         ));
     }
 
-    @DeleteMapping("/{contractNo}/engineers/{engineerId}")
+    @DeleteMapping("/{contractNo}/engineers/{engineerId}/sequences/{sequenceNo}")
     public ResponseEntity<Void> deleteEngineer(
             @PathVariable String contractNo,
-            @PathVariable String engineerId
+            @PathVariable String engineerId,
+            @PathVariable int sequenceNo
     ) {
-        workOverlapContractEngineerService.delete(contractNo, engineerId);
+        workOverlapContractEngineerService.delete(contractNo, engineerId, sequenceNo == 0 ? null : sequenceNo);
         return ResponseEntity.noContent().build();
     }
 

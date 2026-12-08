@@ -86,7 +86,7 @@ class NoticeJpaRepositoryTest {
                 var notifications = new BusinessNotificationService(repository, Clock.systemUTC());
                 var engineers = mock(WorkOverlapContractEngineerRepository.class);
                 when(engineers.findByContractNo("C0000001")).thenReturn(List.of(
-                        new WorkOverlapContractEngineer("E1", null, null, null, null, null, null, false, null)));
+                        new WorkOverlapContractEngineer(1, "E1", null, null, null, null, null, null, false, null)));
                 var contracts = mock(WorkOverlapContractRepository.class);
                 var contract = mock(WorkOverlapContract.class);
                 when(contract.contractNo()).thenReturn("C0000001");
@@ -94,7 +94,7 @@ class NoticeJpaRepositoryTest {
                 when(contracts.findById("C0000001")).thenReturn(Optional.of(contract));
                 var service = new WorkOverlapContractEngineerService(engineers, contracts, () -> "test", notifications);
 
-                service.create("C0000001", new WorkOverlapContractEngineerCreateCommand("E1", null, null, null, null, false, null));
+                service.create("C0000001", new WorkOverlapContractEngineerCreateCommand(1, "E1", null, null, null, null, false, null));
                 notifications.publish("/work-overlap/contracts?contractNo=C0000002", "계약 수정", "가".repeat(500));
                 session.flush();
 

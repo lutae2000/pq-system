@@ -69,10 +69,10 @@ export function useWorkOverlapContractDetailMutations({
     onSuccess: (_saved, { row }) => { onEngineerSaved(row); void invalidateEngineerData(); },
   });
   const updateEngineerMutation = useMutation({
-    mutationFn: ({ engineerId, requestBody }: { engineerId: string; requestBody: WorkOverlapContractEngineerChangeRequest }) => {
+    mutationFn: ({ engineerId, sequenceNo, requestBody }: { engineerId: string; sequenceNo: number | null; requestBody: WorkOverlapContractEngineerChangeRequest }) => {
       if (!canUpdate) throw new Error("참여기술인 수정 권한이 없습니다.");
       if (!contractNo || !engineerId) throw new Error("수정할 참여기술인을 선택해 주세요.");
-      return updateWorkOverlapContractEngineer(contractNo, engineerId, requestBody);
+      return updateWorkOverlapContractEngineer(contractNo, engineerId, sequenceNo, requestBody);
     },
     onSuccess: () => { onEngineerUpdated(); void invalidateEngineerData(); },
   });
@@ -80,7 +80,7 @@ export function useWorkOverlapContractDetailMutations({
     mutationFn: (target: WorkOverlapContractEngineerRecord) => {
       if (!canDelete) throw new Error("참여기술인 삭제 권한이 없습니다.");
       if (!contractNo || !target.engineerId) throw new Error("삭제할 참여기술인을 선택해 주세요.");
-      return deleteWorkOverlapContractEngineer(contractNo, target.engineerId);
+      return deleteWorkOverlapContractEngineer(contractNo, target.engineerId, target.sequenceNo);
     },
     onSuccess: () => { onEngineerDeleted(); void invalidateEngineerData(); },
   });

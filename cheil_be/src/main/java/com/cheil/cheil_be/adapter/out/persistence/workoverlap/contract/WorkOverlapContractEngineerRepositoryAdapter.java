@@ -55,7 +55,8 @@ public class WorkOverlapContractEngineerRepositoryAdapter
     @Override
     public List<WorkOverlapContractEngineer> findByContractNo(String contractNo) {
         return jdbcClient.sql("""
-                        SELECT selected.engr_id,
+                        SELECT selected.sequence_no,
+                               selected.engr_id,
                                engineer.namekor,
                                engineer.birthday,
                                COALESCE(selected.field, engineer.propart) AS field,
@@ -70,10 +71,12 @@ public class WorkOverlapContractEngineerRepositoryAdapter
                         WHERE selected.contract_no = :contractNo
                         ORDER BY selected.participation_date NULLS LAST,
                                  engineer.namekor NULLS LAST,
-                                 selected.engr_id
+                                 selected.engr_id,
+                                 selected.sequence_no
                         """)
                 .param("contractNo", contractNo)
                 .query((resultSet, rowNumber) -> new WorkOverlapContractEngineer(
+                        resultSet.getObject("sequence_no", Integer.class),
                         resultSet.getString("engr_id"),
                         resultSet.getString("namekor"),
                         resultSet.getString("birthday"),
@@ -151,6 +154,7 @@ public class WorkOverlapContractEngineerRepositoryAdapter
                         INSERT INTO work_overlap_contract_engineers (
                             contract_no,
                             engr_id,
+                            sequence_no,
                             field,
                             participation_date,
                             participation_end_date,
@@ -163,6 +167,7 @@ public class WorkOverlapContractEngineerRepositoryAdapter
                         VALUES (
                             :contractNo,
                             :engineerId,
+                            :sequenceNo,
                             :field,
                             :participationDate,
                             :participationEndDate,
@@ -175,6 +180,7 @@ public class WorkOverlapContractEngineerRepositoryAdapter
                         """)
                 .param("contractNo", command.contractNo())
                 .param("engineerId", command.engineerId())
+                .param("sequenceNo", command.sequenceNo())
                 .param("field", command.field())
                 .param("participationDate", command.participationDate())
                 .param("participationEndDate", command.participationEndDate())
@@ -190,6 +196,7 @@ public class WorkOverlapContractEngineerRepositoryAdapter
         return writeAssignment(jdbcClient.sql("""
                         UPDATE work_overlap_contract_engineers
                         SET engr_id = :engineerId,
+                            sequence_no = :sequenceNo,
                             field = :field,
                             participation_date = :participationDate,
                             participation_end_date = :participationEndDate,
@@ -200,9 +207,12 @@ public class WorkOverlapContractEngineerRepositoryAdapter
                             last_changed_id = :actor
                         WHERE contract_no = :contractNo
                           AND engr_id = :currentEngineerId
+                          AND sequence_no IS NOT DISTINCT FROM :currentSequenceNo
                         """)
                 .param("contractNo", command.contractNo())
                 .param("currentEngineerId", command.currentEngineerId())
+                .param("currentSequenceNo", command.currentSequenceNo())
+                .param("sequenceNo", command.sequenceNo())
                 .param("engineerId", command.engineerId())
                 .param("field", command.field())
                 .param("participationDate", command.participationDate())
@@ -225,14 +235,16 @@ public class WorkOverlapContractEngineerRepositoryAdapter
     }
 
     @Override
-    public boolean delete(String contractNo, String engineerId) {
+    public boolean delete(String contractNo, String engineerId, Integer sequenceNo) {
         int deleted = jdbcClient.sql("""
                         DELETE FROM work_overlap_contract_engineers
                         WHERE contract_no = :contractNo
                           AND engr_id = :engineerId
+                          AND sequence_no IS NOT DISTINCT FROM :sequenceNo
                         """)
                 .param("contractNo", contractNo)
                 .param("engineerId", engineerId)
+                .param("sequenceNo", sequenceNo)
                 .update();
         return deleted == 1;
     }

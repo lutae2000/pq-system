@@ -2,9 +2,11 @@ package com.cheil.cheil_be.adapter.in.web.workoverlap.contract;
 
 import com.cheil.cheil_be.application.workoverlap.contract.model.WorkOverlapContractEngineerChangeCommand;
 import jakarta.validation.constraints.Pattern;
+import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.Size;
 
 public record WorkOverlapContractEngineerChangeRequest(
+        @Min(1) Integer sequenceNo,
         String beforeEngineerId,
         String afterEngineerId,
         String changeContent,
@@ -21,6 +23,7 @@ public record WorkOverlapContractEngineerChangeRequest(
 ) {
     public WorkOverlapContractEngineerChangeCommand toCommand() {
         return new WorkOverlapContractEngineerChangeCommand(
+                sequenceNo,
                 beforeEngineerId, afterEngineerId, changeContent,
                 historyField, historyParticipationType,
                 historyParticipationStartDate, historyParticipationEndDate,

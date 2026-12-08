@@ -10,6 +10,9 @@ export const normalizeDateValue = (value: string | null | undefined) =>
 export const toEngineerRequest = (
   row: WorkOverlapContractEngineerRecord,
 ): WorkOverlapContractEngineerRequest => ({
+  sequenceNo: Number.isInteger(Number(row.sequenceNo)) && Number(row.sequenceNo) > 0
+    ? Number(row.sequenceNo)
+    : null,
   engineerId: (row.engineerId ?? "") || null,
   field: (row.field ?? "") || null,
   participationDate: normalizeDateValue(row.participationDate),
@@ -20,7 +23,7 @@ export const toEngineerRequest = (
 });
 
 const engineerEditableFields = [
-  "field", "participationDate", "participationEndDate", "participationType", "pqTargetYn", "remark",
+  "sequenceNo", "field", "participationDate", "participationEndDate", "participationType", "pqTargetYn", "remark",
 ] as const;
 
 export const toInlineEngineerUpdate = (

@@ -229,8 +229,13 @@ public class HwpxDocumentGenerationService {
                 LEFT JOIN common_codes specialty
                        ON specialty.code_level = 3 AND specialty.level1_code = 'PQ'
                       AND specialty.level2_code = 'PA' AND specialty.level3_code = m.propart
-                LEFT JOIN work_overlap_contract_engineers e
-                       ON e.contract_no = w.contract_no AND e.engr_id = w.engr_id
+                LEFT JOIN LATERAL (
+                    SELECT assignment.participation_type, assignment.pq_target_yn
+                    FROM work_overlap_contract_engineers assignment
+                    WHERE assignment.contract_no = w.contract_no AND assignment.engr_id = w.engr_id
+                    ORDER BY assignment.sequence_no DESC NULLS LAST
+                    LIMIT 1
+                ) e ON TRUE
                 WHERE w.bid_seq = :bidSeq
                   AND w.work_duty_id = :workDutyId
                   AND w.engr_id IN (:engineerIds)

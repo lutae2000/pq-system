@@ -20,7 +20,7 @@ public interface WorkOverlapContractEngineerRepository {
 
     boolean update(WorkOverlapContractEngineerSaveCommand command);
 
-    boolean delete(String contractNo, String engineerId);
+    boolean delete(String contractNo, String engineerId, Integer sequenceNo);
 
     boolean deleteHistory(String contractNo, long historyId);
 

@@ -139,6 +139,7 @@ export type WorkOverlapContractRequest = Omit<
 >;
 
 export type WorkOverlapContractEngineerRecord = {
+  sequenceNo: number | null;
   isNew?: boolean;
   tempRowId?: number;
   engineerId: string | null;
@@ -158,6 +159,7 @@ export type WorkOverlapContractEngineerRequest = Omit<
 >;
 
 export type WorkOverlapContractEngineerChangeRequest = {
+  sequenceNo: number | null;
   beforeEngineerId: string | null;
   afterEngineerId: string | null;
   changeContent: string;
@@ -431,11 +433,12 @@ export async function createWorkOverlapContractEngineer(
 export async function updateWorkOverlapContractEngineer(
   contractNo: string,
   engineerId: string,
+  sequenceNo: number | null,
   requestBody: WorkOverlapContractEngineerChangeRequest,
 ): Promise<WorkOverlapContractEngineerRecord> {
   return apiRequest(
     apiClient.put<WorkOverlapContractEngineerRecord>(
-      `${WORK_OVERLAP_CONTRACTS_API}/${encodeURIComponent(contractNo)}/engineers/${encodeURIComponent(engineerId)}`,
+      `${WORK_OVERLAP_CONTRACTS_API}/${encodeURIComponent(contractNo)}/engineers/${encodeURIComponent(engineerId)}/sequences/${sequenceNo ?? 0}`,
       requestBody,
     ),
     "참여기술인을 수정하지 못했습니다.",
@@ -445,10 +448,11 @@ export async function updateWorkOverlapContractEngineer(
 export async function deleteWorkOverlapContractEngineer(
   contractNo: string,
   engineerId: string,
+  sequenceNo: number | null,
 ): Promise<void> {
   await apiRequest(
     apiClient.delete(
-      `${WORK_OVERLAP_CONTRACTS_API}/${encodeURIComponent(contractNo)}/engineers/${encodeURIComponent(engineerId)}`,
+      `${WORK_OVERLAP_CONTRACTS_API}/${encodeURIComponent(contractNo)}/engineers/${encodeURIComponent(engineerId)}/sequences/${sequenceNo ?? 0}`,
     ),
     "참여기술인을 삭제하지 못했습니다.",
   );

@@ -17,20 +17,25 @@ public final class WorkOverlapContractEligibilitySql {
                 SELECT %s AS service_end,
                        %s AS management_end,
                        %s AS stop_start,
-                       %s AS stop_end
+                       %s AS stop_end,
+                       %s AS restart_date
             ) dates
             CROSS JOIN LATERAL (
-                SELECT COALESCE(dates.management_end, dates.service_end)
-                       - COALESCE(dates.stop_end,
-                           CASE WHEN suspension.id IS NULL OR dates.management_end IS NOT NULL
-                                THEN CAST(:referenceDate AS date)
-                                ELSE dates.stop_start END) + 1 AS remain_date
+                SELECT CASE WHEN dates.restart_date > CAST(:referenceDate AS date)
+                            THEN dates.service_end - CAST(:referenceDate AS date) + 1
+                            ELSE COALESCE(dates.management_end, dates.service_end)
+                                 - COALESCE(dates.stop_end,
+                                     CASE WHEN suspension.id IS NULL OR dates.management_end IS NOT NULL
+                                          THEN CAST(:referenceDate AS date)
+                                          ELSE dates.stop_start END) + 1
+                       END AS remain_date
             ) eligibility
             """.formatted(
                     calendarDate("contract.construction_complete_date"),
                     calendarDate("contract.management_service_complete_date"),
                     calendarDate("suspension.stop_start_date"),
-                    calendarDate("suspension.stop_end_date")
+                    calendarDate("suspension.stop_end_date"),
+                    calendarDate("suspension.restart_date")
             );
 
     public static final String SELECTION_FIELDS = """

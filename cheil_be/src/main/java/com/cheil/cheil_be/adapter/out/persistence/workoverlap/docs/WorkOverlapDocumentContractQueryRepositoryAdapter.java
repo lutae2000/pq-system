@@ -61,9 +61,14 @@ public class WorkOverlapDocumentContractQueryRepositoryAdapter
                         """ + SELECTION_FIELDS + """
                         FROM work_overlap_contracts contract
                         """ + LATEST_SUSPENSION + REMAINING_DAYS + """
-                        INNER JOIN work_overlap_contract_engineers engineer
-                                ON engineer.contract_no = contract.contract_no
-                               AND engineer.engr_id = :engineerId
+                        INNER JOIN LATERAL (
+                            SELECT assignment.participation_type, assignment.pq_target_yn
+                            FROM work_overlap_contract_engineers assignment
+                            WHERE assignment.contract_no = contract.contract_no
+                              AND assignment.engr_id = :engineerId
+                            ORDER BY assignment.sequence_no DESC NULLS LAST
+                            LIMIT 1
+                        ) engineer ON TRUE
                         WHERE contract.contract_no NOT IN (
                             SELECT target.contract_no
                             FROM work_overlap_document_targets target

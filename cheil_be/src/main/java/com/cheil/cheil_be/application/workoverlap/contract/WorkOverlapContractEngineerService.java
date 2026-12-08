@@ -74,10 +74,16 @@ public class WorkOverlapContractEngineerService implements WorkOverlapContractEn
 
         String normalizedContractNo = requiredText(contractNo, "contractNo");
         String engineerId = requiredText(request.engineerId(), "engineerId");
+        Integer sequenceNo = request.sequenceNo();
+        if (sequenceNo != null && sequenceNo < 1) {
+            throw ApplicationException.badRequest("차수는 1 이상이어야 합니다.");
+        }
         var command = new WorkOverlapContractEngineerSaveCommand(
                 normalizedContractNo,
                 null,
+                0,
                 engineerId,
+                sequenceNo,
                 trimToNull(request.field()),
                 normalizeDate(request.participationDate()),
                 basicDate(request.participationEndDate(), "참여종료일", false),
@@ -88,7 +94,7 @@ public class WorkOverlapContractEngineerService implements WorkOverlapContractEn
         );
         var contract = findContract(normalizedContractNo);
         repository.create(command);
-        var created = findByEngineerId(normalizedContractNo, engineerId);
+        var created = findByEngineerId(normalizedContractNo, engineerId, sequenceNo);
         notifyChange(contract, "등록");
         return created;
     }
@@ -97,6 +103,7 @@ public class WorkOverlapContractEngineerService implements WorkOverlapContractEn
     public WorkOverlapContractEngineer update(
             String contractNo,
             String engineerId,
+            Integer sequenceNo,
             WorkOverlapContractEngineerChangeCommand request
     ) {
         if (request == null) {
@@ -105,16 +112,24 @@ public class WorkOverlapContractEngineerService implements WorkOverlapContractEn
 
         String normalizedContractNo = requiredText(contractNo, "contractNo");
         String normalizedEngineerId = requiredText(engineerId, "engineerId");
+        if (sequenceNo != null && sequenceNo < 1) {
+            throw ApplicationException.badRequest("차수는 1 이상이어야 합니다.");
+        }
         String beforeEngineerId = requiredText(request.beforeEngineerId(), "beforeEngineerId");
         String afterEngineerId = requiredText(request.afterEngineerId(), "afterEngineerId");
         if (!normalizedEngineerId.equals(beforeEngineerId)) {
             throw ApplicationException.badRequest("변경 전 기술인이 수정 대상과 일치하지 않습니다.");
         }
+        if (request.sequenceNo() != null && request.sequenceNo() < 1) {
+            throw ApplicationException.badRequest("차수는 1 이상이어야 합니다.");
+        }
         String actor = currentActorPort.currentActor();
         var assignment = new WorkOverlapContractEngineerSaveCommand(
                 normalizedContractNo,
                 normalizedEngineerId,
+                sequenceNo,
                 afterEngineerId,
+                request.sequenceNo(),
                 optionalText(request.field(), 100, "분야"),
                 normalizeDate(request.participationDate()),
                 basicDate(request.participationEndDate(), "참여종료일", false),
@@ -150,18 +165,18 @@ public class WorkOverlapContractEngineerService implements WorkOverlapContractEn
         if (history != null) {
             repository.createHistory(history);
         }
-        var saved = findByEngineerId(normalizedContractNo, afterEngineerId);
+        var saved = findByEngineerId(normalizedContractNo, afterEngineerId, assignment.sequenceNo());
         notifyChange(contract, "수정");
         return saved;
     }
 
     @Transactional
-    public void delete(String contractNo, String engineerId) {
+    public void delete(String contractNo, String engineerId, Integer sequenceNo) {
         String normalizedContractNo = requiredText(contractNo, "contractNo");
         String normalizedEngineerId = requiredText(engineerId, "engineerId");
         var contract = findContract(normalizedContractNo);
-        findByEngineerId(normalizedContractNo, normalizedEngineerId);
-        if (!repository.delete(normalizedContractNo, normalizedEngineerId)) {
+        findByEngineerId(normalizedContractNo, normalizedEngineerId, sequenceNo);
+        if (!repository.delete(normalizedContractNo, normalizedEngineerId, sequenceNo)) {
             throw ApplicationException.notFound("참여 기술자 정보를 찾을 수 없습니다.");
         }
         notifyChange(contract, "삭제");
@@ -177,9 +192,10 @@ public class WorkOverlapContractEngineerService implements WorkOverlapContractEn
                 "업무중복도 계약 참여기술인 " + action, contract.serviceName());
     }
 
-    private WorkOverlapContractEngineer findByEngineerId(String contractNo, String engineerId) {
+    private WorkOverlapContractEngineer findByEngineerId(String contractNo, String engineerId, Integer sequenceNo) {
         return repository.findByContractNo(contractNo).stream()
-                .filter(engineer -> engineer.engineerId().equals(engineerId))
+                .filter(engineer -> engineer.engineerId().equals(engineerId)
+                        && java.util.Objects.equals(engineer.sequenceNo(), sequenceNo))
                 .findFirst()
                 .orElseThrow(() -> ApplicationException.notFound("참여 기술자 정보를 찾을 수 없습니다."));
     }

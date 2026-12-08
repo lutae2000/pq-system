@@ -12,6 +12,7 @@ import dynamic from "next/dynamic";
 import { useCallback, useMemo, useState } from "react";
 
 import { EnterpriseDataGrid } from "@/components/common/EnterpriseDataGrid";
+import { useViewportGridHeight } from "@/components/common/useViewportGridHeight";
 import { ConfirmActionDialog } from "@/components/common/ConfirmActionDialog";
 import { ConfirmDeleteDialog } from "@/components/common/ConfirmActionDialog";
 import { PageHeader } from "@/components/common/PageHeader";
@@ -66,6 +67,7 @@ const DOCUMENT_GRID_HEIGHT = 420;
 const DOCUMENT_GRID_MIN_HEIGHT = 280;
 const DOCUMENT_GRID_MAX_HEIGHT = 900;
 const DOCUMENT_CARD_EXTRA_HEIGHT = 50;
+const documentGridViewportHeight = { initial: DOCUMENT_GRID_HEIGHT, min: DOCUMENT_GRID_MIN_HEIGHT, max: DOCUMENT_GRID_MAX_HEIGHT, offset: 480 };
 
 // 조건 적용은 화면 페이지와 별개로 전체 대상의 식별자만 확인하므로 한 번의 서버 조회로 처리한다.
 export function CompanyPerformanceDocumentsPage() {
@@ -140,8 +142,8 @@ export function CompanyPerformanceDocumentsPage() {
   const [selectedTargetIds, setSelectedTargetIds] = useState<number[]>([]);
   const [deleteTargetIds, setDeleteTargetIds] = useState<number[]>([]);
   const [renumberDialogOpen, setRenumberDialogOpen] = useState(false);
-  const [companyPerformanceGridHeight, setCompanyPerformanceGridHeight] = useState(DOCUMENT_GRID_HEIGHT);
-  const [matchedPerformanceGridHeight, setMatchedPerformanceGridHeight] = useState(DOCUMENT_GRID_HEIGHT);
+  const [companyPerformanceGridHeight, setCompanyPerformanceGridHeight] = useViewportGridHeight(documentGridViewportHeight);
+  const [matchedPerformanceGridHeight, setMatchedPerformanceGridHeight] = useViewportGridHeight(documentGridViewportHeight);
   const targetGridApiRef = useGridApiRef();
   const [detailSeq, setDetailSeq] = useState<number | null>(null);
   const searchParams = useMemo<CompanyPerformanceSearchParams>(() => ({

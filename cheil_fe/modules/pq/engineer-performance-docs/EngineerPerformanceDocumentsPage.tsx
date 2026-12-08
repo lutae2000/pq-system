@@ -33,6 +33,7 @@ import { useCallback, useMemo, useRef, useState } from "react";
 import { ConfirmActionDialog } from "@/components/common/ConfirmActionDialog";
 import { ConfirmDeleteDialog } from "@/components/common/ConfirmActionDialog";
 import { DEFAULT_GRID_PAGE_SIZE, EnterpriseDataGrid } from "@/components/common/EnterpriseDataGrid";
+import { useViewportGridHeight } from "@/components/common/useViewportGridHeight";
 import { RelatedProjectHistoryConditionsPanel } from "@/components/common/RelatedProjectHistoryConditionsPanel";
 import { ResizableCard } from "@/components/common/ResizableCard";
 import { attachedVerticalResizeHandleSx } from "@/components/common/ResizeHandle";
@@ -121,7 +122,7 @@ const DEFAULT_HISTORY_CARD_HEIGHT = 520;
 const HISTORY_CARD_MIN_HEIGHT = 320;
 const HISTORY_CARD_MAX_HEIGHT = 900;
 const HISTORY_CARD_RESERVED_HEIGHT = 80;
-const reviewGridHeight = { xs: 240, md: "clamp(260px, calc(100vh - 400px), 440px)" } as const;
+const reviewGridHeight = { xs: 240, md: "clamp(260px, calc(100dvh - 520px), 900px)" } as const;
 const DEFAULT_HISTORY_SORT_MODEL: GridSortModel = [{ field: "contractFromDate", sort: "asc" }];
 const text = (value: string | number | null | undefined) => String(value ?? "").trim();
 
@@ -197,7 +198,12 @@ export function EngineerPerformanceDocumentsPage() {
   const [selectorPanelCollapsed, setSelectorPanelCollapsed] = useState(false);
   const historyGridApiRef = useGridApiRef();
   const reviewGridApiRef = useGridApiRef();
-  const [historyCardHeight, setHistoryCardHeight] = useState(DEFAULT_HISTORY_CARD_HEIGHT);
+  const [historyCardHeight, setHistoryCardHeight] = useViewportGridHeight({
+    initial: DEFAULT_HISTORY_CARD_HEIGHT,
+    min: HISTORY_CARD_MIN_HEIGHT,
+    max: HISTORY_CARD_MAX_HEIGHT,
+    offset: 380,
+  });
   const historyGridHeight = Math.max(160, historyCardHeight - HISTORY_CARD_RESERVED_HEIGHT);
 
   const jobFieldReferences = useCommonCodeLevel3Options("PQ", "QA", { useYn: "Y" }, { enabled: canRead });

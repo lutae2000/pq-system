@@ -19,8 +19,13 @@ public class JdbcWorkOverlapEngineerContractQueryRepository implements WorkOverl
     private static final String SOURCE = """
             FROM work_overlap_contracts contract
             """ + LATEST_SUSPENSION + REMAINING_DAYS + """
-            LEFT JOIN work_overlap_contract_engineers e
-                ON e.contract_no = contract.contract_no AND e.engr_id = :engineerId
+            LEFT JOIN LATERAL (
+                SELECT assignment.engr_id, assignment.participation_type, assignment.pq_target_yn
+                FROM work_overlap_contract_engineers assignment
+                WHERE assignment.contract_no = contract.contract_no AND assignment.engr_id = :engineerId
+                ORDER BY assignment.sequence_no DESC NULLS LAST
+                LIMIT 1
+            ) e ON TRUE
             LEFT JOIN LATERAL (
                 SELECT history.id, history.before_engr_id, history.after_engr_id
                 FROM work_overlap_contract_engineer_histories history

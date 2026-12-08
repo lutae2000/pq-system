@@ -320,11 +320,13 @@ export function CompanyPerformanceDetailDialog({
 
                 <Box sx={{ display: "grid", gap: 0.75, gridTemplateColumns: { xs: "1fr", md: "1fr 1fr" } }}>
                   <Field label="발주처">
-                    <AutoCompleteField source={{ type: "client", searchOnInput: true, valueMode: "name" }}
-                      freeSolo
-                      onChange={(value) => onFieldChange("orderClient", value)}
-                      placeholder="발주처명 검색 또는 직접 입력"
-                      readOnly={readOnly}
+                    <TextField
+                      disabled={readOnly}
+                      onChange={(event) => onFieldChange("orderClient", event.target.value)}
+                      placeholder="발주처명 입력"
+                      size="small"
+                      slotProps={{ htmlInput: { maxLength: 300 } }}
+                      sx={standardFieldSx}
                       value={text(record.orderClient)}
                     />
                   </Field>

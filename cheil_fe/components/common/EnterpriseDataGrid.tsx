@@ -66,6 +66,7 @@ export type EnterpriseDataGridProps<Row extends GridValidRowModel> = DataGridPro
   showXlsxExportButton?: boolean;
   stateCacheKey?: string | false;
   wrapperMinHeight?: EnterpriseDataGridHeight;
+  viewportHeight?: { min: number; offset: number; max: number };
 };
 
 export type EnterpriseDataGridSummaryColumn<Row extends GridValidRowModel> = {
@@ -767,6 +768,7 @@ export function EnterpriseDataGrid<Row extends GridValidRowModel>(props: Enterpr
     showXlsxExportButton = false,
     stateCacheKey,
     wrapperMinHeight = 440,
+    viewportHeight,
     sx: userSx,
     ...restProps
   } = props;
@@ -1546,8 +1548,12 @@ export function EnterpriseDataGrid<Row extends GridValidRowModel>(props: Enterpr
     applyRowSelection(params.id, selected, event.ctrlKey || event.metaKey, event.shiftKey);
   };
 
+  const gridHeight = viewportHeight
+    ? `clamp(${viewportHeight.min}px, calc(100dvh - ${viewportHeight.offset}px), ${viewportHeight.max}px)`
+    : wrapperMinHeight;
+
   return (
-    <Box sx={{ display: "flex", flexDirection: "column", gap: summaryValues.length > 0 ? 0.75 : 0, height: wrapperMinHeight, minHeight: wrapperMinHeight, minWidth: 0, width: "100%" }}>
+    <Box sx={{ display: "flex", flexDirection: "column", gap: summaryValues.length > 0 ? 0.75 : 0, height: gridHeight, minHeight: gridHeight, minWidth: 0, width: "100%" }}>
       <ConfirmActionDialog
         open={Boolean(pendingRowUpdate)}
         title={pendingRowUpdate?.action.title ?? ""}

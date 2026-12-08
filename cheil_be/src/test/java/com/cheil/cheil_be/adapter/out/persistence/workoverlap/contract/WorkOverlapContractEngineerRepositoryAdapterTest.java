@@ -8,7 +8,6 @@ import com.cheil.cheil_be.application.common.exception.ApplicationException;
 import com.cheil.cheil_be.application.workoverlap.contract.model.WorkOverlapContractEngineer;
 import com.cheil.cheil_be.application.workoverlap.contract.model.WorkOverlapContractEngineerSaveCommand;
 import org.flywaydb.core.Flyway;
-import org.flywaydb.core.api.FlywayException;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -18,7 +17,7 @@ import org.springframework.jdbc.datasource.DriverManagerDataSource;
 class WorkOverlapContractEngineerRepositoryAdapterTest {
     @Test
     @EnabledIfEnvironmentVariable(named = "WORK_OVERLAP_ENGINEER_TEST_JDBC_URL", matches = ".+")
-    void restoresAssignmentKeyAndAllowsDateUpdatesAfterDeduplicatingIdenticalRows() {
+    void assignsSequencesToExistingRowsAndTargetsUpdatesBySequence() {
         // The opt-in test uses a fresh PostgreSQL database owned by the test runner.
         var dataSource = new DriverManagerDataSource(System.getenv("WORK_OVERLAP_ENGINEER_TEST_JDBC_URL"));
         var jdbc = new JdbcTemplate(dataSource);
@@ -55,33 +54,28 @@ class WorkOverlapContractEngineerRepositoryAdapterTest {
                 .baselineVersion("136")
                 .load();
 
-        assertThatThrownBy(flyway::migrate)
-                .isInstanceOf(FlywayException.class)
-                .hasStackTraceContaining("Conflicting participation details");
+        flyway.migrate();
         assertThat(jdbc.queryForObject("SELECT count(*) FROM cheileng.work_overlap_contract_engineers", Integer.class))
                 .isEqualTo(4);
-
-        jdbc.update("DELETE FROM cheileng.work_overlap_contract_engineers WHERE last_changed_id = 'conflicting'");
-        flyway.migrate();
-        assertThat(jdbc.queryForObject("""
-                SELECT last_changed_id FROM cheileng.work_overlap_contract_engineers
-                WHERE contract_no = 'C1' AND engr_id = 'E1'
-                """, String.class)).isEqualTo("latest");
+        assertThat(jdbc.queryForList("""
+                SELECT sequence_no FROM cheileng.work_overlap_contract_engineers
+                WHERE contract_no = 'C1' AND engr_id = 'E1' ORDER BY sequence_no
+                """, Integer.class)).containsExactly(1, 2, null);
 
         var repository = new WorkOverlapContractEngineerRepositoryAdapter(JdbcClient.create(dataSource));
         assertThat(repository.update(new WorkOverlapContractEngineerSaveCommand(
-                "C1", "E1", "E1", null, "20261120", "20261205", null, false, null, "actor"
+                "C1", "E1", 1, "E1", 1, null, "20261120", "20261205", null, false, null, "actor"
         ))).isTrue();
         var updated = repository.findByContractNo("C1");
-        assertThat(updated).extracting(WorkOverlapContractEngineer::engineerId).containsExactly("E2", "E1");
+        assertThat(updated).extracting(WorkOverlapContractEngineer::engineerId).contains("E1", "E2");
         assertThat(updated.getLast().participationDate()).isEqualTo("2026-11-20");
         assertThat(updated.getLast().participationEndDate()).isEqualTo("2026-12-05");
 
         var duplicate = new WorkOverlapContractEngineerSaveCommand(
-                "C1", null, "E1", null, null, null, null, false, null, "actor"
+                "C1", null, 0, "E1", 1, null, null, null, null, false, null, "actor"
         );
         var duplicateReplacement = new WorkOverlapContractEngineerSaveCommand(
-                "C1", "E2", "E1", null, null, null, null, false, null, "actor"
+                "C1", "E2", 1, "E1", 1, null, null, null, null, false, null, "actor"
         );
         assertThatThrownBy(() -> repository.create(duplicate))
                 .isInstanceOfSatisfying(ApplicationException.class,
@@ -92,7 +86,7 @@ class WorkOverlapContractEngineerRepositoryAdapterTest {
         assertThat(repository.findByContractNo("C1")).containsExactlyElementsOf(updated);
 
         repository.create(new WorkOverlapContractEngineerSaveCommand(
-                "C2", null, "E1", null, null, null, null, false, null, "actor"
+                "C2", null, 0, "E1", 1, null, null, null, null, false, null, "actor"
         ));
         assertThat(repository.findByContractNo("C2")).extracting(WorkOverlapContractEngineer::engineerId)
                 .containsExactly("E1");

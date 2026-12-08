@@ -139,6 +139,9 @@ const formatDisplayDate = (value: string | null | undefined) => {
   return toText(value);
 };
 
+const engineerRowId = (row: WorkOverlapContractEngineerRecord) =>
+  row.isNew ? (row.tempRowId ?? "") : `${toText(row.engineerId)}:${row.sequenceNo ?? 0}`;
+
 const engineerName = (engineer: WorkOverlapContractEngineerCandidate) =>
   toText(engineer.name).trim() || engineer.engineerId;
 
@@ -280,7 +283,7 @@ const historyColumnGroups: GridColumnGroupingModel = [
 
 const periodHistoryGridMinHeight = 208;
 const remainingDaysFieldWidth = 120;
-const engineerGridHeight = 360;
+const engineerGridHeight = { min: 360, offset: 480, max: 900 };
 const newSuspensionRowId = -1;
 const emptySuspension = { stopStartDate: "", stopEndDate: "", restartDate: "" };
 const suspensionDateColumns = [
@@ -563,6 +566,7 @@ export function WorkOverlapContractDetailDialog({
   const [newRows, setNewRows] = useState<WorkOverlapContractEngineerRecord[]>(
     [],
   );
+  const [sequenceInputEnabled, setSequenceInputEnabled] = useState(false);
   const [rowModesModel, setRowModesModel] = useState<GridRowModesModel>({});
   const [rowSelectionModel, setRowSelectionModel] =
     useState<GridRowSelectionModel>({ ids: new Set(), type: "include" });
@@ -653,9 +657,7 @@ export function WorkOverlapContractDetailDialog({
   const engineerRows = useMemo(() => {
     const rowMap = new Map<string, WorkOverlapContractEngineerRecord>();
     [...newRows, ...(engineersQuery.data ?? [])].forEach((row) => {
-      const rowId = row.isNew
-        ? `new-${row.tempRowId ?? ""}`
-        : toText(row.engineerId);
+      const rowId = String(engineerRowId(row));
       if (rowId && !rowMap.has(rowId)) {
         rowMap.set(rowId, row);
       }
@@ -703,7 +705,7 @@ export function WorkOverlapContractDetailDialog({
     const selectedIds = rowSelectionModel.ids;
     return (
       engineerRows.find((row) => {
-        const rowId = row.isNew ? row.tempRowId : toText(row.engineerId);
+        const rowId = engineerRowId(row);
         return rowSelectionModel.type === "include"
           ? selectedIds.has(rowId ?? "")
           : !selectedIds.has(rowId ?? "");
@@ -827,6 +829,7 @@ export function WorkOverlapContractDetailDialog({
     }
     const id = tempId();
     const newRow: WorkOverlapContractEngineerRecord = {
+      sequenceNo: null,
       birthDate: "",
       engineerId: "",
       field: "",
@@ -877,7 +880,7 @@ export function WorkOverlapContractDetailDialog({
     if (!requestBody) {
       return originalRow;
     }
-    return updateEngineerMutation.mutateAsync({ engineerId: toText(originalRow.engineerId), requestBody });
+    return updateEngineerMutation.mutateAsync({ engineerId: toText(originalRow.engineerId), sequenceNo: originalRow.sequenceNo, requestBody });
   };
 
   const engineerEditing = Object.values(rowModesModel).some(({ mode }) => mode === GridRowModes.Edit);
@@ -887,10 +890,10 @@ export function WorkOverlapContractDetailDialog({
 
   const handleEditEngineer = () => {
     if (engineerUpdateDisabled || !selectedEngineer?.engineerId) return;
-    const engineerId = selectedEngineer.engineerId;
+    const rowId = engineerRowId(selectedEngineer);
     setRowModesModel((current) => ({
       ...current,
-      [engineerId]: { mode: GridRowModes.Edit, fieldToFocus: "field" },
+      [rowId]: { mode: GridRowModes.Edit, fieldToFocus: "field" },
     }));
   };
 
@@ -936,6 +939,7 @@ export function WorkOverlapContractDetailDialog({
     const fieldLabel = formatFieldLabel(targetEngineer.field);
     setEngineerKeyword("");
     setChangeDraft({
+      sequenceNo: targetEngineer.sequenceNo,
       afterEngineer: null,
       beforeEngineer,
       beforeField: fieldLabel,
@@ -944,7 +948,7 @@ export function WorkOverlapContractDetailDialog({
       beforeRemark: toText(targetEngineer.remark),
       field: fieldLabel,
       historyParticipationStartDate: formatDisplayDate(targetEngineer.participationDate),
-      historyParticipationEndDate: todayLocalDate(),
+      historyParticipationEndDate: formatDisplayDate(targetEngineer.participationEndDate),
       participationDate: todayLocalDate(),
       participationEndDate: formatDateInputValue(draft.constructionCompleteDate)
         || formatDisplayDate(targetEngineer.participationEndDate),
@@ -967,7 +971,9 @@ export function WorkOverlapContractDetailDialog({
     }
     updateEngineerMutation.mutate({
       engineerId: toText(changeDraft.beforeEngineer.engineerId),
+      sequenceNo: changeDraft.sequenceNo,
       requestBody: {
+        sequenceNo: changeDraft.sequenceNo,
         afterEngineerId: changeDraft.afterEngineer.engineerId,
         beforeEngineerId: changeDraft.beforeEngineer.engineerId,
         changeContent,
@@ -993,6 +999,20 @@ export function WorkOverlapContractDetailDialog({
     GridColDef<WorkOverlapContractEngineerRecord>[]
   >(
     () => [
+      {
+        field: "sequenceNo",
+        headerName: "차수",
+        align: "center",
+        headerAlign: "center",
+        width: 50,
+        editable: true,
+        type: "number",
+        preProcessEditCellProps: (params) => ({
+          ...params.props,
+          error: params.props.value != null && params.props.value !== "" &&
+            (!Number.isInteger(Number(params.props.value)) || Number(params.props.value) < 1),
+        }),
+      },
       {
         field: "engineerId",
         headerName: "이름",
@@ -1254,7 +1274,7 @@ export function WorkOverlapContractDetailDialog({
             flexDirection: "column",
             height: "calc(100vh - 24px)",
             maxHeight: "calc(100vh - 24px)",
-            width: { xs: "100%", lg: "min(1740px, calc(100vw - 24px))" },
+            width: "calc(100vw - 24px)",
             maxWidth: "none",
           },
         },
@@ -1736,8 +1756,13 @@ export function WorkOverlapContractDetailDialog({
                     <Stack
                       direction="row"
                       spacing={0.75}
-                      sx={{ minWidth: 0, overflowX: "auto", "& .MuiButton-root": { flexShrink: 0, whiteSpace: "nowrap" } }}
+                      sx={{ alignItems: "center", minWidth: 0, overflowX: "auto", "& .MuiButton-root": { flexShrink: 0, whiteSpace: "nowrap" } }}
                     >
+                      <FormControlLabel
+                        control={<Checkbox checked={sequenceInputEnabled} onChange={(_event, checked) => setSequenceInputEnabled(checked)} size="small" sx={{ p: 0.5 }} />}
+                        label="차수 입력"
+                        sx={{ m: 0, whiteSpace: "nowrap" }}
+                      />
                       <Tooltip arrow title="계약 기본정보를 먼저 저장해 주세요. 행을 선택해 수정하거나 편집할 셀을 더블클릭하세요. Enter로 저장을 확인하고 Esc로 취소합니다.">
                         <IconButton aria-label="참여 기술인 관리 안내" size="small" sx={{ color: "text.secondary", flexShrink: 0 }}>
                           <HelpOutlineOutlinedIcon fontSize="inherit" />
@@ -1816,12 +1841,9 @@ export function WorkOverlapContractDetailDialog({
                     >
                       <EnterpriseDataGrid<WorkOverlapContractEngineerRecord>
                         columns={engineerColumns}
+                        columnVisibilityModel={{ sequenceNo: sequenceInputEnabled }}
                         editMode="row"
-                        getRowId={(row) =>
-                          row.isNew
-                            ? (row.tempRowId ?? toText(row.engineerId))
-                            : toText(row.engineerId)
-                        }
+                        getRowId={engineerRowId}
                         hideFooterSelectedRowCount
                         confirmProcessRowUpdate={(updatedRow, originalRow) => {
                           if (updatedRow.isNew || !toInlineEngineerUpdate(updatedRow, originalRow, formatFieldLabel)) {
@@ -1838,8 +1860,8 @@ export function WorkOverlapContractDetailDialog({
                           !saveDisabled &&
                           Boolean(contractNo) &&
                           (params.row.isNew
-                            ? canCreate
-                            : canUpdate && !updateEngineerMutation.isPending && params.field !== "engineerId")
+                            ? canCreate && (params.field !== "sequenceNo" || sequenceInputEnabled)
+                            : canUpdate && !updateEngineerMutation.isPending && params.field !== "engineerId" && (params.field !== "sequenceNo" || sequenceInputEnabled))
                         }
                         loading={
                           engineersQuery.isLoading ||
@@ -1859,9 +1881,7 @@ export function WorkOverlapContractDetailDialog({
                         onRowClick={(
                           params: GridRowParams<WorkOverlapContractEngineerRecord>,
                         ) => {
-                          const rowId = params.row.isNew
-                            ? params.row.tempRowId
-                            : toText(params.row.engineerId);
+                          const rowId = engineerRowId(params.row);
                           setRowSelectionModel({
                             ids: new Set(rowId ? [rowId] : []),
                             type: "include",
@@ -1876,18 +1896,25 @@ export function WorkOverlapContractDetailDialog({
                         rows={engineerRows}
                         showPageNumbers
                         showToolbar={false}
-                        wrapperMinHeight={engineerGridHeight}
+                        viewportHeight={engineerGridHeight}
                         sx={{
                           border: 0,
                           flex: 1,
-                          height: engineerGridHeight,
+                          height: "100%",
                           maxWidth: "100%",
-                          minHeight: engineerGridHeight,
+                          minHeight: 0,
                           width: "100%",
                           "& .MuiDataGrid-cell--editing[data-field='engineerId']": {
                             overflow: "visible",
                             position: "relative",
                             zIndex: 2,
+                          },
+                          "& .MuiDataGrid-cell--editing[data-field='sequenceNo'] input[type='number']": {
+                            MozAppearance: "textfield",
+                          },
+                          "& .MuiDataGrid-cell--editing[data-field='sequenceNo'] input::-webkit-inner-spin-button, & .MuiDataGrid-cell--editing[data-field='sequenceNo'] input::-webkit-outer-spin-button": {
+                            WebkitAppearance: "none",
+                            margin: 0,
                           },
                           "& .MuiDataGrid-columnHeaders": {
                             bgcolor: "rgba(15, 23, 42, 0.02)",
@@ -1972,7 +1999,7 @@ export function WorkOverlapContractDetailDialog({
                       rows={historyRows}
                       showPageNumbers
                       showToolbar={false}
-                      wrapperMinHeight={engineerGridHeight}
+                      viewportHeight={engineerGridHeight}
                       sx={{
                         border: 0,
                         flex: 1,

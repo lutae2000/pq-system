@@ -1,6 +1,7 @@
 package com.cheil.cheil_be.application.workoverlap.contract.model;
 
 public record WorkOverlapContractEngineerChangeCommand(
+        Integer sequenceNo,
         String beforeEngineerId,
         String afterEngineerId,
         String changeContent,
