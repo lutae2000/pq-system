@@ -33,6 +33,7 @@ import { useCurrentMenuPermission } from "@/lib/permissions/useCurrentMenuPermis
 import { useAppSnackbar } from "@/lib/providers/AppSnackbarProvider";
 import { formatReferenceLabel, toSelectOptions } from "@/modules/common/reference/referenceFormat";
 import { useCommonCodeLevel2Options, useCommonCodeLevel3Options } from "@/modules/common/reference/useReferenceOptions";
+import { todayLocalDate } from "@/modules/common/formatters";
 
 import { EducationReminderSendDialog } from "../send/EducationReminderSendDialog";
 import { getClosestEducationDeadline, type EducationReminderSendDialogTarget } from "../send/types";
@@ -87,12 +88,34 @@ const currentYear = () => new Date().getFullYear().toString();
 const normalizeDateFilterInput = (value: string) => value.replace(/\D/g, "").slice(0, 4);
 const normalizeEducationRegistered = (value: boolean | string | null | undefined) => value === true || value === "Y" || value === "true";
 
+const daysUntilEducation = (value: string, today: string) => {
+  const digits = value.replace(/\D/g, "").slice(0, 8);
+  if (digits.length !== 8) return null;
+
+  const year = Number(digits.slice(0, 4));
+  const month = Number(digits.slice(4, 6));
+  const day = Number(digits.slice(6, 8));
+  const date = new Date(Date.UTC(year, month - 1, day));
+  if (date.getUTCFullYear() !== year || date.getUTCMonth() + 1 !== month || date.getUTCDate() !== day) return null;
+
+  const todayDigits = today.replaceAll("-", "");
+  const todayTime = Date.UTC(Number(todayDigits.slice(0, 4)), Number(todayDigits.slice(4, 6)) - 1, Number(todayDigits.slice(6, 8)));
+  return (date.getTime() - todayTime) / 86_400_000;
+};
+
 const getCompletionHighlightTone = (row: EducationReminderCompletionRecord) => {
   if (row.educationRegistered) {
     return "NONE";
   }
 
-  return row.highlightTone;
+  const today = todayLocalDate();
+  const days = [row.scheduledEducation1, row.scheduledEducation2]
+    .map((date) => daysUntilEducation(date, today))
+    .filter((day): day is number => day !== null);
+
+  if (days.some((day) => day > 0)) return "OVERDUE";
+  if (days.some((day) => day <= 0 && day >= -UPCOMING_REMINDER_DAYS)) return "UPCOMING";
+  return "NONE";
 };
 
 function completionRowClassName(row: { highlightTone: "NONE" | "UPCOMING" | "OVERDUE" }) {
@@ -593,7 +616,7 @@ function EducationReminderCompletionManagementContent() {
           <SummaryCard color="success.main" label="신청" value={`${completionSummary.applied}`} />
           <SummaryCard color="warning.main" label="미신청" value={`${completionSummary.notApplied}`} />
           <SummaryCard color="secondary.main" label="기술사 자격" value={`${completionSummary.professional}`} />
-          <SummaryCard color="warning.dark" label={`${UPCOMING_REMINDER_DAYS}일내 교육예정`} sx={upcomingSummaryCardSx} value={`${completionSummary.upcoming}`} />
+          <SummaryCard color="warning.dark" label={`교육예정일 ${UPCOMING_REMINDER_DAYS}일 이내`} sx={upcomingSummaryCardSx} value={`${completionSummary.upcoming}`} />
           <SummaryCard color="error.main" label="교육예정일 초과" sx={overdueSummaryCardSx} value={`${completionSummary.overdue}`} />
       </Box>
 
@@ -648,8 +671,8 @@ function EducationReminderCompletionManagementContent() {
             value={filters.upcomingWithinDays}
           >
             <MenuItem value="">전체</MenuItem>
-            <MenuItem value="30">30일 내 예정</MenuItem>
-            <MenuItem value="60">60일 내 예정</MenuItem>
+            <MenuItem value="30">교육예정일 30일 이내</MenuItem>
+            <MenuItem value="60">교육예정일 60일 이내</MenuItem>
         </TextField>
 
         <DateInput fullWidth={false} mode="year"

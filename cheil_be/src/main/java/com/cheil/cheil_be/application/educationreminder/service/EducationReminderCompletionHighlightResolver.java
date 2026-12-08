@@ -17,7 +17,7 @@ class EducationReminderCompletionHighlightResolver {
         }
 
         LocalDate today = LocalDate.now();
-        if (isBeforeToday(scheduledEducation1, today) || isBeforeToday(scheduledEducation2, today)) {
+        if (isAfterToday(scheduledEducation1, today) || isAfterToday(scheduledEducation2, today)) {
             return EducationReminderHighlightTone.OVERDUE;
         }
         if (isUpcomingWithinWindow(scheduledEducation1, today, UPCOMING_WARNING_DAYS)
@@ -27,13 +27,13 @@ class EducationReminderCompletionHighlightResolver {
         return EducationReminderHighlightTone.NONE;
     }
 
-    private boolean isBeforeToday(String value, LocalDate today) {
+    private boolean isAfterToday(String value, LocalDate today) {
         LocalDate date = EducationReminderDateUtils.parseResponseDate(value);
-        return date != null && date.isBefore(today);
+        return date != null && date.isAfter(today);
     }
 
     private boolean isUpcomingWithinWindow(String value, LocalDate today, int days) {
         LocalDate date = EducationReminderDateUtils.parseResponseDate(value);
-        return date != null && !date.isBefore(today) && !date.isAfter(today.plusDays(days));
+        return date != null && !date.isBefore(today.minusDays(days)) && !date.isAfter(today);
     }
 }
