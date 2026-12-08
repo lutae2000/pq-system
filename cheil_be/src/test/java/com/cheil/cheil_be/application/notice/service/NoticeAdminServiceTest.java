@@ -97,6 +97,25 @@ class NoticeAdminServiceTest {
     }
 
     @Test
+    void reportsNextVisibilityChangeForScheduledNotices() {
+        repository.put(new Notice(true, "scheduled", "2026-06-18 12:25", "2026-06-18 12:15", "N1", false,
+                "2026-06-18 12:10", "예약 공지", null, "SY"));
+
+        var beforeStart = service.findDashboard();
+        assertThat(beforeStart.notices()).isEmpty();
+        assertThat(beforeStart.refreshAfterMillis()).isEqualTo(Duration.ofMinutes(15).toMillis() + 1);
+
+        var atEnd = new NoticeAdminService(repository, Clock.offset(clock, Duration.ofMinutes(25))).findDashboard();
+        assertThat(atEnd.notices()).extracting(Notice::getId).containsExactly("N1");
+        assertThat(atEnd.refreshAfterMillis()).isEqualTo(1L);
+
+        var afterEnd = new NoticeAdminService(repository, Clock.offset(clock, Duration.ofMinutes(25).plusMillis(1)))
+                .findDashboard();
+        assertThat(afterEnd.notices()).isEmpty();
+        assertThat(afterEnd.refreshAfterMillis()).isNull();
+    }
+
+    @Test
     void findAllForAdminReturnsOnlySystemNoticesSortedByPublishAtDesc() {
         repository.put(new Notice(
                 true,
@@ -212,6 +231,13 @@ class NoticeAdminServiceTest {
         @Override
         public List<Notice> findAll() {
             return notices.values().stream().toList();
+        }
+
+        @Override
+        public List<Notice> findSystemNotices() {
+            return notices.values().stream()
+                    .filter(notice -> "SY".equalsIgnoreCase(notice.getType()))
+                    .toList();
         }
 
         @Override

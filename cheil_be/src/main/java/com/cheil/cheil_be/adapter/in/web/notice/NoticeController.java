@@ -32,11 +32,23 @@ public class NoticeController {
 
     @GetMapping
     public ResponseEntity<List<NoticeResponse>> list(@RequestParam(defaultValue = "DASHBOARD") NoticeListScope scope) {
-        return ResponseEntity.ok(noticeAdminService.findAll(scope).stream()
+        if (scope == NoticeListScope.ADMIN) {
+            return ResponseEntity.ok(toVisibleResponses(noticeAdminService.findAll(scope)));
+        }
+        var dashboard = noticeAdminService.findDashboard();
+        var response = ResponseEntity.ok();
+        if (dashboard.refreshAfterMillis() != null) {
+            response.header("X-Notice-Refresh-After-Ms", dashboard.refreshAfterMillis().toString());
+        }
+        return response.body(toVisibleResponses(dashboard.notices()));
+    }
+
+    private List<NoticeResponse> toVisibleResponses(List<Notice> notices) {
+        return notices.stream()
                 .filter(notice -> !BusinessNotificationUseCase.NOTICE_TYPE.equals(notice.getType())
                         || permissions.hasForPath(menuPath(notice), MenuPermissionAction.READ))
                 .map(NoticeResponse::from)
-                .toList());
+                .toList();
     }
 
     @GetMapping("/{noticeId}")

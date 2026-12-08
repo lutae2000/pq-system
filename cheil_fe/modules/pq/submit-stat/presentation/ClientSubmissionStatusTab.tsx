@@ -8,8 +8,8 @@ import { CheckboxSelectInput } from "@/components/common/CheckboxSelectInput";
 import { DateInput } from "@/components/common/DateTimeInput";
 import { EnterpriseDataGrid } from "@/components/common/EnterpriseDataGrid";
 import { useSubmissionStatClientOptions } from "@/modules/code/submit-stat-clients/application/useSubmissionStatClients";
-import { useCommonCodeLevel2Options, useDepartmentOptions } from "@/modules/common/reference/useReferenceOptions";
-import { useClientSubmissionStatus } from "../application/useBidNoticeSubmissionStatus";
+import { useCommonCodeLevel2Options } from "@/modules/common/reference/useReferenceOptions";
+import { useClientSubmissionStatus, useSubmissionDepartmentOptions } from "../application/useBidNoticeSubmissionStatus";
 import type { ClientSubmissionFilters } from "../domain/submissionStatus";
 import { departmentOrder, submissionStatusHeight, wholeNumber, type SubmissionDetailSelection } from "./submissionStatusRows";
 
@@ -51,7 +51,7 @@ export function ClientSubmissionStatusTab({ enabled, visible }: { enabled: boole
   const [revision, setRevision] = useState(0);
   const [metric, setMetric] = useState<SubmissionMetric>("count");
   const [detailSelection, setDetailSelection] = useState<SubmissionDetailSelection | null>(null);
-  const { options: departments, labelByValue } = useDepartmentOptions({}, { enabled });
+  const { options: departments, labelByValue } = useSubmissionDepartmentOptions(enabled);
   const { data: statClients, error: statClientError } = useSubmissionStatClientOptions(enabled);
   const clientOptions = useMemo(() => (statClients ?? [])
     .filter((client) => client.enabled)

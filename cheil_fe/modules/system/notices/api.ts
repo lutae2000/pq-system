@@ -47,8 +47,42 @@ export async function listNoticesAdmin(): Promise<NoticeRecord[]> {
   return apiRequest(apiClient.get("/system/notices?scope=ADMIN"), "공지사항 목록을 불러오지 못했습니다.");
 }
 
-export async function listNoticesDashboard(): Promise<NoticeRecord[]> {
-  return apiRequest(apiClient.get("/system/notices?scope=DASHBOARD"), "공지사항 목록을 불러오지 못했습니다.");
+export async function listNoticesDashboard(signal: AbortSignal) {
+  const response = apiClient.get<NoticeRecord[]>("/system/notices?scope=DASHBOARD", { signal });
+  return apiRequest(response.then(({ data, headers }) => ({
+    data: { notices: data, refreshAfterMillis: Number(headers["x-notice-refresh-after-ms"] ?? 0) },
+  })), "공지사항 목록을 불러오지 못했습니다.");
+}
+
+export async function readNoticeEvents(signal: AbortSignal, onActivity: () => void, onChange: () => void) {
+  const response = await apiClient.get<ReadableStream<Uint8Array>>("/system/notices/events", {
+    adapter: "fetch",
+    headers: { Accept: "text/event-stream" },
+    responseType: "stream",
+    signal,
+    timeout: 0,
+  });
+  if (!String(response.headers["content-type"]).startsWith("text/event-stream")) {
+    await response.data.cancel();
+    throw new Error("알림 스트림 응답 형식이 올바르지 않습니다.");
+  }
+
+  const reader = response.data.getReader();
+  const decoder = new TextDecoder();
+  let pending = "";
+  try {
+    while (!signal.aborted) {
+      const { value, done } = await reader.read();
+      if (done) return;
+      onActivity();
+      // 한 이벤트가 여러 네트워크 청크로 나뉠 수 있어 미완성 이벤트는 남겨 둔다.
+      const frames = (pending + decoder.decode(value, { stream: true })).split(/\r?\n\r?\n/);
+      pending = frames.pop() ?? "";
+      if (frames.some((frame) => /^event: ?(?:ready|notices-changed)\r?$/m.test(frame))) onChange();
+    }
+  } finally {
+    reader.releaseLock();
+  }
 }
 
 export async function getNotice(noticeId: string): Promise<NoticeRecord> {

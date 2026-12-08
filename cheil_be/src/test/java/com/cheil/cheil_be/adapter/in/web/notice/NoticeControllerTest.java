@@ -6,6 +6,7 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import com.cheil.cheil_be.application.notice.port.in.BusinessNotificationUseCase;
+import com.cheil.cheil_be.application.notice.model.NoticeDashboard;
 import com.cheil.cheil_be.application.notice.port.in.NoticeAdminUseCase;
 import com.cheil.cheil_be.application.notice.port.in.NoticeAdminUseCase.NoticeListScope;
 import com.cheil.cheil_be.common.security.MenuPermissionAction;
@@ -24,13 +25,15 @@ class NoticeControllerTest {
         String detailPath = menuPath + "?contractNo=C0000001";
         var notice = new Notice(true, "C0000001", "2026-12-21 12:00", "2026-12-07 12:00", "N1", false,
                 "2026-12-07 12:00", "계약 변경", detailPath, BusinessNotificationUseCase.NOTICE_TYPE);
-        when(notices.findAll(NoticeListScope.DASHBOARD)).thenReturn(List.of(notice));
+        when(notices.findDashboard()).thenReturn(new NoticeDashboard(List.of(notice), 10_000L));
         when(notices.findById("N1")).thenReturn(notice);
 
         assertThat(controller.list(NoticeListScope.DASHBOARD).getBody()).isEmpty();
         when(permissions.hasForPath(menuPath, MenuPermissionAction.READ)).thenReturn(true);
 
-        assertThat(controller.list(NoticeListScope.DASHBOARD).getBody()).singleElement()
+        var dashboard = controller.list(NoticeListScope.DASHBOARD);
+        assertThat(dashboard.getHeaders().getFirst("X-Notice-Refresh-After-Ms")).isEqualTo("10000");
+        assertThat(dashboard.getBody()).singleElement()
                 .extracting(NoticeController.NoticeResponse::targetPath).isEqualTo(detailPath);
         assertThat(controller.get("N1").getBody()).isNotNull();
         verify(permissions).requireForPath(menuPath, MenuPermissionAction.READ);

@@ -13,8 +13,8 @@ import { ROUTE_GUARD_ENABLED, readAuthSession, redirectToLogin, type AuthSession
 import { useAuthSession } from "@/lib/auth/useAuthSession";
 import { NoticeLayerDialog } from "@/modules/system/notices/NoticeLayerDialog";
 import { NotificationCenterDialog } from "@/modules/system/notices/NotificationCenterDialog";
-import { getNotificationPreferences, listNoticesDashboard } from "@/modules/system/notices/api";
-import { noticeQueryKeys } from "@/modules/system/notices/application/queryKeys";
+import { getNotificationPreferences } from "@/modules/system/notices/api";
+import { useDashboardNotices } from "@/modules/system/notices/application/useNoticeQueries";
 import { findMenuPermissionByPath, getReadableMenuPermissions } from "@/shared/navigation/menuPermissionUtils";
 import { useMounted } from "@/hooks/useMounted";
 import { useLayoutStore } from "@/store/layoutStore";
@@ -97,12 +97,7 @@ export function AppShell({ children }: { children: ReactNode }) {
     (_state: "checking" | "allowed" | "blocked", nextState: "checking" | "allowed" | "blocked") => nextState,
     ROUTE_GUARD_ENABLED && !isPublicRoute ? "checking" : "allowed",
   );
-  const noticesQuery = useQuery({
-    queryKey: noticeQueryKeys.dashboard(),
-    queryFn: listNoticesDashboard,
-    enabled: shouldLoadNotices && authState === "allowed",
-    refetchInterval: 30_000,
-  });
+  const { notices, noticesLoaded } = useDashboardNotices(shouldLoadNotices && authState === "allowed", currentSession);
   const notificationPreferencesQuery = useQuery({
     queryKey: ["notification-preferences"],
     queryFn: getNotificationPreferences,
@@ -136,16 +131,16 @@ export function AppShell({ children }: { children: ReactNode }) {
     }
 
     const preferences = notificationPreferencesQuery.data ?? {};
-    return (noticesQuery.data ?? []).filter((notice) => {
+    return (notices ?? []).filter((notice) => {
       if (!notice.active || !hasTargetPath(notice) || preferences[getNotificationMenuPath(notice.targetPath!.trim())] !== true) {
         return false;
       }
       const publishedAt = new Date(notice.publishAt.replace(" ", "T")).getTime();
       return !Number.isNaN(publishedAt) && publishedAt >= notificationRetentionStart;
     });
-  }, [notificationPreferencesQuery.data, noticesQuery.data, notificationRetentionStart, shouldLoadNotices]);
+  }, [notificationPreferencesQuery.data, notices, notificationRetentionStart, shouldLoadNotices]);
 
-  const systemNotices = useMemo(() => (noticesQuery.data ?? []).filter((notice) => notice.active && !hasTargetPath(notice)), [noticesQuery.data]);
+  const systemNotices = useMemo(() => (notices ?? []).filter((notice) => notice.active && !hasTargetPath(notice)), [notices]);
   const notificationNotices = useMemo(() => [...businessNotifications, ...systemNotices], [businessNotifications, systemNotices]);
   const unreadNotificationCount = useMemo(
     () => notificationNotices.filter((notice) => !readNoticeIds.has(notice.id) && !hiddenNoticeIds.has(notice.id)).length,
@@ -169,14 +164,14 @@ export function AppShell({ children }: { children: ReactNode }) {
   };
 
   useEffect(() => {
-    if (!noticesQuery.isSuccess) {
+    if (!noticesLoaded) {
       return;
     }
 
     const userKey = readAuthSession()?.employeeNo ?? readAuthSession()?.userName ?? "anonymous";
     const retentionStart = Date.now() - notificationRetentionMs;
     const activeNoticeIds = new Set(
-      (noticesQuery.data ?? [])
+      (notices ?? [])
         .filter((notice) => new Date(notice.publishAt.replace(" ", "T")).getTime() >= retentionStart)
         .map((notice) => notice.id),
     );
@@ -188,7 +183,7 @@ export function AppShell({ children }: { children: ReactNode }) {
         window.localStorage.setItem(key, JSON.stringify([...retainedIds]));
       }
     }
-  }, [noticesQuery.data, noticesQuery.isSuccess]);
+  }, [notices, noticesLoaded]);
 
   useEffect(() => {
     if (!ROUTE_GUARD_ENABLED || isPublicRoute) {

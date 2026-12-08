@@ -12,11 +12,6 @@ type ApiErrorBody = {
 
 const UNAUTHORIZED_NOTICE_MESSAGE = "세션이 종료되었습니다. 다시 로그인해 주세요.";
 
-const buildDefaultHeaders = () => ({
-  "Accept": "application/json",
-  "Content-Type": "application/json",
-});
-
 const resolveCurrentMenuCode = (pathname: string, permissions: MenuPermission[] | undefined) => {
   if (!permissions) {
     return "";
@@ -44,19 +39,18 @@ const buildLoginHeaders = () => {
 export const apiClient: AxiosInstance = axios.create({
   baseURL: "/api",
   timeout: apiTimeoutMs,
+  headers: { Accept: "application/json" },
 });
 
 apiClient.interceptors.request.use((config) => {
   const headers = AxiosHeaders.from(config.headers);
-  const defaultHeaders = buildDefaultHeaders();
   const explicitAuthorization = headers.get("Authorization");
   const explicitLoginId = headers.get("x-login-id");
   const explicitProgramCode = headers.get("x-program-code");
-  headers.set("Accept", defaultHeaders.Accept);
   if (config.data instanceof FormData) {
     headers.delete("Content-Type");
   } else {
-    headers.set("Content-Type", defaultHeaders["Content-Type"]);
+    headers.set("Content-Type", "application/json");
   }
 
   const loginHeaders = buildLoginHeaders();

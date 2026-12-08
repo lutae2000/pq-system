@@ -6,8 +6,7 @@ import dynamic from "next/dynamic";
 import { useMemo, useState } from "react";
 
 import { DateInput } from "@/components/common/DateTimeInput";
-import { useDepartmentOptions } from "@/modules/common/reference/useReferenceOptions";
-import { useBidNoticeSubmissionStatus } from "../application/useBidNoticeSubmissionStatus";
+import { useBidNoticeSubmissionStatus, useSubmissionDepartmentOptions } from "../application/useBidNoticeSubmissionStatus";
 import { buildSubmissionStatus, submissionYears } from "../domain/submissionStatus";
 import { BidNoticeSubmissionStatusGrid } from "./BidNoticeSubmissionStatusGrid";
 import { buildSubmissionStatusRows, type SubmissionDetailSelection } from "./submissionStatusRows";
@@ -33,7 +32,7 @@ export function PeriodSubmissionStatusTab({ enabled, visible }: { enabled: boole
   const [revision, setRevision] = useState(0);
   const [detailSelection, setDetailSelection] = useState<SubmissionDetailSelection | null>(null);
   const { data, error, isFetching } = useBidNoticeSubmissionStatus(filters, revision, enabled);
-  const { labelByValue } = useDepartmentOptions({}, { enabled });
+  const { labelByValue } = useSubmissionDepartmentOptions(enabled);
   const years = useMemo(() => submissionYears(filters.year), [filters.year]);
   const rows = useMemo(
     () => buildSubmissionStatusRows(buildSubmissionStatus(data ?? [], years), labelByValue),

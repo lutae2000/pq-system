@@ -1,9 +1,25 @@
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
+import { useMemo } from "react";
 
+import { useDepartmentOptions } from "@/modules/common/reference/useReferenceOptions";
 import { bidNoticeQueryKeys } from "@/modules/pq/bid-notice/application/queryKeys";
 import { BID_NOTICE_PAGE_SIZE } from "@/modules/pq/bid-notice/bidNoticeApi";
 import { listBidNoticeSubmissionCounts, listBidNoticeSubmissionDetails, listClientSubmissionCounts } from "../api";
 import type { ClientSubmissionFilters, SubmissionDetailFilters, SubmissionStatusFilters } from "../domain/submissionStatus";
+
+export function useSubmissionDepartmentOptions(enabled: boolean) {
+  const { options } = useDepartmentOptions({}, { enabled });
+  return useMemo(() => {
+    const displayOptions = options.map(({ value, label }) => ({
+      value,
+      label: label.replaceAll("사업부", "").trim() || value,
+    }));
+    return {
+      options: displayOptions,
+      labelByValue: Object.fromEntries(displayOptions.map(({ value, label }) => [value, label])),
+    };
+  }, [options]);
+}
 
 export function useBidNoticeSubmissionStatus(filters: SubmissionStatusFilters, revision: number, enabled: boolean) {
   return useQuery({

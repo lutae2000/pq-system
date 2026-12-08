@@ -61,6 +61,11 @@ const proxyRequest = async (
     method: request.method,
   };
 
+  if (headers.get("accept") === "text/event-stream") {
+    // 브라우저가 SSE 구독을 닫으면 백엔드 스트림도 즉시 종료한다.
+    init.signal = request.signal;
+  }
+
   if (request.method !== "GET" && request.method !== "HEAD") {
     init.body = await request.arrayBuffer();
   }

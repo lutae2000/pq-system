@@ -1,7 +1,9 @@
 package com.cheil.cheil_be.adapter.out.persistence.notice;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -16,9 +18,11 @@ import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.data.jpa.repository.support.JpaRepositoryFactory;
 
 import com.cheil.cheil_be.application.notice.service.BusinessNotificationService;
+import com.cheil.cheil_be.application.notice.model.NoticeChanged;
 import com.cheil.cheil_be.application.workoverlap.contract.WorkOverlapContractEngineerService;
 import com.cheil.cheil_be.application.workoverlap.contract.model.WorkOverlapContract;
 import com.cheil.cheil_be.application.workoverlap.contract.model.WorkOverlapContractEngineer;
@@ -33,6 +37,9 @@ class NoticeJpaRepositoryTest {
     @Mock
     private JpaNoticeRepository jpaNoticeRepository;
 
+    @Mock
+    private ApplicationEventPublisher events;
+
     @Test
     void findAllLoadsNoticesFromDatabase() {
         NoticeEntity entity = NoticeEntity.from(
@@ -40,13 +47,28 @@ class NoticeJpaRepositoryTest {
         );
         when(jpaNoticeRepository.findAll()).thenReturn(List.of(entity));
 
-        NoticeJpaRepository repository = new NoticeJpaRepository(jpaNoticeRepository);
+        NoticeJpaRepository repository = new NoticeJpaRepository(jpaNoticeRepository, events);
 
         List<Notice> result = repository.findAll();
 
         assertThat(result).hasSize(1);
         assertThat(result.get(0).getId()).isEqualTo("N002");
         verify(jpaNoticeRepository).findAll();
+    }
+
+    @Test
+    void emitsChangesForBothSavesAndDeletes() {
+        var notice = new Notice(true, "content", "2026-06-30 18:00", "2026-06-30 09:00", "N002", true,
+                "2026-06-30 09:00", "title", null, "system");
+        when(jpaNoticeRepository.findById("N002")).thenReturn(Optional.of(NoticeEntity.from(notice)));
+        when(jpaNoticeRepository.save(any(NoticeEntity.class)))
+                .thenAnswer(invocation -> invocation.getArgument(0));
+        var repository = new NoticeJpaRepository(jpaNoticeRepository, events);
+
+        repository.save(notice);
+        repository.deleteById("N002");
+
+        verify(events, times(2)).publishEvent(new NoticeChanged());
     }
 
     @Test
@@ -59,7 +81,8 @@ class NoticeJpaRepositoryTest {
             try {
                 session.createNativeMutationQuery("CREATE TEMP TABLE system_notices (LIKE cheileng.system_notices) ON COMMIT DROP")
                         .executeUpdate();
-                var repository = new NoticeJpaRepository(new JpaRepositoryFactory(session).getRepository(JpaNoticeRepository.class));
+                var repository = new NoticeJpaRepository(
+                        new JpaRepositoryFactory(session).getRepository(JpaNoticeRepository.class), events);
                 var notifications = new BusinessNotificationService(repository, Clock.systemUTC());
                 var engineers = mock(WorkOverlapContractEngineerRepository.class);
                 when(engineers.findByContractNo("C0000001")).thenReturn(List.of(

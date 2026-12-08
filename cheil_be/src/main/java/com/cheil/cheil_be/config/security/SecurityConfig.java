@@ -1,5 +1,6 @@
 package com.cheil.cheil_be.config.security;
 
+import jakarta.servlet.DispatcherType;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.context.annotation.Bean;
@@ -39,6 +40,9 @@ public class SecurityConfig {
                 .csrf(AbstractHttpConfigurer::disable)
                 .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .authorizeHttpRequests(authorize -> authorize
+                        // SSE 완료를 위한 비동기 디스패치다. 최초 구독 요청은 아래 인증 규칙을 따른다.
+                        .requestMatchers(request -> request.getDispatcherType() == DispatcherType.ASYNC
+                                && request.getRequestURI().equals(request.getContextPath() + "/system/notices/events")).permitAll()
                         .requestMatchers(excludedPaths).permitAll()
                         .anyRequest().authenticated()
                 )

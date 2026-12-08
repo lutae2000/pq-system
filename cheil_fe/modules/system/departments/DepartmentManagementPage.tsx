@@ -415,7 +415,7 @@ export function DepartmentManagementPage() {
       >
         <AutoCompleteField mode="select"
           label="사용 여부"
-          onChange={(value) => setFilters((current) => ({ ...current, useYn: value || "All" }))}
+          onChange={(useYn) => setFilters((current) => ({ ...current, useYn }))}
           options={useYnOptions}
           placeholder="전체"
           placeholderDisabled={false}

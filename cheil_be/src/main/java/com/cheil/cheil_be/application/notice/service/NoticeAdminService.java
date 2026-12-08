@@ -3,9 +3,11 @@ package com.cheil.cheil_be.application.notice.service;
 import com.cheil.cheil_be.application.common.validation.InputValues;
 
 import java.time.Clock;
+import java.time.Duration;
 import java.time.LocalDateTime;
 import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
+import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Locale;
@@ -16,6 +18,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import com.cheil.cheil_be.application.common.exception.ApplicationException;
+import com.cheil.cheil_be.application.notice.model.NoticeDashboard;
 import com.cheil.cheil_be.application.notice.port.out.NoticeRepository;
 import com.cheil.cheil_be.application.notice.port.in.NoticeAdminUseCase;
 import com.cheil.cheil_be.common.text.StringValues;
@@ -36,20 +39,42 @@ public class NoticeAdminService implements NoticeAdminUseCase {
 
     @Transactional(readOnly = true)
     public List<Notice> findAll(NoticeListScope scope) {
-        List<Notice> notices = noticeRepository.findAll().stream()
+        return scope == NoticeListScope.ADMIN
+                ? sortedNotices(noticeRepository.findSystemNotices())
+                : findDashboard().notices();
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public NoticeDashboard findDashboard() {
+        var notices = sortedNotices();
+        LocalDateTime now = LocalDateTime.ofInstant(clock.instant(), SEOUL_ZONE);
+        List<Notice> visible = new ArrayList<>();
+        LocalDateTime nextChange = null;
+        for (Notice notice : notices) {
+            var visibility = visibilityOf(notice);
+            if (visibility == null || now.isAfter(visibility.end())) continue;
+
+            LocalDateTime change = visibility.start();
+            if (!now.isBefore(change)) {
+                visible.add(notice);
+                change = visibility.end();
+            }
+            if (nextChange == null || change.isBefore(nextChange)) nextChange = change;
+        }
+        // 종료 시각까지 노출하므로 경계가 지난 뒤에 다시 조회한다.
+        Long refreshAfter = nextChange == null ? null : Duration.between(now, nextChange).toMillis() + 1;
+        return new NoticeDashboard(List.copyOf(visible), refreshAfter);
+    }
+
+    private List<Notice> sortedNotices() {
+        return sortedNotices(noticeRepository.findAll());
+    }
+
+    private List<Notice> sortedNotices(List<Notice> notices) {
+        return notices.stream()
                 .sorted(Comparator.comparing(Notice::getPublishAt, Comparator.nullsLast(Comparator.naturalOrder())).reversed()
                         .thenComparing(Notice::getId))
-                .toList();
-
-        if (scope == NoticeListScope.ADMIN) {
-            return notices.stream()
-                    .filter(notice -> "SY".equalsIgnoreCase(StringValues.normalize(notice.getType())))
-                    .toList();
-        }
-
-        LocalDateTime now = LocalDateTime.ofInstant(clock.instant(), SEOUL_ZONE);
-        return notices.stream()
-                .filter(notice -> isVisibleToday(notice, now))
                 .toList();
     }
 
@@ -138,31 +163,23 @@ public class NoticeAdminService implements NoticeAdminUseCase {
         }
     }
 
-    private boolean isVisibleToday(Notice notice, LocalDateTime now) {
-        if (!notice.isActive()) {
-            return false;
-        }
-
-        LocalDateTime publishAt;
-        LocalDateTime exposureStartAt;
-        LocalDateTime exposureEndAt;
+    private NoticeVisibility visibilityOf(Notice notice) {
+        if (!notice.isActive()) return null;
         try {
-            publishAt = parseDateTime(notice.getPublishAt());
-            exposureStartAt = parseDateTime(notice.getExposureStartAt());
-            exposureEndAt = parseDateTime(notice.getExposureEndAt());
+            var publishAt = parseDateTime(notice.getPublishAt());
+            var start = parseDateTime(notice.getExposureStartAt());
+            var end = parseDateTime(notice.getExposureEndAt());
+            if (publishAt == null || start == null || end == null) return null;
+
+            var visibleFrom = publishAt.isAfter(start) ? publishAt : start;
+            return end.isBefore(visibleFrom) ? null : new NoticeVisibility(visibleFrom, end);
         } catch (RuntimeException exception) {
             // 잘못된 기존 데이터 하나 때문에 대시보드 전체 공지 조회가 실패하지 않도록 노출 대상에서 제외한다.
-            return false;
+            return null;
         }
-
-        if (publishAt == null || exposureStartAt == null || exposureEndAt == null) {
-            return false;
-        }
-
-        return !now.isBefore(publishAt)
-                && !now.isBefore(exposureStartAt)
-                && !now.isAfter(exposureEndAt);
     }
+
+    private record NoticeVisibility(LocalDateTime start, LocalDateTime end) {}
 
     private LocalDateTime parseDateTime(String value) {
         if (value == null || value.isBlank()) {

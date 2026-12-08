@@ -3,6 +3,7 @@ package com.cheil.cheil_be.application.notice.port.in;
 import java.util.List;
 
 import com.cheil.cheil_be.domain.notice.Notice;
+import com.cheil.cheil_be.application.notice.model.NoticeDashboard;
 
 /**
  * 공지사항 관리 기능의 inbound use case 경계다.
@@ -12,6 +13,8 @@ import com.cheil.cheil_be.domain.notice.Notice;
 public interface NoticeAdminUseCase {
 
     List<Notice> findAll(NoticeListScope scope);
+
+    NoticeDashboard findDashboard();
 
     Notice findById(String noticeId);
 
