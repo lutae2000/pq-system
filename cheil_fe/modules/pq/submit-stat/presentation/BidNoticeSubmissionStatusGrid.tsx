@@ -42,40 +42,42 @@ export function BidNoticeSubmissionStatusGrid({ rows, years, throughMonth, loadi
   ], [years]);
   const columns = useMemo(() => {
     const renderDetailNumber = (
-      { row, hasFocus, colDef }: GridRenderCellParams<SubmissionStatusRow>,
-      displayValue: string,
-      hasSubmissions: boolean,
+      { row, hasFocus, colDef, value }: GridRenderCellParams<SubmissionStatusRow, number>,
       year: number,
       fromMonth = 1,
-    ) => hasSubmissions ? (
-      <Link
-        component="button"
-        type="button"
-        underline="none"
-        tabIndex={hasFocus ? 0 : -1}
-        aria-label={`${row.departmentName} ${colDef.headerName} ${displayValue} 상세 보기`}
-        aria-haspopup="dialog"
-        sx={{ font: "inherit", cursor: "pointer", fontVariantNumeric: "tabular-nums" }}
-        onKeyDown={(event) => {
-          if (event.key === "Enter" || event.key === " ") event.stopPropagation();
-        }}
-        onClick={(event) => {
-          event.stopPropagation();
-          onOpenDetails({
-            filters: {
-              firstYear: year, lastYear: year, fromMonth, throughMonth,
-              departmentCode: row.departmentCode,
-              allDepartments: row.id === totalRowId,
-            },
-            departmentName: row.departmentName,
-            columnLabel: colDef.headerName ?? colDef.field,
-            displayValue,
-          });
-        }}
-      >
-        {displayValue}
-      </Link>
-    ) : displayValue;
+    ) => {
+      if (value == null || value === 0) return "-";
+      const displayValue = wholeNumber.format(value);
+      return (
+        <Link
+          component="button"
+          type="button"
+          underline="none"
+          tabIndex={hasFocus ? 0 : -1}
+          aria-label={`${row.departmentName} ${colDef.headerName} ${displayValue} 상세 보기`}
+          aria-haspopup="dialog"
+          sx={{ font: "inherit", cursor: "pointer", fontVariantNumeric: "tabular-nums" }}
+          onKeyDown={(event) => {
+            if (event.key === "Enter" || event.key === " ") event.stopPropagation();
+          }}
+          onClick={(event) => {
+            event.stopPropagation();
+            onOpenDetails({
+              filters: {
+                firstYear: year, lastYear: year, fromMonth, throughMonth,
+                departmentCode: row.departmentCode,
+                allDepartments: row.id === totalRowId,
+              },
+              departmentName: row.departmentName,
+              columnLabel: colDef.headerName ?? colDef.field,
+              displayValue,
+            });
+          }}
+        >
+          {displayValue}
+        </Link>
+      );
+    };
     const definitions: GridColDef<SubmissionStatusRow>[] = [
       { field: "departmentName", headerName: "부서", minWidth: 155, flex: 1, sortComparator: departmentOrder.compare },
       ...years.map<GridColDef<SubmissionStatusRow>>((year, index) => ({
@@ -85,9 +87,7 @@ export function BidNoticeSubmissionStatusGrid({ rows, years, throughMonth, loadi
         width: 80,
         valueGetter: (_value, row) => row.monthlyCounts[index],
         valueFormatter: (value: number) => value,
-        renderCell: (params: GridRenderCellParams<SubmissionStatusRow, number>) => renderDetailNumber(
-          params, wholeNumber.format(params.value ?? 0), Boolean(params.value), year, throughMonth,
-        ),
+        renderCell: (params) => renderDetailNumber(params, year, throughMonth),
         headerClassName: year === currentYear ? "submission-current-year submission-group-end" : undefined,
         cellClassName: year === currentYear ? "submission-current-year submission-group-end" : undefined,
       })),
@@ -98,9 +98,7 @@ export function BidNoticeSubmissionStatusGrid({ rows, years, throughMonth, loadi
         width: 95,
         valueGetter: (_value, row) => row.cumulativeCounts[index],
         valueFormatter: (value: number) => value,
-        renderCell: (params: GridRenderCellParams<SubmissionStatusRow, number>) => renderDetailNumber(
-          params, wholeNumber.format(params.value ?? 0), Boolean(params.value), year,
-        ),
+        renderCell: (params) => renderDetailNumber(params, year),
         headerClassName: year === currentYear ? "submission-current-year" : undefined,
         cellClassName: year === currentYear ? "submission-current-year" : undefined,
       })),
@@ -108,7 +106,7 @@ export function BidNoticeSubmissionStatusGrid({ rows, years, throughMonth, loadi
         field: "average", headerName: "5년 평균", type: "number", width: 80,
         description: `이전 5년의 ${cumulativePeriod} 누계 평균`,
         valueFormatter: (value: number) => value,
-        renderCell: ({ row }) => decimal.format(row.average),
+        renderCell: ({ row }) => row.average === 0 ? "-" : decimal.format(row.average),
       },
       {
         field: "lastYearChange",
@@ -118,6 +116,7 @@ export function BidNoticeSubmissionStatusGrid({ rows, years, throughMonth, loadi
         width: 120,
         valueGetter: (_value, row) => row.current - row.lastYear,
         valueFormatter: (_value, row) => formatChange(row.current, row.lastYear),
+        renderCell: ({ value, formattedValue }) => value === 0 ? "-" : formattedValue,
       },
       {
         field: "averageChange",
@@ -127,6 +126,7 @@ export function BidNoticeSubmissionStatusGrid({ rows, years, throughMonth, loadi
         width: 138,
         valueGetter: (_value, row) => row.current - row.average,
         valueFormatter: (_value, row) => formatChange(row.current, row.average),
+        renderCell: ({ value, formattedValue }) => value === 0 ? "-" : formattedValue,
       },
     ];
     return definitions.map<GridColDef<SubmissionStatusRow>>((column) => ({

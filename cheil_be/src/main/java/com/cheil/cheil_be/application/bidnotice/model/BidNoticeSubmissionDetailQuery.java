@@ -13,10 +13,7 @@ public record BidNoticeSubmissionDetailQuery(
     }
 
     public record ClientScope(
-            String code, boolean allClients, List<String> regions, List<String> departmentCodes, List<String> orderMethods
-    ) {
-        public ClientScope(String code, String region, List<String> departmentCodes, List<String> orderMethods) {
-            this(code, false, List.of(region), departmentCodes, orderMethods);
-        }
-    }
+            String code, boolean allClients, List<String> regions, List<String> departmentCodes, List<String> orderMethods,
+            List<String> clientCodes
+    ) {}
 }

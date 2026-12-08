@@ -43,14 +43,23 @@ public class JdbcBidNoticeSubmissionRepository implements BidNoticeSubmissionRep
                 """;
 
     private static final String CLIENT_SUBMISSIONS = """
-                , client_submissions AS (
-                    SELECT s.bid_seq, s.submission_date, s.department_code, b.design_amt, NULLIF(BTRIM(b.order_client), '') AS client_code,
-                           c.order_name AS client_name, NULLIF(BTRIM(b.order_method), '') AS order_method,
+                , legacy_client_names AS (
+                    SELECT client_name, MIN(code) AS code
+                    FROM submission_stat_clients
+                    GROUP BY client_name
+                    HAVING COUNT(*) = 1
+                ), client_submissions AS (
+                    SELECT s.bid_seq, s.submission_date, s.department_code, b.design_amt,
+                           COALESCE(stat.code, legacy.code) AS submission_stat_client_code,
+                           NULLIF(BTRIM(b.order_method), '') AS order_method,
                            regexp_replace((regexp_split_to_array(BTRIM(c.addr1), '[[:space:]]+'))[1],
                                           '(특별자치도|특별자치시|특별시|광역시|도|시)$', '') AS address_region
                     FROM submissions s
                     JOIN bid_notices b ON b.bid_seq = s.bid_seq
                     LEFT JOIN clients c ON c.client_code = NULLIF(BTRIM(b.order_client), '')
+                    LEFT JOIN submission_stat_clients stat ON stat.code = b.submission_stat_client_code
+                    LEFT JOIN legacy_client_names legacy ON stat.code IS NULL
+                        AND legacy.client_name = b.submission_stat_client_code
                 ), regional_submissions AS (
                     SELECT *, CASE address_region
                         WHEN '충청북' THEN '충북'
@@ -67,14 +76,17 @@ public class JdbcBidNoticeSubmissionRepository implements BidNoticeSubmissionRep
                     FROM client_submissions
                 ), filters AS (
                     SELECT CAST(:departmentCodes AS text[]) AS departments, CAST(:regions AS text[]) AS regions,
-                           CAST(:orderMethods AS text[]) AS methods
+                           CAST(:orderMethods AS text[]) AS methods, CAST(:clientCodes AS text[]) AS client_codes
                 )
                 """;
-    private static final String CLIENT_FILTERS = """
-                FROM regional_submissions CROSS JOIN filters
-                WHERE (cardinality(departments) = 0 OR department_code = ANY(departments))
+    private static final String CLIENT_JOIN = """
+                FROM submission_stat_clients client CROSS JOIN filters
+                LEFT JOIN regional_submissions submission ON submission.submission_stat_client_code = client.code
+                  AND (cardinality(filters.departments) = 0 OR department_code = ANY(filters.departments))
                   AND (cardinality(filters.regions) = 0 OR region = ANY(filters.regions))
-                  AND (cardinality(methods) = 0 OR order_method = ANY(methods))
+                  AND (cardinality(filters.methods) = 0 OR order_method = ANY(filters.methods))
+                WHERE client.enabled
+                  AND (cardinality(filters.client_codes) = 0 OR client.code = ANY(filters.client_codes))
                 """;
 
     private final JdbcClient jdbcClient;
@@ -82,19 +94,22 @@ public class JdbcBidNoticeSubmissionRepository implements BidNoticeSubmissionRep
     @Override
     public List<BidNoticeClientSubmissionCount> countByClient(BidNoticeClientSubmissionQuery query) {
         return withClientFilters(withPeriod(SUBMISSIONS + CLIENT_SUBMISSIONS + """
-                SELECT client_code, client_name, region, department_code, COUNT(*) AS submission_count,
+                SELECT client.code AS client_code, client.client_name, department_code,
+                       COUNT(bid_seq) AS submission_count,
                        COALESCE(SUM(design_amt), 0) AS submission_amount, GROUPING(department_code) = 1 AS is_total,
-                       GROUPING(client_code) = 1 AS all_clients
-                """ + CLIENT_FILTERS + """
+                       GROUPING(client.code) = 1 AS all_clients
+                """ + CLIENT_JOIN + """
                 GROUP BY GROUPING SETS (
-                    (client_code, client_name, region, department_code), (client_code, client_name, region),
+                    (client.sort_order, client.code, client.client_name, department_code),
+                    (client.sort_order, client.code, client.client_name),
                     (department_code), ()
                 )
-                HAVING COUNT(*) > 0
-                ORDER BY all_clients DESC, client_name NULLS LAST, client_code NULLS LAST, department_code NULLS LAST
-                """, query.year(), query.year(), 1, 12), query.departmentCodes(), query.regions(), query.orderMethods())
+                HAVING COUNT(bid_seq) > 0 OR (GROUPING(department_code) = 1 AND COUNT(client.code) > 0)
+                ORDER BY all_clients DESC, client.sort_order, client.code, department_code NULLS LAST
+                """, query.year(), query.year(), 1, 12), query.departmentCodes(), query.regions(), query.orderMethods(),
+                query.clientCodes())
                 .query((rs, rowNum) -> new BidNoticeClientSubmissionCount(
-                        rs.getString("client_code"), rs.getString("client_name"), rs.getString("region"),
+                        rs.getString("client_code"), rs.getString("client_name"),
                         rs.getString("department_code"), rs.getLong("submission_count"),
                         rs.getBigDecimal("submission_amount"), rs.getBoolean("is_total"), rs.getBoolean("all_clients")))
                 .list();
@@ -119,8 +134,9 @@ public class JdbcBidNoticeSubmissionRepository implements BidNoticeSubmissionRep
     @Override
     public Page<BidNoticeSubmissionDetail> findDetails(BidNoticeSubmissionDetailQuery query, Pageable pageable) {
         String source = query.client() == null ? SUBMISSIONS : SUBMISSIONS + CLIENT_SUBMISSIONS;
-        String filters = query.client() == null ? DEPARTMENT_FILTER : CLIENT_FILTERS + """
-                AND (:allClients OR client_code IS NOT DISTINCT FROM CAST(:clientCode AS text))
+        String filters = query.client() == null ? DEPARTMENT_FILTER : CLIENT_JOIN + """
+                AND bid_seq IS NOT NULL
+                AND (:allClients OR client.code = :clientCode)
                 AND (:allDepartments OR department_code IS NOT DISTINCT FROM CAST(:departmentCode AS text))
                 """;
         var content = withDetailFilters(source + """
@@ -161,16 +177,18 @@ public class JdbcBidNoticeSubmissionRepository implements BidNoticeSubmissionRep
         var client = query.client();
         return client == null ? statement : withClientFilters(
                 statement.param("clientCode", client.code()).param("allClients", client.allClients()),
-                client.departmentCodes(), client.regions(), client.orderMethods());
+                client.departmentCodes(), client.regions(), client.orderMethods(), client.clientCodes());
     }
 
     private JdbcClient.StatementSpec withClientFilters(
-            JdbcClient.StatementSpec statement, List<String> departments, List<String> regions, List<String> methods
+            JdbcClient.StatementSpec statement, List<String> departments, List<String> regions, List<String> methods,
+            List<String> clientCodes
     ) {
         return statement
                 .param("departmentCodes", new SqlArrayValue("text", departments.toArray()))
                 .param("regions", new SqlArrayValue("text", regions.toArray()))
-                .param("orderMethods", new SqlArrayValue("text", methods.toArray()));
+                .param("orderMethods", new SqlArrayValue("text", methods.toArray()))
+                .param("clientCodes", new SqlArrayValue("text", clientCodes.toArray()));
     }
 
     private JdbcClient.StatementSpec withPeriod(String sql, int firstYear, int lastYear, int fromMonth, int throughMonth) {

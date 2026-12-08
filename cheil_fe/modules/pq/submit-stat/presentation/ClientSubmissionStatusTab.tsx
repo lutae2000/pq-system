@@ -7,6 +7,7 @@ import { useMemo, useState } from "react";
 import { CheckboxSelectInput } from "@/components/common/CheckboxSelectInput";
 import { DateInput } from "@/components/common/DateTimeInput";
 import { EnterpriseDataGrid } from "@/components/common/EnterpriseDataGrid";
+import { useSubmissionStatClientOptions } from "@/modules/code/submit-stat-clients/application/useSubmissionStatClients";
 import { useCommonCodeLevel2Options, useDepartmentOptions } from "@/modules/common/reference/useReferenceOptions";
 import { useClientSubmissionStatus } from "../application/useBidNoticeSubmissionStatus";
 import type { ClientSubmissionFilters } from "../domain/submissionStatus";
@@ -25,16 +26,10 @@ const wonPerMillion = 1_000_000;
 const emptyTotals: SubmissionTotals = { count: 0, amount: 0 };
 const clientOrderMethodCodes = new Set(["FAD", "FAI", "FAL", "FAA", "FAN", "FAK", "FAM", "FAO", "FAP", "FAJ"]);
 
-const regionOptions = [
-  "서울", "부산", "대구", "인천", "광주", "대전", "울산", "세종", "경기",
-  "강원", "충북", "충남", "전북", "전남", "경북", "경남", "제주", "미지정",
-].map((region) => ({ value: region, label: region }));
-
 type ClientSubmissionRow = {
   id: string;
   clientCode: string | null;
   clientName: string;
-  region: string;
   departments: Record<string, SubmissionTotals>;
   total: SubmissionTotals;
 };
@@ -46,17 +41,21 @@ export function ClientSubmissionStatusTab({ enabled, visible }: { enabled: boole
   const [filters, setFilters] = useState<ClientSubmissionFilters>(() => ({
     year: Number(new Intl.DateTimeFormat("en-US", { year: "numeric", timeZone: "Asia/Seoul" }).format(new Date())),
     departmentCodes: [],
-    regions: [],
+    clientCodes: [],
     orderMethods: [],
   }));
   const [yearInput, setYearInput] = useState(String(filters.year));
   const [selectedDepartments, setSelectedDepartments] = useState<string[]>([]);
-  const [selectedRegions, setSelectedRegions] = useState<string[]>([]);
+  const [selectedClientCodes, setSelectedClientCodes] = useState<string[]>([]);
   const [selectedMethods, setSelectedMethods] = useState<string[]>([]);
   const [revision, setRevision] = useState(0);
   const [metric, setMetric] = useState<SubmissionMetric>("count");
   const [detailSelection, setDetailSelection] = useState<SubmissionDetailSelection | null>(null);
   const { options: departments, labelByValue } = useDepartmentOptions({}, { enabled });
+  const { data: statClients, error: statClientError } = useSubmissionStatClientOptions(enabled);
+  const clientOptions = useMemo(() => (statClients ?? [])
+    .filter((client) => client.enabled)
+    .map(({ code, clientName }) => ({ value: code, label: clientName })), [statClients]);
   const { options: orderMethodOptions } = useCommonCodeLevel2Options("FA", { useYn: "Y" }, { enabled }, "level2Code");
   const orderMethods = useMemo(
     () => orderMethodOptions.filter(({ value }) => clientOrderMethodCodes.has(value)),
@@ -69,11 +68,11 @@ export function ClientSubmissionStatusTab({ enabled, visible }: { enabled: boole
     const departmentCodes = new Set<string | null>(filters.departmentCodes);
     for (const item of data ?? []) {
       if (!item.total) departmentCodes.add(item.departmentCode);
-      const id = item.allClients ? departmentTotalRowId : JSON.stringify([item.clientCode, item.region]);
+      const id = item.allClients ? departmentTotalRowId : JSON.stringify(item.clientCode);
       const row = clients.get(id) ?? {
         id, clientCode: item.clientCode,
         clientName: item.allClients ? "부서별 합계" : item.clientName || item.clientCode || "미지정",
-        region: item.region ?? "", departments: {}, total: emptyTotals,
+        departments: {}, total: emptyTotals,
       };
       const totals = { count: item.count, amount: item.amount / wonPerMillion };
       if (item.total) row.total = totals;
@@ -81,17 +80,22 @@ export function ClientSubmissionStatusTab({ enabled, visible }: { enabled: boole
       clients.set(id, row);
     }
 
+    if (clients.size > 0 && departmentCodes.size === 0) {
+      for (const { value } of departments) departmentCodes.add(value);
+    }
     const departmentColumns = Array.from(departmentCodes, (code) => ({
       code, label: code === null ? "미지정" : labelByValue[code] || code,
     })).sort((left, right) => Number(left.code === null) - Number(right.code === null)
       || departmentOrder.compare(left.label, right.label));
+    const clientGroupName = filters.clientCodes.length > 0 ? "선택한 발주처" : "전체 발주처";
     const renderDetailCell = (
       { row, value, hasFocus, colDef }: GridRenderCellParams<ClientSubmissionRow, number>,
       code: string | null,
       allDepartments: boolean,
     ) => {
-      const displayValue = (metric === "amount" ? amountFormat : wholeNumber).format(value ?? 0);
-      if (!(value && value > 0)) return displayValue;
+      if (value == null || value === 0) return "-";
+      const displayValue = (metric === "amount" ? amountFormat : wholeNumber).format(value);
+      if (value < 0) return displayValue;
 
       const label = allDepartments ? "부서 합계" : colDef.headerName ?? colDef.field;
       const allClients = row.id === departmentTotalRowId;
@@ -113,10 +117,10 @@ export function ClientSubmissionStatusTab({ enabled, visible }: { enabled: boole
               filters: {
                 firstYear: filters.year, lastYear: filters.year, fromMonth: 1, throughMonth: 12,
                 departmentCode: code, allDepartments,
-                ...(allClients ? { allClients, regions: filters.regions } : { clientCode: row.clientCode, clientRegion: row.region }),
-                departmentCodes: filters.departmentCodes, orderMethods: filters.orderMethods,
+                ...(allClients ? { allClients } : { clientCode: row.clientCode }),
+                clientCodes: filters.clientCodes, departmentCodes: filters.departmentCodes, orderMethods: filters.orderMethods,
               },
-              clientName: allClients ? "전체 발주처" : row.clientName,
+              clientName: allClients ? clientGroupName : row.clientName,
               departmentName: label,
               columnLabel: colDef.headerName ?? colDef.field,
               displayValue,
@@ -130,7 +134,6 @@ export function ClientSubmissionStatusTab({ enabled, visible }: { enabled: boole
     const numericWidth = metric === "amount" ? 145 : 120;
     const columns: GridColDef<ClientSubmissionRow>[] = [
       { field: "clientName", headerName: "발주처", minWidth: 200, flex: 1, sortComparator: departmentOrder.compare },
-      { field: "region", headerName: "발주지역", width: 100 },
       ...departmentColumns.map<GridColDef<ClientSubmissionRow>>(({ code, label }) => {
         const field = departmentField(code);
         return {
@@ -145,12 +148,8 @@ export function ClientSubmissionStatusTab({ enabled, visible }: { enabled: boole
         renderCell: (params) => renderDetailCell(params, null, true),
       },
     ];
-    const rows = [...clients.values()].sort((left, right) =>
-      Number(right.id === departmentTotalRowId) - Number(left.id === departmentTotalRowId)
-      || departmentOrder.compare(left.clientName, right.clientName),
-    );
     return {
-      rows,
+      rows: [...clients.values()],
       columns: columns.map<GridColDef<ClientSubmissionRow>>((column) => ({
         ...column,
         getSortComparator: (direction) => (left, right, leftCell, rightCell) => {
@@ -162,7 +161,7 @@ export function ClientSubmissionStatusTab({ enabled, visible }: { enabled: boole
         },
       })),
     };
-  }, [data, filters, labelByValue, metric]);
+  }, [data, departments, filters, labelByValue, metric]);
   const searchDisabled = !enabled || !yearInput || isFetching;
 
   if (!visible) return null;
@@ -186,17 +185,18 @@ export function ClientSubmissionStatusTab({ enabled, visible }: { enabled: boole
           onSubmit={(event) => {
             event.preventDefault();
             if (searchDisabled) return;
-            setFilters({ year: Number(yearInput), departmentCodes: selectedDepartments, regions: selectedRegions, orderMethods: selectedMethods });
+            setFilters({ year: Number(yearInput), departmentCodes: selectedDepartments, clientCodes: selectedClientCodes, orderMethods: selectedMethods });
             setRevision((current) => current + 1);
           }}
         >
           <DateInput label="연도" mode="year" min="1900-01-01" required value={yearInput} onChange={setYearInput} />
           <CheckboxSelectInput label="부서" labelPlacement="inside" name="submission-departments" options={departments} value={selectedDepartments} onChange={(_name, values) => setSelectedDepartments(values)} />
-          <CheckboxSelectInput label="발주지역" labelPlacement="inside" name="submission-regions" options={regionOptions} value={selectedRegions} onChange={(_name, values) => setSelectedRegions(values)} />
+          <CheckboxSelectInput label="발주처" labelPlacement="inside" name="submission-clients" options={clientOptions} value={selectedClientCodes} onChange={(_name, values) => setSelectedClientCodes(values)} />
           <CheckboxSelectInput label="발주방식" labelPlacement="inside" name="submission-order-methods" options={orderMethods} value={selectedMethods} onChange={(_name, values) => setSelectedMethods(values)} />
           <Button disabled={searchDisabled} startIcon={<SearchOutlinedIcon />} type="submit" variant="contained" sx={{ justifySelf: { sm: "start" } }}>조회</Button>
         </Box>
       </Paper>
+      {statClientError && <Alert severity="error">{statClientError.message}</Alert>}
       <ToggleButtonGroup
         aria-label="제출 현황 표시 값"
         exclusive

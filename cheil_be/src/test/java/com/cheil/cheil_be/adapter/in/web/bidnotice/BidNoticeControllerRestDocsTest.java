@@ -84,19 +84,18 @@ class BidNoticeControllerRestDocsTest {
     @Test
     void listsClientSubmissionCountsWithMultipleFilters() throws Exception {
         var query = new BidNoticeClientSubmissionQuery(
-                2026, List.of("D01", "D02"), List.of("서울", "경기"), List.of("FAK", "FAL"));
+                2026, List.of("D01", "D02"), null, List.of("FAK", "FAL"), List.of("C01", "C02"));
         when(bidNoticeSubmissionStatusUseCase.findByClient(query))
                 .thenReturn(List.of(new BidNoticeClientSubmissionCount(
-                        "C01", "서울시", "서울", "D02", 4, new BigDecimal("123.45"), false, false),
+                        "C01", "서울시", "D02", 4, new BigDecimal("123.45"), false, false),
                         new BidNoticeClientSubmissionCount(
-                                null, null, null, "D02", 6, new BigDecimal("234.56"), false, true)));
+                                null, null, "D02", 6, new BigDecimal("234.56"), false, true)));
 
         mockMvc.perform(get("/pq/submit-stat/by-client").param("year", "2026")
-                        .param("departmentCodes", "D01", "D02").param("regions", "서울", "경기")
+                        .param("departmentCodes", "D01", "D02").param("clientCodes", "C01", "C02")
                         .param("orderMethods", "FAK", "FAL"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$[0].clientName").value("서울시"))
-                .andExpect(jsonPath("$[0].region").value("서울"))
                 .andExpect(jsonPath("$[0].departmentCode").value("D02"))
                 .andExpect(jsonPath("$[0].count").value(4))
                 .andExpect(jsonPath("$[0].amount").value(123.45))
@@ -109,13 +108,14 @@ class BidNoticeControllerRestDocsTest {
     @Test
     void listsClientTotalDetailsWithTheAppliedDepartmentAndMethodFilters() throws Exception {
         var query = new BidNoticeSubmissionDetailQuery(2026, 2026, 1, 12, null, true,
-                new BidNoticeSubmissionDetailQuery.ClientScope("C01", "서울", List.of("D01", "D02"), List.of("FAK", "FAL")));
+                new BidNoticeSubmissionDetailQuery.ClientScope(
+                        "C01", false, null, List.of("D01", "D02"), List.of("FAK", "FAL"), List.of("C01", "C02")));
         when(bidNoticeSubmissionStatusUseCase.findDetails(query, PageRequest.of(0, 100))).thenReturn(Page.empty());
 
         mockMvc.perform(get("/pq/submit-stat/details")
                         .param("firstYear", "2026").param("lastYear", "2026")
                         .param("fromMonth", "1").param("throughMonth", "12").param("allDepartments", "true")
-                        .param("clientCode", "C01").param("clientRegion", "서울")
+                        .param("clientCode", "C01").param("clientCodes", "C01", "C02")
                         .param("departmentCodes", "D01", "D02").param("orderMethods", "FAK", "FAL")
                         .param("size", "100"))
                 .andExpect(status().isOk())
@@ -124,17 +124,17 @@ class BidNoticeControllerRestDocsTest {
     }
 
     @Test
-    void listsDepartmentTotalDetailsAcrossClientsWithSelectedRegions() throws Exception {
+    void listsDepartmentTotalDetailsAcrossSelectedClients() throws Exception {
         var query = new BidNoticeSubmissionDetailQuery(2026, 2026, 1, 12, "D02", false,
                 new BidNoticeSubmissionDetailQuery.ClientScope(
-                        null, true, List.of("서울", "경기"), List.of("D02"), List.of("FAK")));
+                        null, true, null, List.of("D02"), List.of("FAK"), List.of("C01", "C02")));
         when(bidNoticeSubmissionStatusUseCase.findDetails(query, PageRequest.of(0, 100))).thenReturn(Page.empty());
 
         mockMvc.perform(get("/pq/submit-stat/details")
                         .param("firstYear", "2026").param("lastYear", "2026")
                         .param("fromMonth", "1").param("throughMonth", "12")
                         .param("departmentCode", "D02").param("allClients", "true")
-                        .param("regions", "서울", "경기").param("departmentCodes", "D02")
+                        .param("clientCodes", "C01", "C02").param("departmentCodes", "D02")
                         .param("orderMethods", "FAK").param("size", "100"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.totalElements").value(0));

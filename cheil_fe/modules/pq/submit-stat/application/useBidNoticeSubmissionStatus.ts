@@ -7,7 +7,7 @@ import type { ClientSubmissionFilters, SubmissionDetailFilters, SubmissionStatus
 
 export function useBidNoticeSubmissionStatus(filters: SubmissionStatusFilters, revision: number, enabled: boolean) {
   return useQuery({
-    queryKey: [...bidNoticeQueryKeys.all, "submit-stat", filters, revision],
+    queryKey: [...bidNoticeQueryKeys.submissionStatus, filters, revision],
     queryFn: () => listBidNoticeSubmissionCounts(filters),
     enabled,
   });
@@ -15,7 +15,7 @@ export function useBidNoticeSubmissionStatus(filters: SubmissionStatusFilters, r
 
 export function useClientSubmissionStatus(filters: ClientSubmissionFilters, revision: number, enabled: boolean) {
   return useQuery({
-    queryKey: [...bidNoticeQueryKeys.all, "submit-stat", "by-client", filters, revision],
+    queryKey: [...bidNoticeQueryKeys.submissionStatus, "by-client", filters, revision],
     queryFn: () => listClientSubmissionCounts(filters),
     enabled,
   });
@@ -37,7 +37,7 @@ export async function loadBidNoticeSubmissionDetailsForExport(filters: Submissio
 
 export function useBidNoticeSubmissionDetails(filters: SubmissionDetailFilters, page: number, size: number, enabled: boolean) {
   return useQuery({
-    queryKey: [...bidNoticeQueryKeys.all, "submit-stat", "details", filters, page, size],
+    queryKey: [...bidNoticeQueryKeys.submissionStatus, "details", filters, page, size],
     queryFn: () => listBidNoticeSubmissionDetails(filters, page, size),
     enabled,
     placeholderData: keepPreviousData,

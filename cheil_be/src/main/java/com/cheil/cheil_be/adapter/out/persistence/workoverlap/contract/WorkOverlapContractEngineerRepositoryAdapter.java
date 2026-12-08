@@ -1,5 +1,7 @@
 package com.cheil.cheil_be.adapter.out.persistence.workoverlap.contract;
 
+import com.cheil.cheil_be.application.common.exception.ApplicationErrorType;
+import com.cheil.cheil_be.application.common.exception.ApplicationException;
 import com.cheil.cheil_be.application.workoverlap.contract.model.WorkOverlapContractEngineer;
 import com.cheil.cheil_be.application.workoverlap.contract.model.WorkOverlapContractEngineerCandidate;
 import com.cheil.cheil_be.application.workoverlap.contract.model.WorkOverlapContractEngineerHistory;
@@ -8,6 +10,7 @@ import com.cheil.cheil_be.application.workoverlap.contract.model.WorkOverlapCont
 import com.cheil.cheil_be.application.workoverlap.contract.model.WorkOverlapContractEngineerSaveCommand;
 import com.cheil.cheil_be.application.workoverlap.contract.port.out.WorkOverlapContractEngineerRepository;
 import lombok.RequiredArgsConstructor;
+import org.springframework.dao.DuplicateKeyException;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Repository;
 
@@ -144,7 +147,7 @@ public class WorkOverlapContractEngineerRepositoryAdapter
 
     @Override
     public void create(WorkOverlapContractEngineerSaveCommand command) {
-        jdbcClient.sql("""
+        writeAssignment(jdbcClient.sql("""
                         INSERT INTO work_overlap_contract_engineers (
                             contract_no,
                             engr_id,
@@ -179,12 +182,12 @@ public class WorkOverlapContractEngineerRepositoryAdapter
                 .param("pqTargetYn", command.pqTargetYn())
                 .param("remark", command.remark())
                 .param("actor", command.actor())
-                .update();
+        );
     }
 
     @Override
     public boolean update(WorkOverlapContractEngineerSaveCommand command) {
-        int updated = jdbcClient.sql("""
+        return writeAssignment(jdbcClient.sql("""
                         UPDATE work_overlap_contract_engineers
                         SET engr_id = :engineerId,
                             field = :field,
@@ -208,8 +211,17 @@ public class WorkOverlapContractEngineerRepositoryAdapter
                 .param("pqTargetYn", command.pqTargetYn())
                 .param("remark", command.remark())
                 .param("actor", command.actor())
-                .update();
-        return updated == 1;
+        ) == 1;
+    }
+
+    private int writeAssignment(JdbcClient.StatementSpec statement) {
+        try {
+            return statement.update();
+        } catch (DuplicateKeyException exception) {
+            throw new ApplicationException(
+                    ApplicationErrorType.CONFLICT, "해당 계약에 이미 등록된 참여기술인입니다.", exception
+            );
+        }
     }
 
     @Override

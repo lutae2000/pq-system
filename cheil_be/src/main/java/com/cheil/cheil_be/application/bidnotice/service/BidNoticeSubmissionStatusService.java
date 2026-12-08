@@ -50,15 +50,12 @@ public class BidNoticeSubmissionStatusService implements BidNoticeSubmissionStat
         if (query.client() != null) {
             var client = query.client();
             var regions = filterValues(client.regions(), "regions");
-            if (!client.allClients() && regions.size() != 1) {
-                throw ApplicationException.badRequest("발주처 상세의 발주지역을 지정해 주세요.");
-            }
             query = new BidNoticeSubmissionDetailQuery(query.firstYear(), query.lastYear(), query.fromMonth(),
                     query.throughMonth(), query.departmentCode(), query.allDepartments(),
                     new BidNoticeSubmissionDetailQuery.ClientScope(
                             optionalText(client.code(), 300, "clientCode"), client.allClients(), regions,
                             filterValues(client.departmentCodes(), "departmentCodes"),
-                            clientOrderMethods(client.orderMethods())));
+                            clientOrderMethods(client.orderMethods()), filterValues(client.clientCodes(), "clientCodes")));
         }
         return repository.findDetails(query, pageable);
     }
@@ -69,7 +66,8 @@ public class BidNoticeSubmissionStatusService implements BidNoticeSubmissionStat
         integerRange(query.year(), MIN_BASE_YEAR, MAX_YEAR, "year");
         return repository.countByClient(new BidNoticeClientSubmissionQuery(
                 query.year(), filterValues(query.departmentCodes(), "departmentCodes"),
-                filterValues(query.regions(), "regions"), clientOrderMethods(query.orderMethods())));
+                filterValues(query.regions(), "regions"), clientOrderMethods(query.orderMethods()),
+                filterValues(query.clientCodes(), "clientCodes")));
     }
 
     private static List<String> clientOrderMethods(List<String> values) {

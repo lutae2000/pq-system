@@ -38,18 +38,19 @@ public class BidNoticeSubmissionStatusController {
             @RequestParam int year,
             @RequestParam(required = false) List<String> departmentCodes,
             @RequestParam(required = false) List<String> regions,
-            @RequestParam(required = false) List<String> orderMethods
+            @RequestParam(required = false) List<String> orderMethods,
+            @RequestParam(required = false) List<String> clientCodes
     ) {
-        var query = new BidNoticeClientSubmissionQuery(year, departmentCodes, regions, orderMethods);
+        var query = new BidNoticeClientSubmissionQuery(year, departmentCodes, regions, orderMethods, clientCodes);
         return useCase.findByClient(query).stream()
                 .map(row -> new ClientSubmissionCountResponse(
-                        row.clientCode(), row.clientName(), row.region(), row.departmentCode(),
+                        row.clientCode(), row.clientName(), row.departmentCode(),
                         row.count(), row.amount(), row.total(), row.allClients()))
                 .toList();
     }
 
     public record ClientSubmissionCountResponse(
-            String clientCode, String clientName, String region, String departmentCode, long count, BigDecimal amount,
+            String clientCode, String clientName, String departmentCode, long count, BigDecimal amount,
             boolean total, boolean allClients
     ) {}
 
@@ -67,12 +68,14 @@ public class BidNoticeSubmissionStatusController {
             @RequestParam(required = false) List<String> regions,
             @RequestParam(required = false) List<String> departmentCodes,
             @RequestParam(required = false) List<String> orderMethods,
+            @RequestParam(required = false) List<String> clientCodes,
             Pageable pageable
     ) {
-        var client = allClients
-                ? new BidNoticeSubmissionDetailQuery.ClientScope(null, true, regions, departmentCodes, orderMethods)
-                : clientRegion == null ? null
-                        : new BidNoticeSubmissionDetailQuery.ClientScope(clientCode, clientRegion, departmentCodes, orderMethods);
+        var client = allClients || clientCode != null || clientRegion != null
+                ? new BidNoticeSubmissionDetailQuery.ClientScope(allClients ? null : clientCode, allClients,
+                        !allClients && clientRegion != null ? List.of(clientRegion) : regions,
+                        departmentCodes, orderMethods, clientCodes)
+                : null;
         var query = new BidNoticeSubmissionDetailQuery(
                 firstYear, lastYear, fromMonth, throughMonth, departmentCode, allDepartments, client);
         return PageResponse.from(useCase.findDetails(query, PageRequests.of(pageable)), detail -> new SubmissionDetailResponse(

@@ -29,11 +29,12 @@ class BidNoticeSubmissionStatusServiceTest {
 
     @Test
     void normalizesMultipleFiltersForClientSubmissionCounts() {
-        var input = new BidNoticeClientSubmissionQuery(2026, List.of(" D01 ", "D01", "D02"), List.of("서울", " "), null);
+        var input = new BidNoticeClientSubmissionQuery(
+                2026, List.of(" D01 ", "D01", "D02"), List.of("서울", " "), null, List.of(" C01 ", "C01", " "));
         var normalized = new BidNoticeClientSubmissionQuery(
-                2026, List.of("D01", "D02"), List.of("서울"), EXPECTED_DEFAULT_METHODS);
+                2026, List.of("D01", "D02"), List.of("서울"), EXPECTED_DEFAULT_METHODS, List.of("C01"));
         var counts = List.of(new BidNoticeClientSubmissionCount(
-                "C01", "한국도로공사", "서울", "D01", 3, new BigDecimal("123.45"), false, false));
+                "C01", "한국도로공사", "D01", 3, new BigDecimal("123.45"), false, false));
         when(repository.countByClient(normalized)).thenReturn(counts);
 
         assertThat(service.findByClient(input)).isEqualTo(counts);
@@ -42,9 +43,10 @@ class BidNoticeSubmissionStatusServiceTest {
     @Test
     void usesTheSameDefaultMethodsForClientDetails() {
         var request = new BidNoticeSubmissionDetailQuery(2026, 2026, 1, 12, null, true,
-                new BidNoticeSubmissionDetailQuery.ClientScope("C01", "서울", List.of(), List.of()));
+                new BidNoticeSubmissionDetailQuery.ClientScope("C01", false, List.of(), List.of(), List.of(), null));
         var normalized = new BidNoticeSubmissionDetailQuery(2026, 2026, 1, 12, null, true,
-                new BidNoticeSubmissionDetailQuery.ClientScope("C01", "서울", List.of(), EXPECTED_DEFAULT_METHODS));
+                new BidNoticeSubmissionDetailQuery.ClientScope(
+                        "C01", false, List.of(), List.of(), EXPECTED_DEFAULT_METHODS, List.of()));
         var page = PageRequest.of(0, 25);
         when(repository.findDetails(normalized, page)).thenReturn(Page.empty(page));
 
@@ -53,7 +55,7 @@ class BidNoticeSubmissionStatusServiceTest {
 
     @Test
     void rejectsUnsupportedClientOrderMethodsBeforeQuerying() {
-        var input = new BidNoticeClientSubmissionQuery(2026, List.of(), List.of(), List.of("FAD", "FAB"));
+        var input = new BidNoticeClientSubmissionQuery(2026, List.of(), List.of(), List.of("FAD", "FAB"), List.of());
         assertThatThrownBy(() -> service.findByClient(input)).isInstanceOf(ApplicationException.class);
         verifyNoInteractions(repository);
     }

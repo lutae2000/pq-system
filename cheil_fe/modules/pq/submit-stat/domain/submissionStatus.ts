@@ -1,14 +1,13 @@
 export type ClientSubmissionFilters = {
   year: number;
   departmentCodes: string[];
-  regions: string[];
+  clientCodes: string[];
   orderMethods: string[];
 };
 
 export type ClientSubmissionCount = {
   clientCode: string | null;
   clientName: string | null;
-  region: string | null;
   departmentCode: string | null;
   count: number;
   amount: number;
@@ -29,9 +28,8 @@ export type SubmissionDetailFilters = {
   departmentCode: string | null;
   allDepartments: boolean;
   clientCode?: string | null;
-  clientRegion?: string;
   allClients?: boolean;
-  regions?: string[];
+  clientCodes?: string[];
   departmentCodes?: string[];
   orderMethods?: string[];
 };

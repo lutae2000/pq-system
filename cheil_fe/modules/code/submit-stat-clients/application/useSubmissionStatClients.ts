@@ -1,4 +1,5 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { bidNoticeQueryKeys } from "@/modules/pq/bid-notice/application/queryKeys";
 import { listSubmissionStatClientOptions, listSubmissionStatClients, saveSubmissionStatClient, type SubmissionStatClientSearchParams } from "../api";
 import type { SubmissionStatClient } from "../domain/models";
 import { toClient, toClientOption, toClientRequest } from "./mapper";
@@ -33,7 +34,10 @@ export function useSubmissionStatClients(params: SubmissionStatClientSearchParam
       return toClient(request);
     },
     onSuccess: async () => {
-      await queryClient.invalidateQueries({ queryKey: submissionStatClientKeys.all });
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: submissionStatClientKeys.all }),
+        queryClient.invalidateQueries({ queryKey: bidNoticeQueryKeys.submissionStatus }),
+      ]);
       options.showSuccess("발주처를 저장했습니다.");
     },
     onError: (error) => options.showError(error.message),
