@@ -1279,6 +1279,8 @@ public class HwpxDocumentGenerationService {
                     ? formatContractPeriods(name, contractPeriods, review)
                     : "row.participationPeriods".equals(path)
                         ? formatParticipationPeriods(name, participationPeriods, review)
+                        : "row.participationRatio".equals(path)
+                            ? HwpxFieldFormatter.formatParticipationRatio(review, contractPeriods, participationPeriods)
                         : "row.jobRatio".equals(path)
                             ? formatJobRatio(jobRatio)
                             : resolve(path, profile, null, bidNotice, review, null, null, name);

@@ -15,6 +15,23 @@ class HwpxFieldFormatterTest {
     private final EngineerProjectHistoryReviewResponse review = review();
 
     @Test
+    void formatsCareerParticipationRatioLikeTheReviewGrid() {
+        assertEquals("0.50", HwpxFieldFormatter.formatParticipationRatio(
+                review,
+                List.of(new HwpxFieldFormatter.ContractPeriod("20260101", "20260111")),
+                List.of(new HwpxFieldFormatter.ContractPeriod("20260101", "20260106"))));
+        assertEquals("0.75", HwpxFieldFormatter.formatParticipationRatio(
+                review,
+                List.of(),
+                List.of(new HwpxFieldFormatter.ContractPeriod("20260101", "20260131"),
+                        new HwpxFieldFormatter.ContractPeriod("20260116", "20260215"))));
+        assertEquals("", HwpxFieldFormatter.formatParticipationRatio(
+                review,
+                List.of(new HwpxFieldFormatter.ContractPeriod("", "")),
+                List.of(new HwpxFieldFormatter.ContractPeriod("20260101", "20260106"))));
+    }
+
+    @Test
     void formatsDatesUsingTheTemplateFieldName() {
         assertEquals("2026-01-01", HwpxFieldFormatter.format("용역시작일(yyyy-mm-dd)", review));
         assertEquals("26.03.02", HwpxFieldFormatter.format("용역종료일(yy.mm.dd)", review));

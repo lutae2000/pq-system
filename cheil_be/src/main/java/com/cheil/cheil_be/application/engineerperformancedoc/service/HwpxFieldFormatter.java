@@ -10,6 +10,8 @@ import java.time.temporal.ChronoUnit;
 import java.util.Locale;
 import java.util.Set;
 import java.util.List;
+import java.util.ArrayList;
+import java.util.Comparator;
 
 import org.springframework.util.StringUtils;
 
@@ -19,6 +21,7 @@ import com.cheil.cheil_be.application.engineer.EngineerDtos;
 final class HwpxFieldFormatter {
 
     record ContractPeriod(String fromDate, String toDate) {}
+    private record DateRange(LocalDate start, LocalDate end) {}
 
     private static final Set<String> PLAIN_PERIOD_FIELD_NAMES = Set.of(
             "근무일(일)",
@@ -38,6 +41,52 @@ final class HwpxFieldFormatter {
     private static final BigDecimal HUNDRED_MILLION = BigDecimal.valueOf(100_000_000L);
 
     private HwpxFieldFormatter() {
+    }
+
+    static String formatParticipationRatio(
+            EngineerProjectHistoryReviewResponse review,
+            List<ContractPeriod> contractPeriods,
+            List<ContractPeriod> participationPeriods) {
+        if (review == null) return "";
+
+        boolean hasContractPeriods = contractPeriods != null && !contractPeriods.isEmpty();
+        List<DateRange> contracts = validRanges(hasContractPeriods
+                ? contractPeriods : List.of(new ContractPeriod(review.contractFromDate(), review.contractToDate())));
+        if (contracts.isEmpty() || hasContractPeriods && contracts.size() != contractPeriods.size()) return "";
+        long contractDays = contracts.stream().mapToLong(range -> ChronoUnit.DAYS.between(range.start(), range.end())).sum();
+        if (contractDays <= 0) return "";
+
+        List<ContractPeriod> sourcePeriods = participationPeriods != null && !participationPeriods.isEmpty()
+                ? participationPeriods : List.of(new ContractPeriod(review.startDate(), review.endDate()));
+        List<DateRange> participation = validRanges(sourcePeriods);
+        if (participation.isEmpty()) return "";
+
+        long participationDays;
+        if (hasContractPeriods) {
+            participationDays = participation.stream().mapToLong(range -> ChronoUnit.DAYS.between(range.start(), range.end())).sum();
+        } else {
+            participation.sort(Comparator.comparing(DateRange::start));
+            LocalDate coveredUntil = participation.getFirst().start();
+            participationDays = 0;
+            for (DateRange range : participation) {
+                participationDays += Math.max(0, ChronoUnit.DAYS.between(
+                        range.start().isAfter(coveredUntil) ? range.start() : coveredUntil, range.end()));
+                if (range.end().isAfter(coveredUntil)) coveredUntil = range.end();
+            }
+        }
+        return BigDecimal.valueOf(participationDays)
+                .divide(BigDecimal.valueOf(contractDays), 2, RoundingMode.DOWN)
+                .toPlainString();
+    }
+
+    private static List<DateRange> validRanges(List<ContractPeriod> periods) {
+        List<DateRange> ranges = new ArrayList<>();
+        for (ContractPeriod period : periods) {
+            LocalDate start = parseDate(period.fromDate());
+            LocalDate end = parseDate(period.toDate());
+            if (start != null && end != null && !end.isBefore(start)) ranges.add(new DateRange(start, end));
+        }
+        return ranges;
     }
 
     static String format(String fieldName, EngineerProjectHistoryReviewResponse review) {
