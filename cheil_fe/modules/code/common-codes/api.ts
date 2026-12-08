@@ -40,6 +40,7 @@ export type CommonCodeBatchRequest = {
   level1Code?: string;
   level2Code?: string;
   useYn?: boolean;
+  bypassCache?: boolean;
 };
 
 export type CommonCodeBatchResponse = {

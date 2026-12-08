@@ -28,9 +28,9 @@ type Mapping = HwpxTemplateFieldResponse & { path: string };
 type CommonCodeGridRow = { codeDetailName: string; id: number; path: string };
 
 const ENGINEER_HWPX_REFERENCE_GROUPS = [
-  { key: "basicFields", codeLevel: 3 as const, level1Code: "PQ", level2Code: "HG", useYn: true, sort: "level3Code" as const },
-  { key: "careerFields", codeLevel: 3 as const, level1Code: "PQ", level2Code: "HH", useYn: true, sort: "level3Code" as const },
-  { key: "historyFields", codeLevel: 3 as const, level1Code: "PQ", level2Code: "HI", useYn: true, sort: "level3Code" as const },
+  { key: "basicFields", codeLevel: 3 as const, level1Code: "PQ", level2Code: "HG", useYn: true, bypassCache: true, sort: "level3Code" as const },
+  { key: "careerFields", codeLevel: 3 as const, level1Code: "PQ", level2Code: "HH", useYn: true, bypassCache: true, sort: "level3Code" as const },
+  { key: "historyFields", codeLevel: 3 as const, level1Code: "PQ", level2Code: "HI", useYn: true, bypassCache: true, sort: "level3Code" as const },
 ];
 const EMPTY_COMMON_CODE_ITEMS: CommonCodeRecord[] = [];
 
@@ -113,7 +113,6 @@ function CommonCodeGridCard({ autoCopyOnCellClick, loading, order, rows, title }
           columns={commonCodeGridColumns}
           disableColumnMenu
           disableRowSelectionOnClick
-          hideFooter
           initialState={{ pagination: { paginationModel: { page: 0, pageSize: 100 } } }}
           loading={loading}
           pageSizeOptions={[100]}
@@ -154,7 +153,7 @@ function HwpxTemplateGenerationPanelContent({ bidNotice, profiles, relatedProjec
   const [certificateGenerating, setCertificateGenerating] = useState(false);
   const [autoCopyOnCellClick, setAutoCopyOnCellClick] = useState(false);
   const [showMappings, setShowMappings] = useState(false);
-  const fieldGroupsQuery = useCommonCodeGroupOptions(ENGINEER_HWPX_REFERENCE_GROUPS, { enabled: open });
+  const fieldGroupsQuery = useCommonCodeGroupOptions(ENGINEER_HWPX_REFERENCE_GROUPS, { enabled: open, refetchOnMount: "always" });
   const basicFieldsQuery = {
     isLoading: fieldGroupsQuery.isLoading,
     items: fieldGroupsQuery.groups.basicFields?.items ?? EMPTY_COMMON_CODE_ITEMS,

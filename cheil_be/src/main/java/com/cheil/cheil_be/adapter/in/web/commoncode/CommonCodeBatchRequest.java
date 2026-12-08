@@ -7,7 +7,8 @@ public record CommonCodeBatchRequest(
         Integer codeLevel,
         String level1Code,
         String level2Code,
-        Boolean useYn
+        Boolean useYn,
+        Boolean bypassCache
 ) {
     public CommonCodeSearchCondition toCondition() {
         return new CommonCodeSearchCondition(
@@ -20,7 +21,7 @@ public record CommonCodeBatchRequest(
                 null,
                 null,
                 null,
-                false
+                Boolean.TRUE.equals(bypassCache)
         );
     }
 }

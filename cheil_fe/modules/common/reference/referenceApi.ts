@@ -122,6 +122,7 @@ export async function getCommonCodeGroupReferences(
     level1Code: request.level1Code,
     level2Code: request.level2Code,
     useYn: request.useYn,
+    bypassCache: request.bypassCache,
   })));
   const requestByKey = new Map(requests.map((request) => [request.key, request]));
 
