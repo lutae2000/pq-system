@@ -9,6 +9,8 @@ public interface NoticeRepository {
 
     List<Notice> findAll();
 
+    List<Notice> findSystemNotices();
+
     Optional<Notice> findById(String noticeId);
 
     boolean existsById(String noticeId);
