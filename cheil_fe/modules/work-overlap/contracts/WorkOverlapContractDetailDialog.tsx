@@ -664,8 +664,9 @@ export function WorkOverlapContractDetailDialog({
     });
     return [...rowMap.values()];
   }, [engineersQuery.data, newRows]);
-  const sequenceInputEnabled = sequenceInputOverride ??
-    (engineersQuery.data ?? []).some((row) => row.sequenceNo != null && row.sequenceNo > 0);
+  const hasSavedSequence = engineersQuery.data?.some((row) => row.sequenceNo != null && row.sequenceNo > 0) ?? false;
+  const sequenceInputEnabled = sequenceInputOverride ?? hasSavedSequence;
+  const loadingInitialEngineers = engineersQuery.isFetching && !engineersQuery.isFetchedAfterMount;
   const historyRows = useMemo(
     () => historiesQuery.data ?? [],
     [historiesQuery.data],
@@ -1762,7 +1763,13 @@ export function WorkOverlapContractDetailDialog({
                       sx={{ alignItems: "center", minWidth: 0, overflowX: "auto", "& .MuiButton-root": { flexShrink: 0, whiteSpace: "nowrap" } }}
                     >
                       <FormControlLabel
-                        control={<Checkbox checked={sequenceInputEnabled} onChange={(_event, checked) => setSequenceInputOverride(checked)} size="small" sx={{ p: 0.5 }} />}
+                        control={<Checkbox
+                          checked={sequenceInputEnabled}
+                          disabled={loadingInitialEngineers}
+                          onChange={(_event, checked) => setSequenceInputOverride(checked)}
+                          size="small"
+                          sx={{ p: 0.5 }}
+                        />}
                         label="차수 입력"
                         sx={{ m: 0, whiteSpace: "nowrap" }}
                       />
@@ -1829,7 +1836,9 @@ export function WorkOverlapContractDetailDialog({
                   }
                 >
                   <Stack spacing={1.5} sx={{ minWidth: 0 }}>
-
+                    {engineersQuery.isError && !engineersQuery.data && (
+                      <Alert severity="error">참여 기술인을 불러오지 못했습니다.</Alert>
+                    )}
                     <Box
                       sx={{
                         border: "1px solid",

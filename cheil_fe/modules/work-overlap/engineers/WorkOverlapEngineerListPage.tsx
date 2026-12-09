@@ -100,6 +100,7 @@ const STATUS_OPTIONS: Array<{ label: string; value: "" | EmploymentStatus }> = [
 ];
 
 type WorkOverlapEngineerRow = {
+  birthDate: string;
   departmentName: string;
   engineerId: string;
   grade: string;
@@ -160,6 +161,7 @@ const getTaskPeriodDays = (value: string, unit: EngineerListFilters["taskPeriodU
 };
 
 const mapEngineerProfileToRow = (profile: EngineerProfile): WorkOverlapEngineerRow => ({
+  birthDate: formatDateText(profile.detail.birthDate),
   departmentName: profile.summary.department,
   engineerId: profile.summary.id,
   grade: profile.summary.position,
@@ -187,6 +189,13 @@ const buildEngineerColumns = (
         {row.name}
       </Typography>
     ),
+  },
+  {
+    field: "birthDate",
+    headerName: "생년월일",
+    width: 105,
+    align: "center",
+    headerAlign: "center",
   },
   {
     field: "jobField",

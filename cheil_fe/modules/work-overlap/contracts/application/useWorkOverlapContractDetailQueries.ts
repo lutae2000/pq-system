@@ -30,6 +30,7 @@ export function useWorkOverlapContractDetailQueries({
     queryKey: workOverlapContractQueryKeys.engineers(contractNo),
     queryFn: () => listWorkOverlapContractEngineers(contractNo),
     enabled: enabled && canRead && Boolean(contractNo),
+    refetchOnMount: "always",
   });
   const contractQuery = useQuery({
     queryKey: workOverlapContractQueryKeys.detail(contractNo),

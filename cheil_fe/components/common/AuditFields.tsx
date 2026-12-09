@@ -6,6 +6,8 @@ import PersonOutlineOutlinedIcon from "@mui/icons-material/PersonOutlineOutlined
 import { Box, Card, CardContent, Divider, Typography } from "@mui/material";
 import type { ReactNode } from "react";
 
+import { useUserOptions } from "@/modules/common/reference/useReferenceOptions";
+
 export type AuditFieldsProps = {
   createdAt?: string | null;
   createdBy?: string | null;
@@ -14,6 +16,13 @@ export type AuditFieldsProps = {
 };
 
 const formatText = (value: string | null | undefined) => (value && value.trim() ? value : "-");
+
+function useAuditActorName(actor: string | null | undefined) {
+  const employeeNo = actor?.trim() ?? "";
+  const { items } = useUserOptions({ keyword: employeeNo, useYn: "All" }, { enabled: Boolean(employeeNo) });
+  const user = items.find((item) => item.employeeNo === employeeNo);
+  return user?.userName?.trim() || employeeNo;
+}
 
 const formatDateTime = (value: string | null | undefined) => {
   const text = formatText(value);
@@ -112,6 +121,9 @@ function AuditFieldCard({
 }
 
 export function AuditFields({ createdAt, createdBy, updatedAt, updatedBy }: AuditFieldsProps) {
+  const createdByName = useAuditActorName(createdBy);
+  const updatedByName = useAuditActorName(updatedBy);
+
   return (
     <Card variant="outlined" sx={{ borderRadius: 1.25, mt: 1.5 }}>
       <CardContent sx={{ p: 1.5, "&:last-child": { pb: 1.5 } }}>
@@ -132,9 +144,9 @@ export function AuditFields({ createdAt, createdBy, updatedAt, updatedBy }: Audi
             },
           }}
         >
-          <AuditFieldCard icon={<PersonOutlineOutlinedIcon />} label="등록자" value={createdBy} />
+          <AuditFieldCard icon={<PersonOutlineOutlinedIcon />} label="등록자" value={createdByName} />
           <AuditFieldCard icon={<AccessTimeOutlinedIcon />} label="등록일시" value={createdAt} variant="datetime" />
-          <AuditFieldCard icon={<EditOutlinedIcon />} label="수정자" value={updatedBy} />
+          <AuditFieldCard icon={<EditOutlinedIcon />} label="수정자" value={updatedByName} />
           <AuditFieldCard icon={<AccessTimeOutlinedIcon />} label="수정일시" value={updatedAt} variant="datetime" />
         </Box>
       </CardContent>
