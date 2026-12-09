@@ -354,32 +354,36 @@ export function PqProjectHistoryConditionsDialog({
     ).rows.map(({ condition }) => condition));
   };
 
-  const addCheckedConstructionConditions = () => {
-    const conditions = checkedConstructionRows.map<RelatedProjectHistoryCondition>((row) => ({
-      conditionType: "constructionKind",
-      id: createConditionId(),
-      label: [
-        optionLabel(row.level1Code, row.level1Name),
-        optionLabel(row.level2Code, row.level2Name),
-        optionLabel(row.level3Code, row.level3Name),
-      ].join(" / "),
-      level1Code: row.level1Code,
-      level2Code: row.level2Code,
-      level3Code: row.level3Code,
-      logicalOperator: "AND",
-      operator: "=",
-      value: row.level3Code,
-      valueType: "code",
-    }));
-
+  const addConstructionConditions = (rows: ConstructionKindRow[], groupWithOr: boolean) => {
     commitDraft((current) => {
       const existingPaths = new Set(current
         .filter((condition) => condition.conditionType === "constructionKind")
         .map((condition) => constructionTypePathKey(condition.level1Code, condition.level2Code, condition.level3Code)));
-      return [...current, ...conditions.filter((condition) =>
-        !existingPaths.has(constructionTypePathKey(condition.level1Code, condition.level2Code, condition.level3Code)),
-      )];
+      const newRows = rows.filter((row) => !existingPaths.has(row.id));
+      const groupStart = current.length;
+      const newConditions = newRows.map<RelatedProjectHistoryCondition>((row, index) => ({
+        conditionType: "constructionKind",
+        id: createConditionId(),
+        label: [
+          optionLabel(row.level1Code, row.level1Name),
+          optionLabel(row.level2Code, row.level2Name),
+          optionLabel(row.level3Code, row.level3Name),
+        ].join(" / "),
+        level1Code: row.level1Code,
+        level2Code: row.level2Code,
+        level3Code: row.level3Code,
+        logicalOperator: groupWithOr && index > 0 ? "OR" : "AND",
+        ...(groupWithOr && index > 0 ? { orGroupStart: groupStart } : {}),
+        operator: "=",
+        value: row.level3Code,
+        valueType: "code",
+      }));
+      return [...current, ...newConditions];
     });
+  };
+
+  const addCheckedConstructionConditions = () => {
+    addConstructionConditions(checkedConstructionRows, true);
     setConstructionSelection({ type: "include", ids: new Set() });
   };
 
@@ -529,6 +533,9 @@ export function PqProjectHistoryConditionsDialog({
                     hideFooterSelectedRowCount
                     keepNonExistentRowsSelected
                     loading={constructionTypesQuery.isLoading || constructionTypesQuery.isFetching}
+                    onRowDoubleClick={(params: GridRowParams<ConstructionKindRow>) => {
+                      if (!disabled && !applyLoading) addConstructionConditions([params.row], false);
+                    }}
                     onRowSelectionModelChange={setConstructionSelection}
                     pageSizeOptions={[20, 40, 100]}
                     rowSelectionModel={constructionSelection}
