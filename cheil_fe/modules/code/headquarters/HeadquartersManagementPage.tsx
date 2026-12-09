@@ -223,6 +223,8 @@ export function HeadquartersManagementPage() {
       headerName: "삭제",
       width: 80,
       sortable: false,
+      align: "center",
+      headerAlign: "center",
       renderCell: (params) => (
         <Tooltip title={canDelete ? "삭제" : "삭제 권한 없음"}>
           <IconButton
@@ -341,28 +343,26 @@ export function HeadquartersManagementPage() {
                   onChange={(event) => setAttachmentSearch(event.target.value)}
                   sx={{ ...fieldSx, mb: 1.5, alignSelf: "flex-start" }}
                 />
-                <Box sx={{ flex: 1, minHeight: 440 }}>
-                  <EnterpriseDataGrid
-                    columns={attachmentColumns}
-                    getRowId={(row) => row.attachmentId}
-                    getRowClassName={({ row }) =>
-                      row.attachmentType === "FINANCIAL" && row.validUntil && row.validUntil < todayLocalDate()
-                        ? "expired-attachment"
-                        : ""
-                    }
-                    hideFooterSelectedRowCount
-                    loading={companyQuery.isLoading}
-                    readOnly
-                    rows={attachments}
-                    showPageNumbers
-                    wrapperMinHeight="100%"
-                    sx={{
-                      border: 0,
-                      "& .expired-attachment": { bgcolor: "error.light", color: "error.contrastText" },
-                      "& .expired-attachment:hover, & .expired-attachment.Mui-selected": { bgcolor: "error.main" },
-                    }}
-                  />
-                </Box>
+                <EnterpriseDataGrid
+                  columns={attachmentColumns}
+                  getRowId={(row) => row.attachmentId}
+                  getRowClassName={({ row }) =>
+                    row.attachmentType === "FINANCIAL" && row.validUntil && row.validUntil < todayLocalDate()
+                      ? "expired-attachment"
+                      : ""
+                  }
+                  hideFooterSelectedRowCount
+                  loading={companyQuery.isLoading}
+                  readOnly
+                  rows={attachments}
+                  showPageNumbers
+                  wrapperMinHeight="clamp(440px, calc(100dvh - 340px), 560px)"
+                  sx={{
+                    border: 0,
+                    "& .expired-attachment": { bgcolor: "error.light", color: "error.contrastText" },
+                    "& .expired-attachment:hover, & .expired-attachment.Mui-selected": { bgcolor: "error.main" },
+                  }}
+                />
               </CardContent>
             </Card>
           </Box>

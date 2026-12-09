@@ -4,24 +4,28 @@ import CloseRoundedIcon from "@mui/icons-material/CloseRounded";
 import DeleteOutlineRoundedIcon from "@mui/icons-material/DeleteOutlineRounded";
 import InfoOutlinedIcon from "@mui/icons-material/InfoOutlined";
 import NotificationsActiveRoundedIcon from "@mui/icons-material/NotificationsActiveRounded";
-import { Box, Dialog, DialogContent, IconButton, Stack, Tooltip, Typography } from "@mui/material";
+import { Box, Button, Dialog, DialogActions, DialogContent, DialogContentText, DialogTitle, IconButton, Stack, Tooltip, Typography } from "@mui/material";
+import { useState } from "react";
 
 import type { NoticeRecord } from "./notice.types";
 
 type NotificationCenterDialogProps = {
   notices: NoticeRecord[];
   onClose: () => void;
+  onMarkAllRead: () => void;
   onNoticeDismiss: (notice: NoticeRecord) => void;
   onNoticeClick: (notice: NoticeRecord) => void;
   open: boolean;
   readNoticeIds: ReadonlySet<string>;
   retentionDays: number;
   hiddenNoticeIds: ReadonlySet<string>;
+  unreadCount: number;
 };
 
 const formatDateTime = (value: string) => value.replace("T", " ").slice(0, 16);
 
-export function NotificationCenterDialog({ notices, onClose, onNoticeClick, onNoticeDismiss, open, readNoticeIds, retentionDays, hiddenNoticeIds }: NotificationCenterDialogProps) {
+export function NotificationCenterDialog({ notices, onClose, onMarkAllRead, onNoticeClick, onNoticeDismiss, open, readNoticeIds, retentionDays, hiddenNoticeIds, unreadCount }: NotificationCenterDialogProps) {
+  const [confirmAllRead, setConfirmAllRead] = useState(false);
   const sortedNotices = notices
     .filter((notice) => !hiddenNoticeIds.has(notice.id))
     .sort((left, right) => right.publishAt.localeCompare(left.publishAt));
@@ -50,9 +54,20 @@ export function NotificationCenterDialog({ notices, onClose, onNoticeClick, onNo
             </Box>
           </Tooltip>
         </Stack>
-        <IconButton aria-label="알림사항 닫기" onClick={onClose} size="small" sx={{ color: "inherit" }}>
-          <CloseRoundedIcon />
-        </IconButton>
+        <Stack direction="row" spacing={0.5} sx={{ alignItems: "center" }}>
+          <Button
+            color="inherit"
+            disabled={unreadCount === 0}
+            onClick={() => setConfirmAllRead(true)}
+            size="small"
+            sx={{ "&.Mui-disabled": { color: "inherit", opacity: 0.5 } }}
+          >
+            전체 읽음
+          </Button>
+          <IconButton aria-label="알림사항 닫기" onClick={onClose} size="small" sx={{ color: "inherit" }}>
+            <CloseRoundedIcon />
+          </IconButton>
+        </Stack>
       </Box>
 
       <DialogContent sx={{ bgcolor: "#f6f8fc", maxHeight: "min(560px, 70vh)", overflowY: "auto", p: 1.25 }}>
@@ -89,6 +104,27 @@ export function NotificationCenterDialog({ notices, onClose, onNoticeClick, onNo
           </Stack>
         )}
       </DialogContent>
+      {open && confirmAllRead ? (
+        <Dialog aria-labelledby="notification-read-all-title" maxWidth="xs" onClose={() => setConfirmAllRead(false)} open>
+          <DialogTitle id="notification-read-all-title">전체 읽음</DialogTitle>
+          <DialogContent>
+            <DialogContentText>읽지 않은 알림 {unreadCount}건을 모두 읽음 처리하시겠습니까?</DialogContentText>
+          </DialogContent>
+          <DialogActions>
+            <Button autoFocus onClick={() => setConfirmAllRead(false)}>취소</Button>
+            <Button
+              disabled={unreadCount === 0}
+              onClick={() => {
+                onMarkAllRead();
+                setConfirmAllRead(false);
+              }}
+              variant="contained"
+            >
+              확인
+            </Button>
+          </DialogActions>
+        </Dialog>
+      ) : null}
     </Dialog>
   );
 }

@@ -142,15 +142,19 @@ export function AppShell({ children }: { children: ReactNode }) {
 
   const systemNotices = useMemo(() => (notices ?? []).filter((notice) => notice.active && !hasTargetPath(notice)), [notices]);
   const notificationNotices = useMemo(() => [...businessNotifications, ...systemNotices], [businessNotifications, systemNotices]);
-  const unreadNotificationCount = useMemo(
-    () => notificationNotices.filter((notice) => !readNoticeIds.has(notice.id) && !hiddenNoticeIds.has(notice.id)).length,
+  const unreadNoticeIds = useMemo(
+    () => notificationNotices
+      .filter((notice) => !readNoticeIds.has(notice.id) && !hiddenNoticeIds.has(notice.id))
+      .map((notice) => notice.id),
     [notificationNotices, readNoticeIds, hiddenNoticeIds],
   );
 
-  const markNoticeRead = (noticeId: string) => {
+  const markNoticesRead = (noticeIds: readonly string[]) => {
+    if (noticeIds.length === 0) return;
+
     const key = `${noticeReadKey}:${notificationUserKey}`;
     const current = readStoredIds(key);
-    current.add(noticeId);
+    noticeIds.forEach((id) => current.add(id));
     window.localStorage.setItem(key, JSON.stringify([...current]));
     setReadNoticeVersion((version) => version + 1);
   };
@@ -175,10 +179,15 @@ export function AppShell({ children }: { children: ReactNode }) {
         .filter((notice) => new Date(notice.publishAt.replace(" ", "T")).getTime() >= retentionStart)
         .map((notice) => notice.id),
     );
+    const activeSystemNoticeIds = new Set(
+      (notices ?? []).filter((notice) => notice.active && !hasTargetPath(notice)).map((notice) => notice.id),
+    );
     for (const storageKey of [noticeReadKey, noticeHiddenKey]) {
       const key = `${storageKey}:${userKey}`;
       const current = readStoredIds(key);
-      const retainedIds = new Set([...current].filter((noticeId) => activeNoticeIds.has(noticeId)));
+      const retainedIds = new Set([...current].filter((noticeId) =>
+        activeNoticeIds.has(noticeId) || (storageKey === noticeReadKey && activeSystemNoticeIds.has(noticeId)),
+      ));
       if (retainedIds.size !== current.size) {
         window.localStorage.setItem(key, JSON.stringify([...retainedIds]));
       }
@@ -274,7 +283,7 @@ export function AppShell({ children }: { children: ReactNode }) {
         {effectiveDrawerWidth > 0 ? <Sidebar drawerWidth={effectiveDrawerWidth} /> : null}
         <TopHeader
           drawerWidth={effectiveDrawerWidth}
-          noticeCount={shouldLoadNotices ? unreadNotificationCount : 0}
+          noticeCount={shouldLoadNotices ? unreadNoticeIds.length : 0}
           onNoticeClick={shouldLoadNotices ? () => setNotificationOpen(true) : undefined}
           onSidebarToggle={toggleSidebar}
           sidebarCollapsed={!isSidebarOpen}
@@ -303,9 +312,10 @@ export function AppShell({ children }: { children: ReactNode }) {
         <NotificationCenterDialog
           notices={notificationNotices}
           onClose={() => setNotificationOpen(false)}
+          onMarkAllRead={() => markNoticesRead(unreadNoticeIds)}
           onNoticeDismiss={(notice) => hideNotice(notice.id)}
           onNoticeClick={(notice) => {
-            markNoticeRead(notice.id);
+            markNoticesRead([notice.id]);
             setNotificationOpen(false);
             if (notice.targetPath) {
               router.push(resolveNoticeTargetPath(notice));
@@ -314,6 +324,7 @@ export function AppShell({ children }: { children: ReactNode }) {
           open={notificationOpen}
           readNoticeIds={readNoticeIds}
           retentionDays={notificationRetentionDays}
+          unreadCount={unreadNoticeIds.length}
           hiddenNoticeIds={hiddenNoticeIds}
         />
       ) : null}
