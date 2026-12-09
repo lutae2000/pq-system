@@ -65,9 +65,8 @@ public class CompanyProfileRepositoryAdapter implements CompanyProfileRepository
     @Override
     public CompanyProfileUseCase.Attachment addAttachment(CompanyProfileUseCase.AttachmentCommand command) {
         return toModel(attachmentRepository.save(CompanyAttachmentEntity.create(
-                command.attachmentType(), command.title(), command.fiscalYear(), command.issuedOn(),
-                command.validUntil(), command.fileId(), command.originalFilename(), command.contentType(),
-                command.fileSize(), command.downloadUrl(), command.note()
+                command.attachmentType(), command.fiscalYear(), command.issuedOn(),
+                command.validUntil(), command.fileId(), command.originalFilename(), command.grade()
         )));
     }
 
@@ -115,10 +114,9 @@ public class CompanyProfileRepositoryAdapter implements CompanyProfileRepository
 
     private static CompanyProfileUseCase.Attachment toModel(CompanyAttachmentEntity entity) {
         return new CompanyProfileUseCase.Attachment(
-                entity.getAttachmentId(), entity.getAttachmentType(), entity.getTitle(), entity.getFiscalYear(),
+                entity.getAttachmentId(), entity.getAttachmentType(), entity.getFiscalYear(),
                 entity.getIssuedOn(), entity.getValidUntil(), entity.getFileId(), entity.getOriginalFilename(),
-                entity.getContentType(), entity.getFileSize(), entity.getDownloadUrl(), entity.getNote(),
-                entity.getCreatedAt(), entity.getCreatedId()
+                entity.getCreatedAt(), entity.getCreatedId(), entity.getGrade()
         );
     }
 

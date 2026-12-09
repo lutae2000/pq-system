@@ -15,7 +15,6 @@ import {
   DialogActions,
   DialogContent,
   DialogTitle,
-  Divider,
   IconButton,
   MenuItem,
   Stack,
@@ -26,9 +25,12 @@ import {
   Typography,
 } from "@mui/material";
 import type { GridColDef } from "@mui/x-data-grid";
+import dynamic from "next/dynamic";
 import { useEffect, useMemo, useState } from "react";
 
+import { AuditFields } from "@/components/common/AuditFields";
 import { EnterpriseDataGrid } from "@/components/common/EnterpriseDataGrid";
+import { FileActionCard } from "@/components/common/FileActionCard";
 import { KakaoPostcodeFields } from "@/components/common/KakaoPostcodeFields";
 import { PageHeader } from "@/components/common/PageHeader";
 import { useTabQueryEnabled } from "@/components/layout/TabActivityContext";
@@ -36,15 +38,21 @@ import { standardFieldSx } from "@/components/common/FormControls";
 import { useCurrentMenuPermission } from "@/lib/permissions/useCurrentMenuPermission";
 import { useAppSnackbar } from "@/lib/providers/AppSnackbarProvider";
 import { toApiErrorMessage } from "@/lib/http/apiClient";
+import { parseDateInput, todayLocalDate } from "@/modules/common/formatters";
 
 import { CompanyAttachmentDeleteDialog } from "./CompanyAttachmentDeleteDialog";
-import type { CompanyAttachmentRequest } from "./api";
-import { useHeadquartersManagement } from "@/modules/code/headquarters/application/useHeadquartersManagement";
+import type { CompanyAttachmentDraft } from "./api";
+import { downloadCompanyAttachment } from "./downloadCompanyAttachment";
+import { useHeadquartersManagement, type PendingCompanyFile } from "@/modules/code/headquarters/application/useHeadquartersManagement";
 import type {
   CompanyAttachment,
   CompanyAttachmentType,
   CompanyProfile,
 } from "./companyProfile.types";
+
+const CompanyAttachmentPreviewDialog = dynamic(() =>
+  import("./CompanyAttachmentPreviewDialog").then((module) => module.CompanyAttachmentPreviewDialog),
+);
 
 const attachmentTypeLabels: Record<CompanyAttachmentType, string> = {
   FINANCIAL: "재정상태 건실도",
@@ -72,12 +80,11 @@ const emptyProfile: CompanyProfile = {
   representativeName: "",
 };
 
-const emptyAttachmentDraft = (): Omit<CompanyAttachmentRequest, "fileId" | "originalFilename" | "contentType" | "fileSize" | "downloadUrl"> => ({
-  attachmentType: "FINANCIAL",
-  fiscalYear: new Date().getFullYear(),
+const emptyAttachmentDraft = (attachmentType: CompanyAttachmentType = "FINANCIAL"): CompanyAttachmentDraft => ({
+  attachmentType,
+  fiscalYear: attachmentType === "FINANCIAL" ? new Date().getFullYear() : null,
+  grade: "",
   issuedOn: "",
-  note: "",
-  title: "재정상태 건실도",
   validUntil: "",
 });
 
@@ -90,16 +97,6 @@ const actionButtonSx = {
   whiteSpace: "nowrap",
 } as const;
 
-const formatDateTime = (value?: string | null) => {
-  if (!value) {
-    return "-";
-  }
-  return new Intl.DateTimeFormat("ko-KR", {
-    dateStyle: "medium",
-    timeStyle: "short",
-  }).format(new Date(value));
-};
-
 export function HeadquartersManagementPage() {
   const { canCreate, canDelete, canRead, canUpdate } = useCurrentMenuPermission();
   const tabQueryEnabled = useTabQueryEnabled(canRead);
@@ -108,11 +105,26 @@ export function HeadquartersManagementPage() {
   const [attachmentTab, setAttachmentTab] = useState<CompanyAttachmentType>("FINANCIAL");
   const [attachmentDialogOpen, setAttachmentDialogOpen] = useState(false);
   const [deleteAttachmentTarget, setDeleteAttachmentTarget] = useState<CompanyAttachment | null>(null);
-  const [attachmentDraft, setAttachmentDraft] = useState(emptyAttachmentDraft);
-  const [attachmentFile, setAttachmentFile] = useState<File | null>(null);
-  const { showError, showSuccess } = useAppSnackbar();  const { attachmentMutation, deleteAttachmentMutation, query: companyQuery, updateMutation } = useHeadquartersManagement({
+  const [previewAttachment, setPreviewAttachment] = useState<CompanyAttachment | null>(null);
+  const [attachmentDraft, setAttachmentDraft] = useState(() => emptyAttachmentDraft());
+  const [attachmentFiles, setAttachmentFiles] = useState<PendingCompanyFile[]>([]);
+  const [attachmentSearch, setAttachmentSearch] = useState("");
+  const { showError, showSuccess } = useAppSnackbar();
+  const { attachmentMutation, deleteAttachmentMutation, query: companyQuery, updateMutation } = useHeadquartersManagement({
     canCreate, canDelete, canRead, canUpdate, enabled: tabQueryEnabled,
-    onAttachmentAdded: () => { setAttachmentDialogOpen(false); setAttachmentDraft(emptyAttachmentDraft()); setAttachmentFile(null); showSuccess("첨부파일을 등록했습니다."); },
+    onAttachmentAdded: ({ saved, failed, error }) => {
+      setAttachmentFiles(failed);
+      if (saved) {
+        setAttachmentTab(attachmentDraft.attachmentType);
+        setAttachmentSearch("");
+        showSuccess(`첨부파일 ${saved}개를 등록했습니다.`);
+      }
+      if (failed.length) {
+        showError(`${failed.length}개 파일 등록 실패. ${toApiErrorMessage(error, "실패한 파일을 다시 등록해 주세요.")}`);
+      } else {
+        setAttachmentDialogOpen(false);
+      }
+    },
     onAttachmentDeleted: () => { setDeleteAttachmentTarget(null); showSuccess("첨부파일을 삭제했습니다."); },
     onError: (error, operation) => showError(toApiErrorMessage(error, operation === "profile" ? "회사 기초정보 저장에 실패했습니다." : operation === "upload" ? "첨부파일 등록에 실패했습니다." : "첨부파일 삭제에 실패했습니다.")),
     onProfileSaved: () => showSuccess("회사 기초정보를 저장했습니다."),
@@ -132,20 +144,65 @@ export function HeadquartersManagementPage() {
   }, [detail?.profile]);
 
   const attachments = useMemo(
-    () => (detail?.attachments ?? []).filter((attachment) => attachment.attachmentType === attachmentTab),
-    [attachmentTab, detail?.attachments],
+    () => (detail?.attachments ?? []).filter((attachment) =>
+      attachment.attachmentType === attachmentTab &&
+      attachment.originalFilename.toLowerCase().includes(attachmentSearch.trim().toLowerCase())),
+    [attachmentSearch, attachmentTab, detail?.attachments],
   );
+
+  const isFinancial = attachmentDraft.attachmentType === "FINANCIAL";
+  const uploadDisabled = !canCreate || attachmentMutation.isPending;
+  const issuedOn = parseDateInput(attachmentDraft.issuedOn ?? "", "date");
+  const validUntil = parseDateInput(attachmentDraft.validUntil ?? "", "date");
+  const invalidDateRange = Boolean(issuedOn && validUntil && validUntil < issuedOn);
+  const validFinancialFields = /^[1-9]\d{3}$/.test(String(attachmentDraft.fiscalYear ?? "")) &&
+    issuedOn && validUntil && !invalidDateRange && attachmentDraft.grade?.trim();
+  const attachmentFileLabels = attachmentFiles.map(({ file }, index) =>
+    attachmentFiles.length > 1
+      ? `${index + 1}. ${file.name}`
+      : file.name,
+  );
+
+  const selectAttachmentFiles = (files: File[]) => {
+    if (uploadDisabled || files.length === 0) return;
+    setAttachmentFiles((current) => {
+      if (isFinancial) return [{ file: files[0] }];
+      const next = [...current];
+      for (const file of files) {
+        if (!next.some(({ file: item }) => item.name === file.name && item.size === file.size && item.lastModified === file.lastModified)) {
+          next.push({ file });
+        }
+      }
+      return next;
+    });
+  };
 
   const updateProfileField = <K extends keyof CompanyProfile>(key: K, value: CompanyProfile[K]) => {
     setProfileDraft((current) => ({ ...current, [key]: value }));
   };
 
-  const attachmentColumns: GridColDef<CompanyAttachment>[] = [
-    { field: "fiscalYear", headerName: "기준년도", width: 100, renderCell: (params) => params.value ?? "-" },
-    { field: "originalFilename", headerName: "파일명", minWidth: 220, flex: 1 },
+  const handleAttachmentDownload = (attachment: CompanyAttachment) => {
+    void downloadCompanyAttachment(attachment).catch((error: unknown) =>
+      showError(toApiErrorMessage(error, "첨부파일을 다운로드하지 못했습니다.")),
+    );
+  };
 
-    { field: "issuedOn", headerName: "발급일", width: 120, renderCell: (params) => params.value ?? "-" },
-    { field: "createdAt", headerName: "등록일", width: 150, renderCell: (params) => formatDateTime(params.value as string | null) },
+  const attachmentColumns: GridColDef<CompanyAttachment>[] = [
+    ...(attachmentTab === "FINANCIAL" ? [
+      { field: "fiscalYear", headerName: "기준년도", width: 90 },
+      { field: "issuedOn", headerName: "발급일", width: 110 },
+      { field: "validUntil", headerName: "만료일", width: 110 },
+      { field: "grade", headerName: "등급", width: 80 },
+    ] : []),
+    {
+      field: "originalFilename", headerName: "파일명", minWidth: 180, flex: 1,
+      renderCell: ({ row, tabIndex }) => (
+        <Button fullWidth size="small" tabIndex={tabIndex} onClick={() => setPreviewAttachment(row)}
+          sx={{ color: "inherit", justifyContent: "flex-start", textTransform: "none" }}>
+          <Typography variant="inherit" noWrap title={row.originalFilename}>{row.originalFilename}</Typography>
+        </Button>
+      ),
+    },
     {
       field: "download",
       headerName: "다운로드",
@@ -155,7 +212,7 @@ export function HeadquartersManagementPage() {
       headerAlign: "center",
       renderCell: (params) => (
         <Tooltip title="다운로드">
-          <IconButton component="a" href={params.row.downloadUrl} size="small">
+          <IconButton aria-label="다운로드" onClick={() => handleAttachmentDownload(params.row)} size="small">
             <FileDownloadOutlinedIcon fontSize="small" />
           </IconButton>
         </Tooltip>
@@ -240,23 +297,30 @@ export function HeadquartersManagementPage() {
                   </Box>
                   <TextField disabled={!canUpdate} label="비고" multiline minRows={3} sx={{ gridColumn: { md: "1 / -1" }, ...fieldSx }} value={profileDraft.memo ?? ""} onChange={(event) => updateProfileField("memo", event.target.value)} />
                 </Box>
-                {profileDraft.lastChangedAt ? (
-                  <Typography color="text.secondary" sx={{ mt: 1.5 }} variant="body2">
-                    마지막 변경: {formatDateTime(profileDraft.lastChangedAt)} / {profileDraft.lastChangedId ?? "-"}
-                  </Typography>
-                ) : null}
+                {detail?.profile && (
+                  <AuditFields
+                    createdAt={detail.profile.createdAt}
+                    createdBy={detail.profile.createdId}
+                    updatedAt={detail.profile.lastChangedAt}
+                    updatedBy={detail.profile.lastChangedId}
+                  />
+                )}
               </CardContent>
             </Card>
 
-            <Card sx={{ minWidth: 0, height: "100%" }}>
-              <CardContent sx={{ display: "flex", flexDirection: "column", height: "100%" }}>
+            <Card sx={{ display: "flex", minWidth: 0 }}>
+              <CardContent sx={{ display: "flex", flex: 1, flexDirection: "column", minWidth: 0 }}>
                 <Box sx={{ alignItems: "center", display: "flex", justifyContent: "space-between", mb: 1 }}>
                   <Typography sx={{ borderLeft: "3px solid", borderColor: "primary.main", fontWeight: 800, pl: 1 }}>
                     회사자료 첨부
                   </Typography>
                   <Button
                     disabled={!canCreate}
-                    onClick={() => setAttachmentDialogOpen(true)}
+                    onClick={() => {
+                      setAttachmentDraft(emptyAttachmentDraft(attachmentTab));
+                      setAttachmentFiles([]);
+                      setAttachmentDialogOpen(true);
+                    }}
                     size="small"
                     startIcon={<UploadFileOutlinedIcon />}
                     sx={actionButtonSx}
@@ -270,34 +334,55 @@ export function HeadquartersManagementPage() {
                     <Tab key={value} label={label} value={value} />
                   ))}
                 </Tabs>
-                <Box sx={{ flex: 1, minHeight: 0 }}>
+                <TextField
+                  label="파일명 검색"
+                  size="small"
+                  value={attachmentSearch}
+                  onChange={(event) => setAttachmentSearch(event.target.value)}
+                  sx={{ ...fieldSx, mb: 1.5, alignSelf: "flex-start" }}
+                />
+                <Box sx={{ flex: 1, minHeight: 440 }}>
                   <EnterpriseDataGrid
                     columns={attachmentColumns}
                     getRowId={(row) => row.attachmentId}
+                    getRowClassName={({ row }) =>
+                      row.attachmentType === "FINANCIAL" && row.validUntil && row.validUntil < todayLocalDate()
+                        ? "expired-attachment"
+                        : ""
+                    }
                     hideFooterSelectedRowCount
                     loading={companyQuery.isLoading}
+                    readOnly
                     rows={attachments}
                     showPageNumbers
-                    sx={{ border: 0, minHeight: 300 }}
+                    wrapperMinHeight="100%"
+                    sx={{
+                      border: 0,
+                      "& .expired-attachment": { bgcolor: "error.light", color: "error.contrastText" },
+                      "& .expired-attachment:hover, & .expired-attachment.Mui-selected": { bgcolor: "error.main" },
+                    }}
                   />
                 </Box>
               </CardContent>
             </Card>
           </Box>
 
-          <Dialog fullWidth maxWidth="sm" open={attachmentDialogOpen} onClose={() => setAttachmentDialogOpen(false)}>
-            <DialogTitle>행정자료 파일 등록</DialogTitle>
+          <Dialog fullWidth maxWidth="sm" open={attachmentDialogOpen} onClose={() => {
+            if (!attachmentMutation.isPending) setAttachmentDialogOpen(false);
+          }}>
+            <DialogTitle>회사자료 파일 등록</DialogTitle>
             <DialogContent>
               <Stack spacing={1.5} sx={{ pt: 1 }}>
                 <TextField
-                  disabled={!canCreate}
+                  disabled={uploadDisabled}
                   label="문서구분"
                   select
                   size="small"
                   value={attachmentDraft.attachmentType}
                   onChange={(event) => {
                     const nextType = event.target.value as CompanyAttachmentType;
-                    setAttachmentDraft((current) => ({ ...current, attachmentType: nextType, title: attachmentTypeLabels[nextType] }));
+                    setAttachmentDraft(emptyAttachmentDraft(nextType));
+                    setAttachmentFiles([]);
                   }}
                 >
                   {Object.entries(attachmentTypeLabels).map(([value, label]) => (
@@ -306,28 +391,60 @@ export function HeadquartersManagementPage() {
                     </MenuItem>
                   ))}
                 </TextField>
-                <TextField disabled={!canCreate} label="문서명" size="small" value={attachmentDraft.title} onChange={(event) => setAttachmentDraft((current) => ({ ...current, title: event.target.value }))} />
-                <Box sx={{ display: "grid", gap: 1.5, gridTemplateColumns: "repeat(3, minmax(0, 1fr))" }}>
-                  <TextField disabled={!canCreate} label="기준년도" size="small" type="number" value={attachmentDraft.fiscalYear ?? ""} onChange={(event) => setAttachmentDraft((current) => ({ ...current, fiscalYear: event.target.value ? Number(event.target.value) : null }))} />
-                  <DateInput fullWidth={false} disabled={!canCreate} label="발급일" size="small" value={attachmentDraft.issuedOn ?? ""} onChange={(value) => setAttachmentDraft((current) => ({ ...current, issuedOn: value }))} />
-                  <DateInput fullWidth={false} disabled={!canCreate} label="만료일" size="small" value={attachmentDraft.validUntil ?? ""} onChange={(value) => setAttachmentDraft((current) => ({ ...current, validUntil: value }))} />
+                {isFinancial && (
+                  <Box sx={{ display: "grid", gap: 1.5, gridTemplateColumns: { xs: "1fr", sm: "repeat(2, minmax(0, 1fr))" } }}>
+                    <TextField required disabled={uploadDisabled} label="기준년도" size="small" type="number" value={attachmentDraft.fiscalYear ?? ""} onChange={(event) => setAttachmentDraft((current) => ({ ...current, fiscalYear: event.target.value ? Number(event.target.value) : null }))} />
+                    <TextField required disabled={uploadDisabled} label="등급" size="small" slotProps={{ htmlInput: { maxLength: 50 } }} value={attachmentDraft.grade ?? ""} onChange={(event) => setAttachmentDraft((current) => ({ ...current, grade: event.target.value }))} />
+                    <DateInput required disabled={uploadDisabled} label="발급일" size="small" value={attachmentDraft.issuedOn ?? ""} onChange={(value) => setAttachmentDraft((current) => ({ ...current, issuedOn: value }))} />
+                    <DateInput required disabled={uploadDisabled} error={invalidDateRange} helperText={invalidDateRange ? "만료일은 발급일보다 빠를 수 없습니다." : undefined} label="만료일" size="small" value={attachmentDraft.validUntil ?? ""} onChange={(value) => setAttachmentDraft((current) => ({ ...current, validUntil: value }))} />
+                  </Box>
+                )}
+                <Box
+                  onDragOver={(event) => {
+                    event.preventDefault();
+                    event.dataTransfer.dropEffect = uploadDisabled ? "none" : "copy";
+                  }}
+                  onDrop={(event) => {
+                    event.preventDefault();
+                    selectAttachmentFiles(Array.from(event.dataTransfer.files));
+                  }}
+                  sx={{ border: "1px dashed", borderColor: "divider", borderRadius: 1, p: 1 }}
+                >
+                  <FileActionCard
+                    title="첨부파일 *"
+                    description={isFinancial ? "파일 한 개를 선택하거나 여기에 놓으세요." : "여러 파일을 선택하거나 여기에 놓으세요."}
+                    files={attachmentFileLabels}
+                    multiple={!isFinancial}
+                    uploadDisabled={uploadDisabled}
+                    uploadLabel="파일 선택"
+                    deleteDisabled={uploadDisabled}
+                    onFilesSelected={selectAttachmentFiles}
+                    onDeleteFile={(fileName) => {
+                      const index = attachmentFileLabels.indexOf(fileName);
+                      const target = attachmentFiles[index];
+                      setAttachmentFiles((current) => current.filter((file) => file !== target));
+                    }}
+                  />
                 </Box>
-                <Button component="label" disabled={!canCreate} startIcon={<UploadFileOutlinedIcon />} variant="outlined">
-                  파일 선택
-                  <input hidden type="file" onChange={(event) => setAttachmentFile(event.target.files?.[0] ?? null)} />
-                </Button>
-                <Typography color="text.secondary" variant="body2">
-                  {attachmentFile ? attachmentFile.name : "선택된 파일이 없습니다."}
-                </Typography>
-                <Divider />
-                <TextField disabled={!canCreate} label="비고" multiline minRows={2} value={attachmentDraft.note ?? ""} onChange={(event) => setAttachmentDraft((current) => ({ ...current, note: event.target.value }))} />
               </Stack>
             </DialogContent>
             <DialogActions>
-              <Button color="inherit" onClick={() => setAttachmentDialogOpen(false)}>
+              <Button color="inherit" disabled={attachmentMutation.isPending} onClick={() => setAttachmentDialogOpen(false)}>
                 취소
               </Button>
-              <Button disabled={!canCreate || attachmentMutation.isPending || !attachmentFile} onClick={() => attachmentMutation.mutate({ file: attachmentFile, request: attachmentDraft })} variant="contained">
+              <Button
+                disabled={uploadDisabled || attachmentFiles.length === 0 || (isFinancial && !validFinancialFields)}
+                onClick={() => attachmentMutation.mutate({
+                  files: attachmentFiles,
+                  request: {
+                    ...attachmentDraft,
+                    grade: isFinancial ? attachmentDraft.grade?.trim() : null,
+                    issuedOn: isFinancial ? issuedOn : null,
+                    validUntil: isFinancial ? validUntil : null,
+                  },
+                })}
+                variant="contained"
+              >
                 등록
               </Button>
             </DialogActions>
@@ -340,6 +457,14 @@ export function HeadquartersManagementPage() {
             onConfirm={(attachmentId) => deleteAttachmentMutation.mutate(attachmentId)}
             target={deleteAttachmentTarget}
           />
+          {previewAttachment && (
+            <CompanyAttachmentPreviewDialog
+              key={previewAttachment.attachmentId}
+              attachment={previewAttachment}
+              onClose={() => setPreviewAttachment(null)}
+              onDownload={() => handleAttachmentDownload(previewAttachment)}
+            />
+          )}
         </>
       )}
 

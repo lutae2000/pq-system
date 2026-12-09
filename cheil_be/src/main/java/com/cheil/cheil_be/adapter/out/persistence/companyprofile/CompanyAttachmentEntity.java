@@ -32,9 +32,6 @@ public class CompanyAttachmentEntity extends AuditEntity {
     @Column(name = "attachment_type", nullable = false)
     private String attachmentType;
 
-    @Column(name = "title", nullable = false)
-    private String title;
-
     @Column(name = "fiscal_year")
     private Integer fiscalYear;
 
@@ -50,33 +47,20 @@ public class CompanyAttachmentEntity extends AuditEntity {
     @Column(name = "original_filename", nullable = false)
     private String originalFilename;
 
-    @Column(name = "content_type")
-    private String contentType;
+    @Column(name = "grade", length = 50)
+    private String grade;
 
-    @Column(name = "file_size", nullable = false)
-    private Long fileSize;
-
-    @Column(name = "download_url", nullable = false)
-    private String downloadUrl;
-
-    @Column(name = "note")
-    private String note;
-
-    public static CompanyAttachmentEntity create(String attachmentType, String title, Integer fiscalYear, LocalDate issuedOn,
-            LocalDate validUntil, String fileId, String originalFilename, String contentType, Long fileSize, String downloadUrl, String note) {
+    public static CompanyAttachmentEntity create(String attachmentType, Integer fiscalYear, LocalDate issuedOn,
+            LocalDate validUntil, String fileId, String originalFilename, String grade) {
         CompanyAttachmentEntity entity = new CompanyAttachmentEntity();
         entity.profileId = 1L;
         entity.attachmentType = attachmentType;
-        entity.title = title;
         entity.fiscalYear = fiscalYear;
         entity.issuedOn = issuedOn;
         entity.validUntil = validUntil;
         entity.fileId = fileId;
         entity.originalFilename = originalFilename;
-        entity.contentType = contentType;
-        entity.fileSize = fileSize;
-        entity.downloadUrl = downloadUrl;
-        entity.note = note;
+        entity.grade = grade;
         return entity;
     }
 }

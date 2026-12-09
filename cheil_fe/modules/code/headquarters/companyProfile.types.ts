@@ -6,6 +6,8 @@ export type CompanyProfile = {
   businessType?: string | null;
   companyName: string;
   corporateRegistrationNo?: string | null;
+  createdAt?: string | null;
+  createdId?: string | null;
   establishedOn?: string | null;
   faxNo?: string | null;
   homepageUrl?: string | null;
@@ -38,17 +40,13 @@ export type CompanyAttachmentType = "FINANCIAL" | "BUSINESS_REGISTRATION" | "LIC
 export type CompanyAttachment = {
   attachmentId: number;
   attachmentType: CompanyAttachmentType;
-  contentType?: string | null;
   createdAt?: string | null;
   createdId?: string | null;
-  downloadUrl: string;
   fileId: string;
-  fileSize: number;
   fiscalYear?: number | null;
+  grade?: string | null;
   issuedOn?: string | null;
-  note?: string | null;
   originalFilename: string;
-  title: string;
   validUntil?: string | null;
 };
 
@@ -68,10 +66,4 @@ export type CompanyProfileDetail = {
   profile: CompanyProfile;
 };
 
-export type FileUploadResult = {
-  contentType?: string | null;
-  downloadUrl: string;
-  fileId: string;
-  originalFilename: string;
-  size: number;
-};
+export type FileUploadResult = Pick<CompanyAttachment, "fileId" | "originalFilename">;

@@ -40,10 +40,9 @@ public interface CompanyProfileUseCase {
                            Instant createdAt, String createdId) {
     }
 
-    record Attachment(Long attachmentId, String attachmentType, String title, Integer fiscalYear,
+    record Attachment(Long attachmentId, String attachmentType, Integer fiscalYear,
                       LocalDate issuedOn, LocalDate validUntil, String fileId, String originalFilename,
-                      String contentType, Long fileSize, String downloadUrl, String note,
-                      Instant createdAt, String createdId) {
+                      Instant createdAt, String createdId, String grade) {
     }
 
     record History(Long histId, Instant changedAt, String changedBy, String changeType,
@@ -87,19 +86,27 @@ public interface CompanyProfileUseCase {
         }
     }
 
-    record AttachmentCommand(String attachmentType, String title, Integer fiscalYear,
+    record AttachmentCommand(String attachmentType, Integer fiscalYear,
                              LocalDate issuedOn, LocalDate validUntil, String fileId,
-                             String originalFilename, String contentType, Long fileSize,
-                             String downloadUrl, String note) {
+                             String originalFilename, String grade) {
         public AttachmentCommand {
             attachmentType = InputValues.requiredText(attachmentType, "attachmentType");
-            title = InputValues.requiredText(title, "title");
             fileId = InputValues.requiredText(fileId, "fileId");
             originalFilename = InputValues.requiredText(originalFilename, "originalFilename");
-            contentType = StringValues.trimToNull(contentType);
-            fileSize = fileSize == null ? 0L : fileSize;
-            downloadUrl = InputValues.requiredText(downloadUrl, "downloadUrl");
-            note = StringValues.trimToNull(note);
+            if ("FINANCIAL".equals(attachmentType)) {
+                InputValues.requireNonNull(fiscalYear, "기준년도는 필수입니다.");
+                if (fiscalYear < 1000 || fiscalYear > 9999) {
+                    throw com.cheil.cheil_be.application.common.exception.ApplicationException.badRequest("기준년도는 네 자리로 입력해 주세요.");
+                }
+                InputValues.requireNonNull(issuedOn, "발급일은 필수입니다.");
+                InputValues.requireNonNull(validUntil, "만료일은 필수입니다.");
+                if (validUntil.isBefore(issuedOn)) {
+                    throw com.cheil.cheil_be.application.common.exception.ApplicationException.badRequest("만료일은 발급일보다 빠를 수 없습니다.");
+                }
+                grade = InputValues.requiredText(grade, 50, "등급");
+            } else {
+                grade = null;
+            }
         }
     }
 }

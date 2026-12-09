@@ -112,15 +112,18 @@ class WorkOverlapContractEngineerMigrationTest {
                 LEFT JOIN people n USING (source_name)
                 LEFT JOIN work_overlap_contracts c ON c.contract_no = p.contract_no
             ), distinct_assignments AS (
-                SELECT DISTINCT contract_no, engr_id, field, participation_type, remark
+                SELECT contract_no, engr_id, field, participation_type, remark,
+                       min(source_row) AS first_source_row
                 FROM assignments WHERE result = '매칭'
+                GROUP BY      contract_no, engr_id, field, participation_type, remark
             ), ready AS (
-                SELECT a.*, count(*) OVER (PARTITION BY contract_no, engr_id) AS variants
+                SELECT a.*, count(*) OVER (PARTITION BY contract_no, engr_id) AS variants,
+                       row_number() OVER (PARTITION BY contract_no, engr_id
+                                          ORDER BY first_source_row) AS sequence_no
                 FROM distinct_assignments a
             ), reviewed AS (
                 SELECT a.*,
                        CASE WHEN a.result <> '매칭' THEN a.result
-                            WHEN r.variants > 1 THEN '동일 계약·기술자 상세 충돌'
                             WHEN EXISTS (SELECT 1 FROM work_overlap_contract_engineers e
                                 WHERE e.contract_no = a.contract_no AND e.engr_id = a.engr_id
                                   AND nullif(e.field, '') IS NOT DISTINCT FROM nullif(a.field, '')
@@ -131,21 +134,23 @@ class WorkOverlapContractEngineerMigrationTest {
                             ELSE '등록 가능'
                        END AS review_status
                 FROM assignments a
-                LEFT JOIN ready r ON r.contract_no = a.contract_no AND r.engr_id = a.engr_id
-                    AND r.field = a.field AND r.participation_type = a.participation_type AND r.remark = a.remark
             ), upload_rows AS (
-                SELECT contract_no, engr_id, nullif(field, '') AS field,
-                       nullif(participation_type, '') AS participation_type, nullif(remark, '') AS remark,
+                SELECT r.contract_no, r.engr_id,
+                       CASE WHEN r.variants > 1 THEN r.sequence_no::integer END AS sequence_no,
+                       nullif(r.field, '') AS field,
+                       nullif(r.participation_type, '') AS participation_type,
+                       nullif(r.remark, '') AS remark,
                        'migration' AS created_id, 'migration' AS last_changed_id
-                FROM reviewed
-                WHERE review_status = '등록 가능'
+                FROM ready r
+                WHERE NOT EXISTS (SELECT 1 FROM work_overlap_contract_engineers e
+                    WHERE e.contract_no = r.contract_no AND e.engr_id = r.engr_id)
             )
             """;
     private static final String LOCK_TARGET = "LOCK TABLE work_overlap_contract_engineers IN SHARE ROW EXCLUSIVE MODE";
     private static final String INSERT_ASSIGNMENTS = """
             INSERT INTO work_overlap_contract_engineers
-                (contract_no, engr_id, field, participation_type, remark, created_id, last_changed_id)
-            SELECT contract_no, engr_id, field, participation_type, remark, created_id, last_changed_id
+                (contract_no, engr_id, sequence_no, field, participation_type, remark, created_id, last_changed_id)
+            SELECT contract_no, engr_id, sequence_no, field, participation_type, remark, created_id, last_changed_id
             FROM upload_rows;
             """;
 
@@ -175,7 +180,11 @@ class WorkOverlapContractEngineerMigrationTest {
         String filename = input.getFileName().toString();
         String profile = String.join("-", environment.getActiveProfiles());
         String prefix = filename.substring(0, filename.lastIndexOf('.')) + "_" + profile;
-        Path reviewPath = input.resolveSibling(prefix + "_참여인력_업로드검토.xlsx");
+        String configuredOutputDirectory = System.getenv("WORK_OVERLAP_ENGINEER_OUTPUT_DIRECTORY");
+        Path outputDirectory = configuredOutputDirectory == null || configuredOutputDirectory.isBlank()
+                ? input.toAbsolutePath().getParent() : Path.of(configuredOutputDirectory);
+        Files.createDirectories(outputDirectory);
+        Path reviewPath = outputDirectory.resolve(prefix + "_참여인력_업로드검토.xlsx");
         try (Connection connection = openConnection(environment, true)) {
             connection.setAutoCommit(false);
             connection.setTransactionIsolation(Connection.TRANSACTION_REPEATABLE_READ);
@@ -183,18 +192,20 @@ class WorkOverlapContractEngineerMigrationTest {
                 statement.execute("SET LOCAL standard_conforming_strings = on");
             }
             exportReview(connection, query, reviewPath);
+            validateUploadRows(connection, query);
             writeSummary(connection, query);
             connection.rollback();
         }
 
         System.out.println(reviewPath);
         if (exportSql) {
-            Path sqlPath = input.resolveSibling(prefix + "_work_overlap_contract_engineers.sql");
+            Path sqlPath = outputDirectory.resolve(prefix + "_work_overlap_contract_engineers.sql");
             Files.writeString(sqlPath, """
                     -- Run with the target schema in search_path and load work_overlap_contracts first.
                     -- Matches names and any Excel birth year against pq_engineer_master.
                     -- Enter one confirmed YYYYMMDD birthday per exact source name in verified_birthdays.
-                    -- Rows requiring review or with conflicting assignment details are held back.
+                    -- Rows requiring identity review or differing from an existing assignment are held back.
+                    -- Distinct rows for the same contract and engineer receive positive sequence numbers.
                     BEGIN;
                     SET LOCAL standard_conforming_strings = on;
                     """ + LOCK_TARGET + ";\n" + query + INSERT_ASSIGNMENTS + "COMMIT;\n", StandardCharsets.UTF_8);
@@ -300,6 +311,31 @@ class WorkOverlapContractEngineerMigrationTest {
         return "'" + value.replace("'", "''") + "'";
     }
 
+    private static void validateUploadRows(Connection connection, String query) throws SQLException {
+        try (var statement = connection.createStatement(); var result = statement.executeQuery(query + """
+                SELECT count(*) FROM (
+                    SELECT contract_no, engr_id, sequence_no
+                    FROM upload_rows
+                    GROUP BY contract_no, engr_id, sequence_no
+                    HAVING count(*) > 1
+                ) duplicates
+                """)) {
+            result.next();
+            assertThat(result.getLong(1)).as("duplicate assignment keys in upload rows").isZero();
+        }
+        try (var statement = connection.createStatement(); var result = statement.executeQuery(query + """
+                SELECT count(*) FROM (
+                    SELECT contract_no, engr_id
+                    FROM upload_rows
+                    GROUP BY contract_no, engr_id
+                    HAVING count(*) > 1 AND bool_or(sequence_no IS NULL)
+                ) unnumbered
+                """)) {
+            result.next();
+            assertThat(result.getLong(1)).as("unnumbered repeated assignments").isZero();
+        }
+    }
+
     private static void writeSummary(Connection connection, String query) throws SQLException {
         try (var statement = connection.createStatement()) {
             try (var target = statement.executeQuery("""
@@ -365,9 +401,9 @@ class WorkOverlapContractEngineerMigrationTest {
                     FROM reviewed WHERE review_status = '등록 가능' GROUP BY participation_status
                     """);
             writeSheet(connection, workbook, "업로드 대상", query + """
-                    SELECT contract_no, engr_id, field, participation_type, remark, created_id, last_changed_id
+                    SELECT contract_no, engr_id, sequence_no, field, participation_type, remark, created_id, last_changed_id
                     FROM upload_rows
-                    ORDER BY contract_no, engr_id
+                    ORDER BY contract_no, engr_id, sequence_no NULLS FIRST
                     """);
             writeSheet(connection, workbook, "미등록 후보", query + """
                     SELECT p.source_name AS "원본 성명", p.lookup_name AS "등록할 성명",
