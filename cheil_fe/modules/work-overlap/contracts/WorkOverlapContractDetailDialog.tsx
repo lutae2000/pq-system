@@ -140,7 +140,7 @@ const formatDisplayDate = (value: string | null | undefined) => {
 };
 
 const engineerRowId = (row: WorkOverlapContractEngineerRecord) =>
-  row.isNew ? (row.tempRowId ?? "") : `${toText(row.engineerId)}:${row.sequenceNo ?? 0}`;
+  row.id ?? row.tempRowId ?? "";
 
 const engineerName = (engineer: WorkOverlapContractEngineerCandidate) =>
   toText(engineer.name).trim() || engineer.engineerId;
@@ -566,7 +566,7 @@ export function WorkOverlapContractDetailDialog({
   const [newRows, setNewRows] = useState<WorkOverlapContractEngineerRecord[]>(
     [],
   );
-  const [sequenceInputEnabled, setSequenceInputEnabled] = useState(false);
+  const [sequenceInputOverride, setSequenceInputOverride] = useState<boolean>();
   const [rowModesModel, setRowModesModel] = useState<GridRowModesModel>({});
   const [rowSelectionModel, setRowSelectionModel] =
     useState<GridRowSelectionModel>({ ids: new Set(), type: "include" });
@@ -664,6 +664,8 @@ export function WorkOverlapContractDetailDialog({
     });
     return [...rowMap.values()];
   }, [engineersQuery.data, newRows]);
+  const sequenceInputEnabled = sequenceInputOverride ??
+    (engineersQuery.data ?? []).some((row) => row.sequenceNo != null && row.sequenceNo > 0);
   const historyRows = useMemo(
     () => historiesQuery.data ?? [],
     [historiesQuery.data],
@@ -829,6 +831,7 @@ export function WorkOverlapContractDetailDialog({
     }
     const id = tempId();
     const newRow: WorkOverlapContractEngineerRecord = {
+      id: null,
       sequenceNo: null,
       birthDate: "",
       engineerId: "",
@@ -880,7 +883,7 @@ export function WorkOverlapContractDetailDialog({
     if (!requestBody) {
       return originalRow;
     }
-    return updateEngineerMutation.mutateAsync({ engineerId: toText(originalRow.engineerId), sequenceNo: originalRow.sequenceNo, requestBody });
+    return updateEngineerMutation.mutateAsync({ id: originalRow.id, requestBody });
   };
 
   const engineerEditing = Object.values(rowModesModel).some(({ mode }) => mode === GridRowModes.Edit);
@@ -927,7 +930,7 @@ export function WorkOverlapContractDetailDialog({
   };
 
   const openChangeDialog = (targetEngineer = selectedEngineer) => {
-    if (!targetEngineer || targetEngineer.isNew) {
+    if (targetEngineer?.id == null) {
       return;
     }
     const beforeEngineer = {
@@ -939,6 +942,7 @@ export function WorkOverlapContractDetailDialog({
     const fieldLabel = formatFieldLabel(targetEngineer.field);
     setEngineerKeyword("");
     setChangeDraft({
+      id: targetEngineer.id,
       sequenceNo: targetEngineer.sequenceNo,
       afterEngineer: null,
       beforeEngineer,
@@ -970,8 +974,7 @@ export function WorkOverlapContractDetailDialog({
       return;
     }
     updateEngineerMutation.mutate({
-      engineerId: toText(changeDraft.beforeEngineer.engineerId),
-      sequenceNo: changeDraft.sequenceNo,
+      id: changeDraft.id,
       requestBody: {
         sequenceNo: changeDraft.sequenceNo,
         afterEngineerId: changeDraft.afterEngineer.engineerId,
@@ -1759,7 +1762,7 @@ export function WorkOverlapContractDetailDialog({
                       sx={{ alignItems: "center", minWidth: 0, overflowX: "auto", "& .MuiButton-root": { flexShrink: 0, whiteSpace: "nowrap" } }}
                     >
                       <FormControlLabel
-                        control={<Checkbox checked={sequenceInputEnabled} onChange={(_event, checked) => setSequenceInputEnabled(checked)} size="small" sx={{ p: 0.5 }} />}
+                        control={<Checkbox checked={sequenceInputEnabled} onChange={(_event, checked) => setSequenceInputOverride(checked)} size="small" sx={{ p: 0.5 }} />}
                         label="차수 입력"
                         sx={{ m: 0, whiteSpace: "nowrap" }}
                       />

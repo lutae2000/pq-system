@@ -25,6 +25,7 @@ import { standardFieldSx } from "@/components/common/FormControls";
 import type { WorkOverlapContractEngineerCandidate } from "@/modules/work-overlap/contracts/api";
 
 export type EngineerChangeDraft = {
+  id: number;
   sequenceNo: number | null;
   beforeEngineer: WorkOverlapContractEngineerCandidate | null;
   beforeField: string;

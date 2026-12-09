@@ -12,10 +12,14 @@ import com.cheil.cheil_be.application.workoverlap.contract.port.out.WorkOverlapC
 import lombok.RequiredArgsConstructor;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.jdbc.core.simple.JdbcClient;
+import org.springframework.jdbc.support.GeneratedKeyHolder;
 import org.springframework.stereotype.Repository;
 
 import java.sql.Timestamp;
+import java.sql.Types;
 import java.util.List;
+import java.util.Optional;
+import java.util.function.IntSupplier;
 
 @Repository
 @RequiredArgsConstructor
@@ -54,8 +58,18 @@ public class WorkOverlapContractEngineerRepositoryAdapter
 
     @Override
     public List<WorkOverlapContractEngineer> findByContractNo(String contractNo) {
+        return assignmentQuery(contractNo, null).list();
+    }
+
+    @Override
+    public Optional<WorkOverlapContractEngineer> findById(String contractNo, long id) {
+        return assignmentQuery(contractNo, id).optional();
+    }
+
+    private JdbcClient.MappedQuerySpec<WorkOverlapContractEngineer> assignmentQuery(String contractNo, Long id) {
         return jdbcClient.sql("""
-                        SELECT selected.sequence_no,
+                        SELECT selected.id,
+                               selected.sequence_no,
                                selected.engr_id,
                                engineer.namekor,
                                engineer.birthday,
@@ -69,13 +83,17 @@ public class WorkOverlapContractEngineerRepositoryAdapter
                         LEFT JOIN pq_engineer_master engineer
                           ON engineer.engr_id = selected.engr_id
                         WHERE selected.contract_no = :contractNo
+                          AND (:id IS NULL OR selected.id = :id)
                         ORDER BY selected.participation_date NULLS LAST,
                                  engineer.namekor NULLS LAST,
                                  selected.engr_id,
-                                 selected.sequence_no
+                                 selected.sequence_no,
+                                 selected.id
                         """)
                 .param("contractNo", contractNo)
+                .param("id", id, Types.BIGINT)
                 .query((resultSet, rowNumber) -> new WorkOverlapContractEngineer(
+                        resultSet.getLong("id"),
                         resultSet.getObject("sequence_no", Integer.class),
                         resultSet.getString("engr_id"),
                         resultSet.getString("namekor"),
@@ -86,8 +104,7 @@ public class WorkOverlapContractEngineerRepositoryAdapter
                         resultSet.getString("participation_type"),
                         resultSet.getBoolean("pq_target_yn"),
                         resultSet.getString("remark")
-                ))
-                .list();
+                ));
     }
 
     @Override
@@ -149,8 +166,9 @@ public class WorkOverlapContractEngineerRepositoryAdapter
     }
 
     @Override
-    public void create(WorkOverlapContractEngineerSaveCommand command) {
-        writeAssignment(jdbcClient.sql("""
+    public long create(WorkOverlapContractEngineerSaveCommand command) {
+        var keys = new GeneratedKeyHolder();
+        writeAssignment(() -> jdbcClient.sql("""
                         INSERT INTO work_overlap_contract_engineers (
                             contract_no,
                             engr_id,
@@ -188,12 +206,14 @@ public class WorkOverlapContractEngineerRepositoryAdapter
                 .param("pqTargetYn", command.pqTargetYn())
                 .param("remark", command.remark())
                 .param("actor", command.actor())
+                .update(keys, "id")
         );
+        return java.util.Objects.requireNonNull(keys.getKey(), "참여기술인 ID가 생성되지 않았습니다.").longValue();
     }
 
     @Override
-    public boolean update(WorkOverlapContractEngineerSaveCommand command) {
-        return writeAssignment(jdbcClient.sql("""
+    public boolean update(long id, String currentEngineerId, WorkOverlapContractEngineerSaveCommand command) {
+        return writeAssignment(() -> jdbcClient.sql("""
                         UPDATE work_overlap_contract_engineers
                         SET engr_id = :engineerId,
                             sequence_no = :sequenceNo,
@@ -206,12 +226,12 @@ public class WorkOverlapContractEngineerRepositoryAdapter
                             last_changed_at = CURRENT_TIMESTAMP,
                             last_changed_id = :actor
                         WHERE contract_no = :contractNo
+                          AND id = :id
                           AND engr_id = :currentEngineerId
-                          AND sequence_no IS NOT DISTINCT FROM :currentSequenceNo
                         """)
                 .param("contractNo", command.contractNo())
-                .param("currentEngineerId", command.currentEngineerId())
-                .param("currentSequenceNo", command.currentSequenceNo())
+                .param("id", id)
+                .param("currentEngineerId", currentEngineerId)
                 .param("sequenceNo", command.sequenceNo())
                 .param("engineerId", command.engineerId())
                 .param("field", command.field())
@@ -221,12 +241,13 @@ public class WorkOverlapContractEngineerRepositoryAdapter
                 .param("pqTargetYn", command.pqTargetYn())
                 .param("remark", command.remark())
                 .param("actor", command.actor())
+                .update()
         ) == 1;
     }
 
-    private int writeAssignment(JdbcClient.StatementSpec statement) {
+    private int writeAssignment(IntSupplier write) {
         try {
-            return statement.update();
+            return write.getAsInt();
         } catch (DuplicateKeyException exception) {
             throw new ApplicationException(
                     ApplicationErrorType.CONFLICT, "해당 계약에 이미 등록된 참여기술인입니다.", exception
@@ -235,16 +256,14 @@ public class WorkOverlapContractEngineerRepositoryAdapter
     }
 
     @Override
-    public boolean delete(String contractNo, String engineerId, Integer sequenceNo) {
+    public boolean delete(String contractNo, long id) {
         int deleted = jdbcClient.sql("""
                         DELETE FROM work_overlap_contract_engineers
                         WHERE contract_no = :contractNo
-                          AND engr_id = :engineerId
-                          AND sequence_no IS NOT DISTINCT FROM :sequenceNo
+                          AND id = :id
                         """)
                 .param("contractNo", contractNo)
-                .param("engineerId", engineerId)
-                .param("sequenceNo", sequenceNo)
+                .param("id", id)
                 .update();
         return deleted == 1;
     }

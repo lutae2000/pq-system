@@ -3,6 +3,7 @@ package com.cheil.cheil_be.adapter.in.web.workoverlap.contract;
 import com.cheil.cheil_be.application.workoverlap.contract.model.WorkOverlapContractEngineer;
 
 public record WorkOverlapContractEngineerResponse(
+        long id,
         Integer sequenceNo,
         String engineerId,
         String name,
@@ -16,6 +17,7 @@ public record WorkOverlapContractEngineerResponse(
 ) {
     public static WorkOverlapContractEngineerResponse from(WorkOverlapContractEngineer engineer) {
         return new WorkOverlapContractEngineerResponse(
+                engineer.id(),
                 engineer.sequenceNo(),
                 engineer.engineerId(),
                 engineer.name(),

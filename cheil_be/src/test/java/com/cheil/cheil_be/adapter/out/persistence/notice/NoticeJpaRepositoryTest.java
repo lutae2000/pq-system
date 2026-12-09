@@ -86,7 +86,7 @@ class NoticeJpaRepositoryTest {
                 var notifications = new BusinessNotificationService(repository, Clock.systemUTC());
                 var engineers = mock(WorkOverlapContractEngineerRepository.class);
                 when(engineers.findByContractNo("C0000001")).thenReturn(List.of(
-                        new WorkOverlapContractEngineer(1, "E1", null, null, null, null, null, null, false, null)));
+                        new WorkOverlapContractEngineer(1L, 1, "E1", null, null, null, null, null, null, false, null)));
                 var contracts = mock(WorkOverlapContractRepository.class);
                 var contract = mock(WorkOverlapContract.class);
                 when(contract.contractNo()).thenReturn("C0000001");

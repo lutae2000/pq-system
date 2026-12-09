@@ -7,6 +7,7 @@ import com.cheil.cheil_be.application.workoverlap.contract.model.WorkOverlapCont
 import com.cheil.cheil_be.application.workoverlap.contract.model.WorkOverlapContractEngineerSaveCommand;
 
 import java.util.List;
+import java.util.Optional;
 
 public interface WorkOverlapContractEngineerRepository {
 
@@ -14,13 +15,15 @@ public interface WorkOverlapContractEngineerRepository {
 
     List<WorkOverlapContractEngineer> findByContractNo(String contractNo);
 
+    Optional<WorkOverlapContractEngineer> findById(String contractNo, long id);
+
     List<WorkOverlapContractEngineerHistory> findHistoriesByContractNo(String contractNo);
 
-    void create(WorkOverlapContractEngineerSaveCommand command);
+    long create(WorkOverlapContractEngineerSaveCommand command);
 
-    boolean update(WorkOverlapContractEngineerSaveCommand command);
+    boolean update(long id, String currentEngineerId, WorkOverlapContractEngineerSaveCommand command);
 
-    boolean delete(String contractNo, String engineerId, Integer sequenceNo);
+    boolean delete(String contractNo, long id);
 
     boolean deleteHistory(String contractNo, long historyId);
 
