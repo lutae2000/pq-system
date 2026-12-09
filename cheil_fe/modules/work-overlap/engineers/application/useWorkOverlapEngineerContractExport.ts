@@ -9,6 +9,7 @@ type ExportOptions = {
   referenceDate: string;
   remainingDays: number;
   taskPeriodDays: number;
+  contractSelection?: { includedIds: readonly string[]; excludedIds: readonly string[] };
 };
 
 const EXPORT_PAGE_SIZE = 200;
@@ -44,10 +45,19 @@ export function useWorkOverlapEngineerContractExport(canRead: boolean) {
         const batch = options.engineers.slice(index, index + MAX_PARALLEL_ENGINEERS);
         results.push(...await Promise.all(batch.map((engineer) => loadEngineerContracts(engineer, options))));
       }
-      if (results.every(({ contracts }) => contracts.length === 0)) return false;
+      const includedIds = new Set(options.contractSelection?.includedIds);
+      const excludedIds = new Set(options.contractSelection?.excludedIds);
+      const exportResults = options.contractSelection
+        ? results.map((engineer) => ({
+            ...engineer,
+            contracts: engineer.contracts.filter((contract) =>
+              (contract.checkYn || includedIds.has(contract.contractNo)) && !excludedIds.has(contract.contractNo)),
+          }))
+        : results;
+      if (exportResults.every(({ contracts }) => contracts.length === 0)) return false;
 
       const { downloadEngineerContractsWorkbook } = await import("../presentation/engineerContractsExcel");
-      await downloadEngineerContractsWorkbook(results, options.referenceDate, options.taskPeriodDays);
+      await downloadEngineerContractsWorkbook(exportResults, options.referenceDate, options.taskPeriodDays);
       return true;
     },
   });

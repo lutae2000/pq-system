@@ -2,11 +2,12 @@
 
 import { DateInput } from "@/components/common/DateTimeInput";
 import BadgeOutlinedIcon from "@mui/icons-material/BadgeOutlined";
+import FileDownloadOutlinedIcon from "@mui/icons-material/FileDownloadOutlined";
 import EngineeringOutlinedIcon from "@mui/icons-material/EngineeringOutlined";
 import KeyboardDoubleArrowLeftOutlinedIcon from "@mui/icons-material/KeyboardDoubleArrowLeftOutlined";
 import KeyboardDoubleArrowRightOutlinedIcon from "@mui/icons-material/KeyboardDoubleArrowRightOutlined";
 import WorkOutlineOutlinedIcon from "@mui/icons-material/WorkOutlineOutlined";
-import { Alert, Box, Card, CardContent, Chip, FormControlLabel, IconButton, MenuItem, Stack, Switch, TextField, Tooltip, Typography } from "@mui/material";
+import { Alert, Box, Button, Card, CardContent, Chip, FormControlLabel, IconButton, MenuItem, Stack, Switch, TextField, Tooltip, Typography } from "@mui/material";
 import type {
   GridColDef,
   GridPaginationModel,
@@ -617,6 +618,26 @@ export function WorkOverlapEngineerListPage() {
     });
   };
 
+  const handleExportSelectedContracts = () => {
+    if (!selectedEngineer) return;
+    contractExport.mutate({
+      engineers: [selectedEngineer],
+      excludeCompleted: appliedFilters.excludeCompleted,
+      referenceDate: appliedReferenceDate,
+      remainingDays: remainingDaysValue,
+      taskPeriodDays,
+      contractSelection: {
+        includedIds: [...selectedContractIds],
+        excludedIds: [...deselectedContractIds],
+      },
+    }, {
+      onSuccess: (downloaded) => {
+        if (!downloaded) showInfo("내보낼 체크된 참여 계약이 없습니다.");
+      },
+      onError: (error) => showError(error.message),
+    });
+  };
+
   const handleSearch = (keyword: string) => {
     if (!isQueryValid) {
       return;
@@ -920,16 +941,27 @@ export function WorkOverlapEngineerListPage() {
                   <Typography sx={{ fontWeight: 800 }} variant="h6">
                     참여 계약 현황
                   </Typography>
-                  <Tooltip title={engineerListCollapsed ? "기술인 목록 펼치기" : "기술인 목록 접기"}>
-                    <IconButton
-                      color="primary"
-                      onClick={() => setEngineerListCollapsed((current) => !current)}
+                  <Stack direction="row" spacing={1} sx={{ alignItems: "center" }}>
+                    <Button
+                      disabled={!canRead || !isQueryValid || remainingDaysValue < 1 || contractExport.isPending || selectedContractsRowCount === 0}
+                      onClick={handleExportSelectedContracts}
                       size="small"
-                      sx={{ mt: -0.25 }}
+                      startIcon={<FileDownloadOutlinedIcon />}
+                      variant="outlined"
                     >
-                      {engineerListCollapsed ? <KeyboardDoubleArrowRightOutlinedIcon fontSize="small" /> : <KeyboardDoubleArrowLeftOutlinedIcon fontSize="small" />}
-                    </IconButton>
-                  </Tooltip>
+                      체크 항목 엑셀
+                    </Button>
+                    <Tooltip title={engineerListCollapsed ? "기술인 목록 펼치기" : "기술인 목록 접기"}>
+                      <IconButton
+                        color="primary"
+                        onClick={() => setEngineerListCollapsed((current) => !current)}
+                        size="small"
+                        sx={{ mt: -0.25 }}
+                      >
+                        {engineerListCollapsed ? <KeyboardDoubleArrowRightOutlinedIcon fontSize="small" /> : <KeyboardDoubleArrowLeftOutlinedIcon fontSize="small" />}
+                      </IconButton>
+                    </Tooltip>
+                  </Stack>
                 </Box>
 
                 <Box sx={{ alignItems: "stretch", display: "flex", flexWrap: "wrap", gap: 0.75 }}>
@@ -1019,6 +1051,7 @@ export function WorkOverlapEngineerListPage() {
                       onRowSelectionModelChange={handleContractSelectionModelChange}
                       showPageNumbers
                       showXlsxExportButton
+                      xlsxExportDisabled={!canRead || !isQueryValid || remainingDaysValue < 1 || contractExport.isPending || selectedContractsRowCount === 0}
                       wrapperMinHeight="100%"
                       sx={{
                         height: "100%",
