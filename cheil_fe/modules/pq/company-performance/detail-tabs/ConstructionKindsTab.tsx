@@ -20,7 +20,7 @@ import { useCallback, useMemo, useState } from "react";
 
 import { EnterpriseDataGrid, type EnterpriseRowActionConfirm } from "@/components/common/EnterpriseDataGrid";
 import { useCurrentMenuPermission } from "@/lib/permissions/useCurrentMenuPermission";
-import { listConstructionTypes, type ConstructionTypeRecord } from "@/modules/code/construction-types/api";
+import { useConstructionTypeOptions } from "@/modules/common/reference/useReferenceOptions";
 import {
   createCompanyPerformanceConstructionKind,
   deleteCompanyPerformanceConstructionKind,
@@ -123,14 +123,12 @@ export function ConstructionKindsTab({ readOnly = false, record, requestConfirma
     enabled: Boolean(record.seq),
   });
 
-  const constructionTypesQuery = useQuery({
-    queryKey: ["construction-types", "company-performance", "useYn=true"],
-    queryFn: () => listConstructionTypes({ useYn: "Y" }),
-  });
+  const constructionTypesQuery = useConstructionTypeOptions({ useYn: "All" });
+  const constructionTypes = constructionTypesQuery.data?.items;
 
-  const constructionTypeRecords = useMemo<ConstructionTypeRecord[]>(
+  const constructionTypeRecords = useMemo(
     () =>
-      [...(constructionTypesQuery.data ?? [])].sort(
+      [...(constructionTypes ?? [])].sort(
         (left, right) =>
           left.codeLevel - right.codeLevel ||
           text(left.level1Code).localeCompare(text(right.level1Code)) ||
@@ -138,13 +136,13 @@ export function ConstructionKindsTab({ readOnly = false, record, requestConfirma
           text(left.level3Code).localeCompare(text(right.level3Code)) ||
           text(left.codeName).localeCompare(text(right.codeName)),
       ),
-    [constructionTypesQuery.data],
+    [constructionTypes],
   );
 
   const level1Options = useMemo<CodeOption[]>(() => {
     const options = new Map<string, string>();
     for (const code of constructionTypeRecords) {
-      if (code.codeLevel === 1 && code.level1Code && !options.has(code.level1Code)) {
+      if (code.useYn && code.codeLevel === 1 && code.level1Code && !options.has(code.level1Code)) {
         options.set(code.level1Code, code.codeName);
       }
     }
@@ -155,7 +153,7 @@ export function ConstructionKindsTab({ readOnly = false, record, requestConfirma
     const options = new Map<string, CodeOption>();
     for (const code of constructionTypeRecords) {
       const key = constructionTypePathKey(code.level1Code, code.level2Code);
-      if (code.codeLevel === 2 && code.level2Code && !options.has(key)) {
+      if (code.useYn && code.codeLevel === 2 && code.level2Code && !options.has(key)) {
         options.set(key, {
           label: constructionTypeOptionLabel(code.level2Code, code.codeName),
           level1Code: code.level1Code,
@@ -170,7 +168,7 @@ export function ConstructionKindsTab({ readOnly = false, record, requestConfirma
     const options = new Map<string, CodeOption>();
     for (const code of constructionTypeRecords) {
       const key = constructionTypePathKey(code.level1Code, code.level2Code, code.level3Code);
-      if (code.codeLevel === 3 && code.level3Code && !options.has(key)) {
+      if (code.useYn && code.codeLevel === 3 && code.level3Code && !options.has(key)) {
         options.set(key, {
           label: constructionTypeOptionLabel(code.level3Code, code.codeName || code.level3Code),
           level1Code: code.level1Code,
@@ -190,8 +188,8 @@ export function ConstructionKindsTab({ readOnly = false, record, requestConfirma
   const level2LabelByPath = useMemo(() => {
     const labels = new Map<string, string>();
     for (const code of constructionTypeRecords) {
-      if (code.codeLevel === 2 && code.level2Code) {
-        labels.set(constructionTypePathKey(code.level1Code, code.level2Code), constructionTypeOptionLabel(code.level2Code, code.codeName));
+      if (code.codeLevel === 2 && code.level2Code && code.codeName) {
+        labels.set(constructionTypePathKey(code.level1Code, code.level2Code), code.codeName);
       }
     }
     return labels;
@@ -200,10 +198,10 @@ export function ConstructionKindsTab({ readOnly = false, record, requestConfirma
   const level3LabelByPath = useMemo(() => {
     const labels = new Map<string, string>();
     for (const code of constructionTypeRecords) {
-      if (code.codeLevel === 3 && code.level3Code) {
+      if (code.codeLevel === 3 && code.level3Code && code.codeName) {
         labels.set(
           constructionTypePathKey(code.level1Code, code.level2Code, code.level3Code),
-          constructionTypeOptionLabel(code.level3Code, code.codeName),
+          code.codeName,
         );
       }
     }
@@ -215,20 +213,12 @@ export function ConstructionKindsTab({ readOnly = false, record, requestConfirma
       const level1Name = constructionTypeRecords.find(
         (code) => code.codeLevel === 1 && code.level1Code === row.level1Code,
       )?.codeName;
-      const level2Name = constructionTypeRecords.find(
-        (code) => code.codeLevel === 2 && code.level1Code === row.level1Code && code.level2Code === row.level2Code,
-      )?.codeName;
-      const level3Name = constructionTypeRecords.find(
-        (code) =>
-          code.codeLevel === 3 &&
-          code.level1Code === row.level1Code &&
-          code.level2Code === row.level2Code &&
-          code.level3Code === row.level3Code,
-      )?.codeName;
+      const level2Name = level2LabelByPath.get(constructionTypePathKey(row.level1Code, row.level2Code));
+      const level3Name = level3LabelByPath.get(constructionTypePathKey(row.level1Code, row.level2Code, row.level3Code));
 
       return [level1Name, level2Name, level3Name].filter(Boolean).join(" / ");
     },
-    [constructionTypeRecords],
+    [constructionTypeRecords, level2LabelByPath, level3LabelByPath],
   );
 
   const rows = useMemo(

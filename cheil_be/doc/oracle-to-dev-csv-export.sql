@@ -71,7 +71,7 @@ FROM PQ_ENGR_CAREERDETAIL c JOIN ids ON ids.RESIDENTNO=c.RESIDENTNO
 ORDER BY ids.engr_id, c.SEQ, c.STARTDT;
 
 -- company_performances.csv
-SELECT SEQ seq, JOBSEQ job_seq, JOBNAME job_name, OURYN job_own_yn,
+SELECT SEQ seq, JOBSEQ job_seq, JOBNAME2 job_name, OURYN job_own_yn,
                                         ALLYN general_management, STARTDT contract_from_date, ENDDT contract_to_date,
                                         FINISHYN job_finish_yn, STOPDT stop_date, JOBSPEC summary, JOBTYPE job_type,
                                         JOINTRT job_ratio, CONTAMT contract_amt, OURAMT own_amt, ORDPLACE order_client,

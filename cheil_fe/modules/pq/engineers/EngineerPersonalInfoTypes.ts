@@ -130,6 +130,7 @@ export type CareerDetailRecord = {
   joinDay: number;
   joinYn: string;
   method: string;
+  orderClient?: string;
   partDay: number;
   proPart: string;
   recordId?: number | null;

@@ -75,6 +75,7 @@ export type BackendEngineerCareerDetail = {
   joinDay: number | null;
   joinYn: string | null;
   method: string | null;
+  orderClient?: string | null;
   partDay: number | null;
   proPart: string | null;
   recordId: number | null;
@@ -363,6 +364,7 @@ function mapProfile(profile: BackendEngineerProfile): EngineerProfileView {
       joinDay: item.joinDay ?? 0,
       joinYn: text(item.joinYn),
       method: text(item.method),
+      orderClient: text(item.orderClient),
       partDay: item.partDay ?? 0,
       proPart: text(item.proPart),
       recordId: item.recordId,

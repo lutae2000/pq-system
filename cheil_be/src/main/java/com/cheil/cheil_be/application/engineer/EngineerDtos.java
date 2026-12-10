@@ -79,6 +79,7 @@ public final class EngineerDtos {
             Long recordId,
             String engrId,
             String jobName,
+            String orderClient,
             Integer seq,
             String startDt,
             String endDt,

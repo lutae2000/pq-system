@@ -21,7 +21,7 @@ import org.springframework.web.bind.annotation.RestController;
 import com.cheil.cheil_be.application.companyperformance.port.in.CompanyPerformanceAdminUseCase;
 import com.cheil.cheil_be.application.companyperformance.port.in.CompanyPerformanceSearchCondition;
 import com.cheil.cheil_be.application.companyperformance.service.CompanyPerformanceContractPeriodQueryService;
-import com.cheil.cheil_be.application.companyperformance.service.CompanyPerformanceConstructionKindQueryService;
+import com.cheil.cheil_be.application.companyperformance.port.in.CompanyPerformanceConstructionKindUseCase;
 import com.cheil.cheil_be.application.companyperformance.port.in.CompanyPerformanceEngineerUseCase;
 import com.cheil.cheil_be.application.companyperformance.service.CompanyPerformanceMatchService;
 import com.cheil.cheil_be.application.companyperformance.service.CompanyPerformanceOutlineQueryService;
@@ -37,7 +37,7 @@ public class CompanyPerformanceController {
 
     private final CompanyPerformanceAdminUseCase companyPerformanceAdminUseCase;
     private final CompanyPerformanceContractPeriodQueryService companyPerformanceContractPeriodQueryService;
-    private final CompanyPerformanceConstructionKindQueryService companyPerformanceConstructionKindQueryService;
+    private final CompanyPerformanceConstructionKindUseCase companyPerformanceConstructionKindUseCase;
     private final CompanyPerformanceEngineerUseCase companyPerformanceEngineerUseCase;
     private final CompanyPerformanceMatchService companyPerformanceMatchService;
     private final CompanyPerformanceOutlineQueryService companyPerformanceOutlineQueryService;
@@ -199,7 +199,9 @@ public class CompanyPerformanceController {
     @GetMapping("/{seq}/construction-kinds")
     public ResponseEntity<List<CompanyPerformanceConstructionKindResponse>> listConstructionKinds(@PathVariable Long seq) {
         companyPerformanceAdminUseCase.findById(seq);
-        return ResponseEntity.ok(companyPerformanceConstructionKindQueryService.findByPerformanceSeq(seq));
+        return ResponseEntity.ok(companyPerformanceConstructionKindUseCase.findByPerformanceSeq(seq).stream()
+                .map(CompanyPerformanceConstructionKindResponse::from)
+                .toList());
     }
 
     /**
@@ -214,7 +216,8 @@ public class CompanyPerformanceController {
             @RequestBody CompanyPerformanceConstructionKindRequest request
     ) {
         companyPerformanceAdminUseCase.findById(seq);
-        return ResponseEntity.ok(companyPerformanceConstructionKindQueryService.create(seq, request));
+        return ResponseEntity.ok(CompanyPerformanceConstructionKindResponse.from(
+                companyPerformanceConstructionKindUseCase.create(seq, request.toCommand())));
     }
 
     /**
@@ -230,7 +233,8 @@ public class CompanyPerformanceController {
             @RequestBody CompanyPerformanceConstructionKindRequest request
     ) {
         companyPerformanceAdminUseCase.findById(seq);
-        return ResponseEntity.ok(companyPerformanceConstructionKindQueryService.update(seq, constructionKindId, request));
+        return ResponseEntity.ok(CompanyPerformanceConstructionKindResponse.from(
+                companyPerformanceConstructionKindUseCase.update(seq, constructionKindId, request.toCommand())));
     }
 
     /**
@@ -242,7 +246,7 @@ public class CompanyPerformanceController {
     @DeleteMapping("/{seq}/construction-kinds/{constructionKindId}")
     public ResponseEntity<Void> deleteConstructionKind(@PathVariable Long seq, @PathVariable Long constructionKindId) {
         companyPerformanceAdminUseCase.findById(seq);
-        companyPerformanceConstructionKindQueryService.delete(seq, constructionKindId);
+        companyPerformanceConstructionKindUseCase.delete(seq, constructionKindId);
         return ResponseEntity.noContent().build();
     }
 

@@ -88,6 +88,7 @@ class EngineerAdminServiceTest {
         var project = mock(CompanyPerformance.class);
         when(project.seq()).thenReturn(10L);
         when(project.jobName()).thenReturn("Linked project");
+        when(project.orderClient()).thenReturn("Ordering organization");
         when(project.contractFromDate()).thenReturn("20240201");
         when(project.contractToDate()).thenReturn("20240501");
         when(companyPerformanceRepository.findByIds(List.of(10L, 20L))).thenReturn(List.of(project));
@@ -101,6 +102,7 @@ class EngineerAdminServiceTest {
         assertThat(histories).extracting(EngineerDtos.CareerDetail::recordId).containsExactly(1L, 2L, 3L);
         assertThat(histories.getFirst()).satisfies(history -> {
             assertThat(history.jobName()).isEqualTo("Linked project");
+            assertThat(history.orderClient()).isEqualTo("Ordering organization");
             assertThat(history.startDt()).isEqualTo("20240301");
             assertThat(history.endDt()).isEqualTo("20240401");
             assertThat(history.contractFromDate()).isEqualTo("20240201");
@@ -110,6 +112,7 @@ class EngineerAdminServiceTest {
         assertThat(histories.subList(1, histories.size())).allSatisfy(history -> {
             assertThat(history.contractFromDate()).isNull();
             assertThat(history.contractToDate()).isNull();
+            assertThat(history.orderClient()).isEmpty();
             assertThat(history.contractPeriods()).isEmpty();
         });
     }

@@ -66,6 +66,7 @@ class EngineerProjectHistoryEntity extends AuditEntity {
                 id,
                 engrId,
                 project == null ? "" : emptyIfNull(project.jobName()),
+                project == null ? "" : emptyIfNull(project.orderClient()),
                 seq,
                 startDt,
                 endDt,

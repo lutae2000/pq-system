@@ -1,14 +1,14 @@
 package com.cheil.cheil_be.application.companyperformance.port.out;
 
-import com.cheil.cheil_be.adapter.in.web.companyperformance.CompanyPerformanceConstructionKindRequest;
-import com.cheil.cheil_be.adapter.in.web.companyperformance.CompanyPerformanceConstructionKindResponse;
+import com.cheil.cheil_be.application.companyperformance.model.ConstructionKind;
+import com.cheil.cheil_be.application.companyperformance.model.ConstructionKindCodes;
 
 import java.util.List;
 
 public interface CompanyPerformanceConstructionKindRepository {
-    List<CompanyPerformanceConstructionKindResponse> findByPerformanceSeq(Long seq);
-    CompanyPerformanceConstructionKindResponse findById(Long seq, Long id);
-    Long create(Long seq, CompanyPerformanceConstructionKindRequest request);
-    int update(Long seq, Long id, CompanyPerformanceConstructionKindRequest request);
+    List<ConstructionKind> findByPerformanceSeq(Long seq);
+    ConstructionKind findById(Long seq, Long id);
+    Long create(Long seq, ConstructionKindCodes codes);
+    int update(Long seq, Long id, ConstructionKindCodes codes);
     int delete(Long seq, Long id);
 }

@@ -43,10 +43,11 @@ export function PerformanceHistoryTab({ canRead, engineerId, performanceRefs }: 
 
   const columns = useMemo<GridColDef<CareerDetailRecord>[]>(
     () => {
-      const leftAlignedFields = new Set(["jobName", "compName", "method", "remark"]);
+      const leftAlignedFields = new Set(["jobName", "orderClient", "compName", "method", "remark"]);
       const columns: GridColDef<CareerDetailRecord>[] = [
       { field: "seq", headerName: "회사실적 ID", minWidth: 90, flex: 1, align: "center", headerAlign: "center", rowSpanValueGetter: projectCellSpanKey },
       { field: "jobName", headerName: "용역명", minWidth: 240, flex: 1.2, headerAlign: "center", rowSpanValueGetter: projectCellSpanKey },
+      { field: "orderClient", headerName: "발주처명", minWidth: 160, flex: 1, headerAlign: "center", rowSpanValueGetter: projectCellSpanKey },
       {
         field: "startDate",
         headerName: "참여시작",

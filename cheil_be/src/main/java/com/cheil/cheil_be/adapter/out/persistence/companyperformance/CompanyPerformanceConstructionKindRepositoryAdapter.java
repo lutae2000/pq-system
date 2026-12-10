@@ -1,7 +1,7 @@
 package com.cheil.cheil_be.adapter.out.persistence.companyperformance;
 
-import com.cheil.cheil_be.adapter.in.web.companyperformance.CompanyPerformanceConstructionKindRequest;
-import com.cheil.cheil_be.adapter.in.web.companyperformance.CompanyPerformanceConstructionKindResponse;
+import com.cheil.cheil_be.application.companyperformance.model.ConstructionKind;
+import com.cheil.cheil_be.application.companyperformance.model.ConstructionKindCodes;
 import com.cheil.cheil_be.application.companyperformance.port.out.CompanyPerformanceConstructionKindRepository;
 import java.util.List;
 import lombok.RequiredArgsConstructor;
@@ -16,15 +16,13 @@ public class CompanyPerformanceConstructionKindRepositoryAdapter
   private static final String COLUMNS = "id, seq, level1_code, level2_code, level3_code";
 
   @Override
-  public List<CompanyPerformanceConstructionKindResponse> findByPerformanceSeq(Long seq) {
+  public List<ConstructionKind> findByPerformanceSeq(Long seq) {
     return jdbcClient
         .sql(
             """
             SELECT k.id, k.seq, k.level1_code, k.level2_code, k.level3_code
             FROM company_performance_construction_kinds k
-            INNER JOIN construction_type c ON c.level1_code = k.level1_code
-                AND c.level2_code = k.level2_code AND c.level3_code = k.level3_code
-            WHERE k.seq = :seq AND c.use_yn = TRUE
+            WHERE k.seq = :seq
             """)
         .param("seq", seq)
         .query((rs, n) -> map(rs))
@@ -32,7 +30,7 @@ public class CompanyPerformanceConstructionKindRepositoryAdapter
   }
 
   @Override
-  public CompanyPerformanceConstructionKindResponse findById(Long seq, Long id) {
+  public ConstructionKind findById(Long seq, Long id) {
     return jdbcClient
         .sql(
             "SELECT "
@@ -46,22 +44,22 @@ public class CompanyPerformanceConstructionKindRepositoryAdapter
   }
 
   @Override
-  public Long create(Long seq, CompanyPerformanceConstructionKindRequest r) {
+  public Long create(Long seq, ConstructionKindCodes codes) {
     return jdbcClient
         .sql(
             "INSERT INTO company_performance_construction_kinds"
                 + " (seq,level1_code,level2_code,level3_code) VALUES"
                 + " (:seq,:level1Code,:level2Code,:level3Code) RETURNING id")
         .param("seq", seq)
-        .param("level1Code", r.level1Code())
-        .param("level2Code", r.level2Code())
-        .param("level3Code", r.level3Code())
+        .param("level1Code", codes.level1Code())
+        .param("level2Code", codes.level2Code())
+        .param("level3Code", codes.level3Code())
         .query(Long.class)
         .single();
   }
 
   @Override
-  public int update(Long seq, Long id, CompanyPerformanceConstructionKindRequest r) {
+  public int update(Long seq, Long id, ConstructionKindCodes codes) {
     return jdbcClient
         .sql(
             "UPDATE company_performance_construction_kinds SET"
@@ -69,9 +67,9 @@ public class CompanyPerformanceConstructionKindRepositoryAdapter
                 + " WHERE id=:id AND seq=:seq")
         .param("id", id)
         .param("seq", seq)
-        .param("level1Code", r.level1Code())
-        .param("level2Code", r.level2Code())
-        .param("level3Code", r.level3Code())
+        .param("level1Code", codes.level1Code())
+        .param("level2Code", codes.level2Code())
+        .param("level3Code", codes.level3Code())
         .update();
   }
 
@@ -84,9 +82,9 @@ public class CompanyPerformanceConstructionKindRepositoryAdapter
         .update();
   }
 
-  private CompanyPerformanceConstructionKindResponse map(java.sql.ResultSet rs)
+  private ConstructionKind map(java.sql.ResultSet rs)
       throws java.sql.SQLException {
-    return new CompanyPerformanceConstructionKindResponse(
+    return new ConstructionKind(
         rs.getLong("id"),
         rs.getLong("seq"),
         rs.getString("level1_code"),

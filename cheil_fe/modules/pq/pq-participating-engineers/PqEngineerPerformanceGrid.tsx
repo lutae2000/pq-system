@@ -35,6 +35,7 @@ function createEngineerHistoryPerformanceColumns(
   const columns: GridColDef<EngineerProjectHistoryReviewRecord>[] = [
     { field: "seq", headerName: "이력 ID", minWidth: 80, flex: 1, align: "center", headerAlign: "center", rowSpanValueGetter: historyCellSpanKey },
     { field: "jobName", headerName: "이력명", minWidth: 240, flex: 1, align: "center", headerAlign: "center", rowSpanValueGetter: historyCellSpanKey },
+    { field: "orderClient", headerName: "발주처명", minWidth: 160, flex: 1, align: "center", headerAlign: "center", rowSpanValueGetter: historyCellSpanKey },
     { field: "contractFromDate", headerName: "계약 시작일", width: 110, valueFormatter: (value) => formatDate(value), align: "center", headerAlign: "center" },
     { field: "contractToDate", headerName: "계약 종료일", width: 110, valueFormatter: (value) => formatDate(value), align: "center", headerAlign: "center" },
     { field: "startDate", headerName: "참여시작", width: 110, valueFormatter: (value) => formatDate(value), align: "center", headerAlign: "center" },
