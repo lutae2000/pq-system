@@ -21,7 +21,7 @@ public final class WorkOverlapContractEligibilitySql {
                        %s AS restart_date
             ) dates
             CROSS JOIN LATERAL (
-                SELECT CASE WHEN dates.restart_date > CAST(:referenceDate AS date)
+                SELECT CASE WHEN dates.restart_date IS NOT NULL
                             THEN dates.service_end - CAST(:referenceDate AS date) + 1
                             ELSE COALESCE(dates.management_end, dates.service_end)
                                  - COALESCE(dates.stop_end,

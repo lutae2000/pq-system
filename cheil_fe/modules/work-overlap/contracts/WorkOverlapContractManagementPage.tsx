@@ -317,6 +317,14 @@ export function WorkOverlapContractManagementPage() {
         <Chip color={row.publicContractYn ? "success" : "error"} label={row.publicContractYn ? "공개" : "미공개"} size="small" variant={row.publicContractYn ? "filled" : "outlined"} />
       ),
     },
+    {
+      field: "cemsConfirm",
+      headerName: "CEMS",
+      width: 90,
+      align: "center",
+      headerAlign: "center",
+      renderCell: ({ row }: GridRenderCellParams<WorkOverlapContractRecord>) => renderCemsChip(row.cemsConfirm),
+    },
     { field: "serviceName", headerName: "용역명", minWidth: 300, flex: 1.4, valueGetter: (_value, row) => displayText(row.serviceName) },
     {
       field: "constructionStartDate",
@@ -387,14 +395,6 @@ export function WorkOverlapContractManagementPage() {
       align: "center",
       headerAlign: "center",
       renderCell: ({ row }: GridRenderCellParams<WorkOverlapContractRecord>) => renderReceiptChip(row.participateListDocument),
-    },
-    {
-      field: "cemsConfirm",
-      headerName: "CEMS 승인여부",
-      width: 120,
-      align: "center",
-      headerAlign: "center",
-      renderCell: ({ row }: GridRenderCellParams<WorkOverlapContractRecord>) => renderCemsChip(row.cemsConfirm),
     },
   ];
   const openEditDialog = useCallback((record: WorkOverlapContractRecord) => {
