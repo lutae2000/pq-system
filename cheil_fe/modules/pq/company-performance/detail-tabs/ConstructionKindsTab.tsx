@@ -32,7 +32,7 @@ import {
 } from "@/modules/pq/company-performance/api";
 import { companyPerformanceQueryKeys } from "@/modules/pq/company-performance/application/queryKeys";
 import { useInvalidateCompanyPerformanceConstructionKinds } from "@/modules/pq/company-performance/application/useCompanyPerformanceMutations";
-import { displayBlank, displayTarget, tempId, text, type CodeOption } from "@/modules/pq/company-performance/detail-tabs/detailTabUtils";
+import { displayTarget, tempId, text, type CodeOption } from "@/modules/pq/company-performance/detail-tabs/detailTabUtils";
 
 type ConstructionKindsTabProps = {
   readOnly?: boolean;
@@ -43,6 +43,9 @@ type ConstructionKindsTabProps = {
 const constructionTypePathKey = (...codes: Array<string | null | undefined>) => codes.map(text).join("\u0000");
 
 const constructionTypeOptionLabel = (code: string, label: string) => (label ? `${code} - ${label}` : code);
+
+const constructionKindCellLabel = (code: string | null, label: string | undefined) =>
+  code ? constructionTypeOptionLabel(code, label || "코드명 미등록") : "";
 
 const sortConstructionKindRows = (
   left: CompanyPerformanceConstructionKindRecord,
@@ -180,29 +183,12 @@ export function ConstructionKindsTab({ readOnly = false, record, requestConfirma
     return [...options.values()];
   }, [constructionTypeRecords]);
 
-  const level1LabelByCode = useMemo(
-    () => new Map(level1Options.map((option) => [String(option.value), option.label])),
-    [level1Options],
-  );
-
-  const level2LabelByPath = useMemo(() => {
+  const labelByPath = useMemo(() => {
     const labels = new Map<string, string>();
     for (const code of constructionTypeRecords) {
-      if (code.codeLevel === 2 && code.level2Code && code.codeName) {
-        labels.set(constructionTypePathKey(code.level1Code, code.level2Code), code.codeName);
-      }
-    }
-    return labels;
-  }, [constructionTypeRecords]);
-
-  const level3LabelByPath = useMemo(() => {
-    const labels = new Map<string, string>();
-    for (const code of constructionTypeRecords) {
-      if (code.codeLevel === 3 && code.level3Code && code.codeName) {
-        labels.set(
-          constructionTypePathKey(code.level1Code, code.level2Code, code.level3Code),
-          code.codeName,
-        );
+      const path = [code.level1Code, code.level2Code, code.level3Code].slice(0, code.codeLevel);
+      if (code.codeName) {
+        labels.set(constructionTypePathKey(...path), code.codeName);
       }
     }
     return labels;
@@ -210,15 +196,13 @@ export function ConstructionKindsTab({ readOnly = false, record, requestConfirma
 
   const constructionKindTargetLabel = useCallback(
     (row: CompanyPerformanceConstructionKindRecord) => {
-      const level1Name = constructionTypeRecords.find(
-        (code) => code.codeLevel === 1 && code.level1Code === row.level1Code,
-      )?.codeName;
-      const level2Name = level2LabelByPath.get(constructionTypePathKey(row.level1Code, row.level2Code));
-      const level3Name = level3LabelByPath.get(constructionTypePathKey(row.level1Code, row.level2Code, row.level3Code));
+      const level1Name = labelByPath.get(constructionTypePathKey(row.level1Code));
+      const level2Name = labelByPath.get(constructionTypePathKey(row.level1Code, row.level2Code));
+      const level3Name = labelByPath.get(constructionTypePathKey(row.level1Code, row.level2Code, row.level3Code));
 
       return [level1Name, level2Name, level3Name].filter(Boolean).join(" / ");
     },
-    [constructionTypeRecords, level2LabelByPath, level3LabelByPath],
+    [labelByPath],
   );
 
   const rows = useMemo(
@@ -366,7 +350,8 @@ export function ConstructionKindsTab({ readOnly = false, record, requestConfirma
           />
         ),
         rowSpanValueGetter: (_value, row) => text(row.level1Code),
-        renderCell: (params) => level1LabelByCode.get(text(params.row.level1Code)) ?? displayBlank(params.row.level1Code),
+        renderCell: ({ row }) =>
+          constructionKindCellLabel(row.level1Code, labelByPath.get(constructionTypePathKey(row.level1Code))),
         type: "singleSelect",
         valueOptions: level1Options,
       },
@@ -391,8 +376,8 @@ export function ConstructionKindsTab({ readOnly = false, record, requestConfirma
           />
         ),
         rowSpanValueGetter: (_value, row) => constructionTypePathKey(row.level1Code, row.level2Code),
-        renderCell: (params) =>
-          level2LabelByPath.get(constructionTypePathKey(params.row.level1Code, params.row.level2Code)) ?? displayBlank(params.row.level2Code),
+        renderCell: ({ row }) =>
+          constructionKindCellLabel(row.level2Code, labelByPath.get(constructionTypePathKey(row.level1Code, row.level2Code))),
         type: "singleSelect",
         valueOptions: ({ row }) =>
           row ? level2Options.filter((option) => !text(row.level1Code) || option.level1Code === text(row.level1Code)) : level2Options,
@@ -423,9 +408,8 @@ export function ConstructionKindsTab({ readOnly = false, record, requestConfirma
             params={params}
           />
         ),
-        renderCell: (params) =>
-          level3LabelByPath.get(constructionTypePathKey(params.row.level1Code, params.row.level2Code, params.row.level3Code)) ??
-          displayBlank(params.row.level3Code),
+        renderCell: ({ row }) =>
+          constructionKindCellLabel(row.level3Code, labelByPath.get(constructionTypePathKey(row.level1Code, row.level2Code, row.level3Code))),
         type: "singleSelect",
         valueOptions: ({ row }) =>
           row
@@ -496,11 +480,9 @@ export function ConstructionKindsTab({ readOnly = false, record, requestConfirma
       cancelRowEdit,
       confirmDeleteRow,
       deleteMutation.isPending,
-      level1LabelByCode,
+      labelByPath,
       level1Options,
-      level2LabelByPath,
       level2Options,
-      level3LabelByPath,
       level3Options,
       rowModesModel,
     ],
