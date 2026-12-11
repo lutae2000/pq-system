@@ -31,6 +31,7 @@ export function useEngineerPersonalInfoQueries({ activeEngineerId, activeEnginee
   const selectedEngineerDetailQuery = useQuery({
     queryKey: engineerPersonalInfoQueryKeys.profile(activeEngineerId),
     queryFn: () => getEngineerProfile(activeEngineerId),
+    staleTime: 0,
     enabled:
       tabQueryEnabled &&
       Boolean(activeEngineerId) &&

@@ -1175,6 +1175,9 @@ export function EngineerPersonalInfoPage() {
   };
 
   const handleRowClick = (params: GridRowParams<EngineerSummary>) => {
+    if (params.row.id === selectedEngineerId && !params.row.isNew) {
+      void selectedEngineerDetailQuery.refetch();
+    }
     setSelectedEngineerId(params.row.id);
     setSelectedCareerRowId("");
     setSelectedCertificateRowId("");
