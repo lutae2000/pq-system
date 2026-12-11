@@ -72,7 +72,7 @@ function WorkOverlapContractDetailLink({ enabled, onOpen }: { enabled: boolean; 
 }
 
 type WorkOverlapContractFilters = Omit<WorkOverlapContractSearchParams, "page" | "size" | "referenceDate"> & {
-  cemsConfirm: "" | "true" | "false";
+  cemsRegistered: "" | "true" | "false";
 };
 
 const EMPTY_ROWS: WorkOverlapContractRecord[] = [];
@@ -83,7 +83,7 @@ const DEFAULT_FILTERS: WorkOverlapContractFilters = {
   engineerName: "",
   constructionStartDateFrom: "",
   constructionStartDateTo: "",
-  cemsConfirm: "",
+  cemsRegistered: "",
   participateListDocument: "",
   performanceCertification: "",
   status: "",
@@ -97,10 +97,10 @@ const RECEIPT_STATUS_OPTIONS = [
   { label: "미수령", value: "false" },
 ];
 
-const CEMS_CONFIRM_OPTIONS = [
+const CEMS_REGISTRATION_OPTIONS = [
   { label: "전체", value: "" },
-  { label: "승인", value: "true" },
-  { label: "미승인", value: "false" },
+  { label: "등록", value: "true" },
+  { label: "미등록", value: "false" },
 ];
 
 const STATUS_OPTIONS = [
@@ -186,7 +186,27 @@ const SUMMARY_ITEMS = [
   },
 ] as const;
 
+function renderReceiptChip(received: boolean) {
+  return (
+    <Chip
+      color={received ? "success" : "default"}
+      label={received ? "수령" : "미수령"}
+      size="small"
+      variant={received ? "filled" : "outlined"}
+    />
+  );
+}
 
+function renderCemsChip(registered: boolean) {
+  return (
+    <Chip
+      color={registered ? "success" : "default"}
+      label={registered ? "등록" : "미등록"}
+      size="small"
+      variant={registered ? "filled" : "outlined"}
+    />
+  );
+}
 
 export function WorkOverlapContractManagementPage() {
   const { canCreate, canDelete, canRead, canUpdate } = useCurrentMenuPermission();
@@ -228,7 +248,7 @@ export function WorkOverlapContractManagementPage() {
       engineerName: appliedFilters.engineerName,
       constructionStartDateFrom: appliedFilters.constructionStartDateFrom,
       constructionStartDateTo: appliedFilters.constructionStartDateTo,
-      cemsConfirm: appliedFilters.cemsConfirm,
+      cemsRegistered: appliedFilters.cemsRegistered,
       participateListDocument: appliedFilters.participateListDocument,
       performanceCertification: appliedFilters.performanceCertification,
       keyword: appliedFilters.keyword,
@@ -239,12 +259,13 @@ export function WorkOverlapContractManagementPage() {
     [appliedFilters, referenceDate],
   );
 
-  const { contractsQuery, engineerCandidatesQuery, summaryQuery } = useWorkOverlapContractQueries({
+  const { contractsQuery, departmentsQuery, engineerCandidatesQuery, summaryQuery } = useWorkOverlapContractQueries({
     enabled: tabQueryEnabled,
     engineerKeyword: debouncedEngineerKeyword,
     searchParams,
     summaryParams,
   });
+  const departmentLabels = departmentsQuery.data?.labelByValue;
   const engineerOptions = useMemo(() => engineerCandidatesQuery.data ?? [], [engineerCandidatesQuery.data]);
   const pageData = contractsQuery.data ?? pageDataPlaceholder;
 
@@ -271,29 +292,7 @@ export function WorkOverlapContractManagementPage() {
     }
   };
 
-  const renderReceiptChip = (received: boolean) => {
-    return (
-      <Chip
-        color={received ? "success" : "default"}
-        label={received ? "수령" : "미수령"}
-        size="small"
-        variant={received ? "filled" : "outlined"}
-      />
-    );
-  };
-
-  const renderCemsChip = (approved: boolean) => {
-    return (
-      <Chip
-        color={approved ? "success" : "default"}
-        label={approved ? "승인" : "미승인"}
-        size="small"
-        variant={approved ? "filled" : "outlined"}
-      />
-    );
-  };
-
-  const columns: GridColDef<WorkOverlapContractRecord>[] = [
+  const columns = useMemo<GridColDef<WorkOverlapContractRecord>[]>(() => [
     {
       field: "status",
       headerName: "상태",
@@ -318,12 +317,12 @@ export function WorkOverlapContractManagementPage() {
       ),
     },
     {
-      field: "cemsConfirm",
+      field: "cemsRegistered",
       headerName: "CEMS",
       width: 90,
       align: "center",
       headerAlign: "center",
-      renderCell: ({ row }: GridRenderCellParams<WorkOverlapContractRecord>) => renderCemsChip(row.cemsConfirm),
+      renderCell: ({ row }: GridRenderCellParams<WorkOverlapContractRecord>) => renderCemsChip(row.cemsRegistered),
     },
     { field: "serviceName", headerName: "용역명", minWidth: 300, flex: 1.4, valueGetter: (_value, row) => displayText(row.serviceName) },
     {
@@ -396,7 +395,15 @@ export function WorkOverlapContractManagementPage() {
       headerAlign: "center",
       renderCell: ({ row }: GridRenderCellParams<WorkOverlapContractRecord>) => renderReceiptChip(row.participateListDocument),
     },
-  ];
+    {
+      field: "supervisingDepartmentCode",
+      headerName: "주관부서",
+      minWidth: 120,
+      align: "center",
+      headerAlign: "center",
+      valueGetter: (_value, row) => departmentLabels?.[row.supervisingDepartmentCode ?? ""] ?? "",
+    },
+  ], [departmentLabels, referenceDate]);
   const openEditDialog = useCallback((record: WorkOverlapContractRecord) => {
     setEditingRecord(record);
     setDialogSeed((current) => current + 1);
@@ -560,13 +567,13 @@ export function WorkOverlapContractManagementPage() {
             </TextField>
             <TextField
               select
-              label="CEMS 승인여부"
-              onChange={(event) => setFilters((current) => ({ ...current, cemsConfirm: event.target.value as WorkOverlapContractFilters["cemsConfirm"] }))}
+              label="CEMS 등록 여부"
+              onChange={(event) => setFilters((current) => ({ ...current, cemsRegistered: event.target.value as WorkOverlapContractFilters["cemsRegistered"] }))}
               size="small"
               sx={standardFieldSx}
-              value={filters.cemsConfirm}
+              value={filters.cemsRegistered}
             >
-              {CEMS_CONFIRM_OPTIONS.map((option) => (
+              {CEMS_REGISTRATION_OPTIONS.map((option) => (
                 <MenuItem key={option.value} value={option.value}>
                   {option.label}
                 </MenuItem>

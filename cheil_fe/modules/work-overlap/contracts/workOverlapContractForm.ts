@@ -26,6 +26,7 @@ export const defaultWorkOverlapContractRecord = (): WorkOverlapContractRecord =>
   performanceCertification: false,
   participateListDocument: false,
   cemsConfirm: false,
+  cemsRegistered: false,
   remark: "",
   createdAt: null,
   createdId: null,
@@ -120,5 +121,6 @@ export const toWorkOverlapContractRequest = (
   performanceCertification: draft.performanceCertification,
   participateListDocument: draft.participateListDocument,
   cemsConfirm: draft.cemsConfirm,
+  cemsRegistered: draft.cemsRegistered,
   remark: text(draft.remark).trim() || null,
 });

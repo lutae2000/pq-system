@@ -1,6 +1,7 @@
 package com.cheil.cheil_be.adapter.out.persistence.workoverlap.contract;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
@@ -37,8 +38,34 @@ class WorkOverlapContractRepositoryAdapterTest {
         assertThat(result.contract().serviceName()).isEqualTo("변경 용역");
     }
 
+    @Test
+    void createsReadsAndUpdatesCemsRegistrationIndependentlyOfApproval() {
+        when(jpa.save(any(WorkOverlapContractEntity.class))).thenAnswer(call -> {
+            WorkOverlapContractEntity saved = call.getArgument(0);
+            when(jpa.findById(CONTRACT_NO)).thenReturn(Optional.of(saved));
+            return saved;
+        });
+
+        assertThat(repository.create(CONTRACT_NO, command("용역", "1000", true)).cemsRegistered()).isTrue();
+        var loaded = repository.findById(CONTRACT_NO).orElseThrow();
+        assertThat(loaded.cemsRegistered()).isTrue();
+        assertThat(loaded.cemsConfirm()).isFalse();
+
+        var omitted = repository.update(CONTRACT_NO, command("용역", "1000")).orElseThrow();
+        assertThat(omitted.changed()).isFalse();
+        assertThat(omitted.contract().cemsRegistered()).isTrue();
+
+        var updated = repository.update(CONTRACT_NO, command("용역", "1000", false)).orElseThrow();
+        assertThat(updated.changed()).isTrue();
+        assertThat(updated.contract().cemsRegistered()).isFalse();
+    }
+
     private WorkOverlapContractCommand command(String serviceName, String amount) {
+        return command(serviceName, amount, null);
+    }
+
+    private WorkOverlapContractCommand command(String serviceName, String amount, Boolean cemsRegistered) {
         return new WorkOverlapContractCommand(null, null, null, null, serviceName, null, null, null,
-                new BigDecimal(amount), null, null, null, null, null, null);
+                new BigDecimal(amount), null, null, null, null, null, cemsRegistered, null);
     }
 }

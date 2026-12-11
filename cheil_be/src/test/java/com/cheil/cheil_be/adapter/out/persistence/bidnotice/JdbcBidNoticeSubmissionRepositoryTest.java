@@ -91,6 +91,23 @@ class JdbcBidNoticeSubmissionRepositoryTest {
                     null, true, List.of(), departments, methods, selectedCodes);
             assertThat(repository.findDetails(new BidNoticeSubmissionDetailQuery(
                     2026, 2026, 1, 12, "D1", false, selectedClients), PageRequest.of(0, 25)).getTotalElements()).isZero();
+
+            try (var statement = connection.createStatement()) {
+                statement.executeUpdate("""
+                        INSERT INTO bid_notices (bid_seq, pq_submit_date, participate_yn, order_method)
+                        VALUES (10, '202612312359', 'Y', 'FAB'), (11, '202701010000', 'Y', 'FAB')
+                        """);
+            }
+            var export = new BidNoticeClientSubmissionQuery(2026, List.of(), List.of(), List.of(), List.of());
+            var exportedRows = repository.findClientExportRows(export, PageRequest.of(0, 25));
+            assertThat(exportedRows.getTotalElements()).isEqualTo(8);
+            assertThat(exportedRows.getContent())
+                    .extracting(BidNoticeSubmissionDetail::bidSeq, BidNoticeSubmissionDetail::submissionStatClientName)
+                    .containsExactly(tuple(10L, null), tuple(9L, "Excluded"), tuple(8L, "Alpha"),
+                            tuple(6L, "Zulu"), tuple(4L, null), tuple(3L, "Excluded"), tuple(2L, "Alpha"), tuple(1L, "Alpha"));
+            var filteredExport = new BidNoticeClientSubmissionQuery(2026, departments, List.of(), methods, List.of("A"));
+            assertThat(repository.findClientExportRows(filteredExport, PageRequest.of(0, 25)).getContent())
+                    .extracting(BidNoticeSubmissionDetail::bidSeq).containsExactly(8L, 1L);
         }
     }
 }

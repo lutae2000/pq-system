@@ -372,6 +372,7 @@ const toContractRecord = (contract: WorkOverlapEngineerContractRow) => {
     performanceCertification: contract.performanceCertification,
     participateListDocument: contract.participateListDocument,
     cemsConfirm: contract.cemsConfirm,
+    cemsRegistered: contract.cemsRegistered,
     remark: contract.remark,
     createdAt: contract.createdAt,
     createdId: contract.createdId,

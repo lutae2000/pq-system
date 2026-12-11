@@ -9,7 +9,7 @@ public record WorkOverlapContractSearch(
         String constructionStartDateTo,
         Boolean performanceCertification,
         Boolean participateListDocument,
-        Boolean cemsConfirm,
+        Boolean cemsRegistered,
         String status,
         String referenceDate
 ) {

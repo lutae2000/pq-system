@@ -86,6 +86,9 @@ public class WorkOverlapContractEntity extends AuditEntity {
     @Column(name = "cems_confirm", nullable = false)
     private boolean cemsConfirm;
 
+    @Column(name = "cems_registered", nullable = false)
+    private boolean cemsRegistered;
+
     @Column(name = "remark", columnDefinition = "TEXT")
     private String remark;
 
@@ -109,6 +112,9 @@ public class WorkOverlapContractEntity extends AuditEntity {
         performanceCertification = Boolean.TRUE.equals(request.performanceCertification());
         participateListDocument = Boolean.TRUE.equals(request.participateListDocument());
         cemsConfirm = Boolean.TRUE.equals(request.cemsConfirm());
+        if (request.cemsRegistered() != null) {
+            cemsRegistered = request.cemsRegistered();
+        }
         remark = request.remark();
     }
 
@@ -140,6 +146,7 @@ public class WorkOverlapContractEntity extends AuditEntity {
                 performanceCertification,
                 participateListDocument,
                 cemsConfirm,
+                cemsRegistered,
                 remark,
                 createdAt == null ? null : createdAt.toString(),
                 createdId,

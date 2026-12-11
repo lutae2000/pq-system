@@ -45,7 +45,7 @@ public class WorkOverlapContractController {
             @RequestParam(required = false) String constructionStartDateTo,
             @RequestParam(required = false) Boolean performanceCertification,
             @RequestParam(required = false) Boolean participateListDocument,
-            @RequestParam(required = false) Boolean cemsConfirm,
+            @RequestParam(required = false) Boolean cemsRegistered,
             @RequestParam(required = false) String status,
             @RequestParam(required = false) String referenceDate,
             @PageableDefault(size = 20) Pageable pageable
@@ -59,7 +59,7 @@ public class WorkOverlapContractController {
                 constructionStartDateTo,
                 performanceCertification,
                 participateListDocument,
-                cemsConfirm,
+                cemsRegistered,
                 status,
                 referenceDate,
                 PageRequests.of(pageable)
@@ -77,7 +77,7 @@ public class WorkOverlapContractController {
             @RequestParam(required = false) String constructionStartDateTo,
             @RequestParam(required = false) Boolean performanceCertification,
             @RequestParam(required = false) Boolean participateListDocument,
-            @RequestParam(required = false) Boolean cemsConfirm,
+            @RequestParam(required = false) Boolean cemsRegistered,
             @RequestParam(required = false) String status,
             @RequestParam(required = false) String referenceDate
     ) {
@@ -90,7 +90,7 @@ public class WorkOverlapContractController {
                 constructionStartDateTo,
                 performanceCertification,
                 participateListDocument,
-                cemsConfirm,
+                cemsRegistered,
                 status,
                 referenceDate
         )));

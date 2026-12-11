@@ -71,11 +71,26 @@ public class BidNoticeSubmissionStatusService implements BidNoticeSubmissionStat
     }
 
     private static List<String> clientOrderMethods(List<String> values) {
+        var selected = validateClientOrderMethods(values);
+        return selected.isEmpty() ? CLIENT_ORDER_METHODS : selected;
+    }
+
+    @Override
+    @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
+    public Page<BidNoticeSubmissionDetail> findClientExportRows(BidNoticeClientSubmissionQuery query, Pageable pageable) {
+        integerRange(query.year(), MIN_BASE_YEAR, MAX_YEAR, "year");
+        return repository.findClientExportRows(new BidNoticeClientSubmissionQuery(
+                query.year(), filterValues(query.departmentCodes(), "departmentCodes"),
+                filterValues(query.regions(), "regions"), validateClientOrderMethods(query.orderMethods()),
+                filterValues(query.clientCodes(), "clientCodes")), pageable);
+    }
+
+    private static List<String> validateClientOrderMethods(List<String> values) {
         var selected = filterValues(values, "orderMethods");
         if (!CLIENT_ORDER_METHODS.containsAll(selected)) {
             throw ApplicationException.badRequest("발주처별 제출 현황에서 조회할 수 없는 발주방식입니다.");
         }
-        return selected.isEmpty() ? CLIENT_ORDER_METHODS : selected;
+        return selected;
     }
 
     private static List<String> filterValues(List<String> values, String field) {

@@ -6,5 +6,5 @@ public record BidNoticeSubmissionDetail(
         long bidSeq, String projectName, String departmentCode, String pqSubmitDate, String g2bBidNtceNo,
         String participateYn, String bidSuccessYn, String businessType, String orderClient, String orderClientName,
         String announceDate, String bidClosingDate, String bidSubmissionDate, String bidDate, BigDecimal designAmt,
-        String superDecideEmpno
+        String superDecideEmpno, String submissionStatClientName, String orderMethod
 ) {}

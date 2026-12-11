@@ -113,8 +113,8 @@ const getCompletionHighlightTone = (row: EducationReminderCompletionRecord) => {
     .map((date) => daysUntilEducation(date, today))
     .filter((day): day is number => day !== null);
 
-  if (days.some((day) => day > 0)) return "OVERDUE";
-  if (days.some((day) => day <= 0 && day >= -UPCOMING_REMINDER_DAYS)) return "UPCOMING";
+  if (days.some((day) => day < 0)) return "OVERDUE";
+  if (days.some((day) => day >= 0 && day <= UPCOMING_REMINDER_DAYS)) return "UPCOMING";
   return "NONE";
 };
 

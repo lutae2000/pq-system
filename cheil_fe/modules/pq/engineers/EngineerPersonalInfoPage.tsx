@@ -456,7 +456,7 @@ function createEmptyEngineerProfile(nextId: string, filters: EngineerFilterState
       position: "미지정",
       status: filters.status === "전체" ? "재직" : filters.status,
       active: true,
-      workField: filters.jobField || "미지정",
+      workField: filters.jobField,
       specialtyField: filters.specialtyField || "미지정",
       isNew: true,
       assessmentDate: filters.assessmentDate || initialFilters.assessmentDate,
@@ -1555,11 +1555,13 @@ export function EngineerPersonalInfoPage() {
     }
 
     setProfiles((current) =>
-      current.map((profile) =>
-        profile.summary.id === selectedEngineer.summary.id
-          ? { ...profile, detail: { ...profile.detail, [field]: value } }
-          : profile,
-      ),
+      current.map((profile) => {
+        if (profile.summary.id !== selectedEngineer.summary.id) return profile;
+
+        const detail = { ...profile.detail, [field]: value };
+        const summary = field === "jobField" ? { ...profile.summary, workField: detail.jobField } : profile.summary;
+        return { ...profile, detail, summary };
+      }),
     );
   };
 

@@ -54,6 +54,16 @@ class BidNoticeSubmissionStatusServiceTest {
     }
 
     @Test
+    void exportsAllParticipationMethodsWhenNoOrderMethodIsSelected() {
+        var request = new BidNoticeClientSubmissionQuery(2026, null, null, null, null);
+        var normalized = new BidNoticeClientSubmissionQuery(2026, List.of(), List.of(), List.of(), List.of());
+        var page = PageRequest.of(0, 25);
+        when(repository.findClientExportRows(normalized, page)).thenReturn(Page.empty(page));
+
+        assertThat(service.findClientExportRows(request, page).getPageable()).isEqualTo(page);
+    }
+
+    @Test
     void rejectsUnsupportedClientOrderMethodsBeforeQuerying() {
         var input = new BidNoticeClientSubmissionQuery(2026, List.of(), List.of(), List.of("FAD", "FAB"), List.of());
         assertThatThrownBy(() -> service.findByClient(input)).isInstanceOf(ApplicationException.class);

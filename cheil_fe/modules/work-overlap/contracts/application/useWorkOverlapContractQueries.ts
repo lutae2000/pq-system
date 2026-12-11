@@ -1,5 +1,6 @@
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 
+import { useDepartmentOptions } from "@/modules/common/reference/useReferenceOptions";
 import {
   getWorkOverlapContractSummary,
   listWorkOverlapContractEngineerCandidates,
@@ -37,5 +38,6 @@ export function useWorkOverlapContractQueries({
     queryFn: () => listWorkOverlapContractEngineerCandidates({ keyword: engineerKeyword, limit: 30 }),
     enabled: enabled && engineerKeyword.length > 0,
   });
-  return { contractsQuery, engineerCandidatesQuery, summaryQuery };
+  const departmentsQuery = useDepartmentOptions({ useYn: true }, { enabled });
+  return { contractsQuery, departmentsQuery, engineerCandidatesQuery, summaryQuery };
 }

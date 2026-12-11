@@ -411,7 +411,7 @@ function mapProfileToRequest(profile: EngineerProfileView) {
       constructionManagementGrade: profile.detail?.supervisionQualification || null,
       deptName: summary.department || null,
       designGrade: profile.detail?.technicalField || null,
-      dutyPart: summary.workField || null,
+      dutyPart: text(profile.detail?.jobField ?? summary.workField).trim() || null,
       educationException: Boolean(profile.detail?.educationException),
       employeeNo: summary.employeeNo?.trim(),
       engrId: summary.id,

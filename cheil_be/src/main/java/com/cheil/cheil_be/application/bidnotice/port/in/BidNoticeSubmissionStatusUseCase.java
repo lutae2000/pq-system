@@ -13,6 +13,7 @@ public interface BidNoticeSubmissionStatusUseCase {
     List<BidNoticeSubmissionCount> findByDepartmentAndYear(int year, int throughMonth);
 
     Page<BidNoticeSubmissionDetail> findDetails(BidNoticeSubmissionDetailQuery query, Pageable pageable);
+    Page<BidNoticeSubmissionDetail> findClientExportRows(BidNoticeClientSubmissionQuery query, Pageable pageable);
 
     List<BidNoticeClientSubmissionCount> findByClient(BidNoticeClientSubmissionQuery query);
 }

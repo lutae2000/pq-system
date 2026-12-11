@@ -20,6 +20,7 @@ public record WorkOverlapEngineerContract(
         boolean performanceCertification,
         boolean participateListDocument,
         boolean cemsConfirm,
+        boolean cemsRegistered,
         String remark,
         String createdAt,
         String createdId,

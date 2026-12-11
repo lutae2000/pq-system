@@ -114,8 +114,8 @@ public class WorkOverlapContractRepositoryAdapter implements WorkOverlapContract
             if (search.participateListDocument() != null) {
                 predicate = criteriaBuilder.and(predicate, criteriaBuilder.equal(root.get("participateListDocument"), search.participateListDocument()));
             }
-            if (search.cemsConfirm() != null) {
-                predicate = criteriaBuilder.and(predicate, criteriaBuilder.equal(root.get("cemsConfirm"), search.cemsConfirm()));
+            if (search.cemsRegistered() != null) {
+                predicate = criteriaBuilder.and(predicate, criteriaBuilder.equal(root.get("cemsRegistered"), search.cemsRegistered()));
             }
             if (search.status() != null) {
                 predicate = criteriaBuilder.and(predicate, statusPredicate(criteriaBuilder, root, search.status(), search.referenceDate()));

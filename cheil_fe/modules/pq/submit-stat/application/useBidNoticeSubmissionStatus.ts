@@ -4,11 +4,11 @@ import { useMemo } from "react";
 import { useDepartmentOptions } from "@/modules/common/reference/useReferenceOptions";
 import { bidNoticeQueryKeys } from "@/modules/pq/bid-notice/application/queryKeys";
 import { BID_NOTICE_PAGE_SIZE } from "@/modules/pq/bid-notice/bidNoticeApi";
-import { listBidNoticeSubmissionCounts, listBidNoticeSubmissionDetails, listClientSubmissionCounts } from "../api";
+import { listBidNoticeSubmissionCounts, listBidNoticeSubmissionDetails, listClientSubmissionCounts, listClientSubmissionExportRows } from "../api";
 import type { ClientSubmissionFilters, SubmissionDetailFilters, SubmissionStatusFilters } from "../domain/submissionStatus";
 
 export function useSubmissionDepartmentOptions(enabled: boolean) {
-  const { options } = useDepartmentOptions({}, { enabled });
+  const { options, isPending, error } = useDepartmentOptions({}, { enabled });
   return useMemo(() => {
     const displayOptions = options.map(({ value, label }) => ({
       value,
@@ -17,8 +17,10 @@ export function useSubmissionDepartmentOptions(enabled: boolean) {
     return {
       options: displayOptions,
       labelByValue: Object.fromEntries(displayOptions.map(({ value, label }) => [value, label])),
+      isPending,
+      error,
     };
-  }, [options]);
+  }, [options, isPending, error]);
 }
 
 export function useBidNoticeSubmissionStatus(filters: SubmissionStatusFilters, revision: number, enabled: boolean) {
@@ -37,11 +39,19 @@ export function useClientSubmissionStatus(filters: ClientSubmissionFilters, revi
   });
 }
 
-export async function loadBidNoticeSubmissionDetailsForExport(filters: SubmissionDetailFilters) {
-  const firstPage = await listBidNoticeSubmissionDetails(filters, 0, BID_NOTICE_PAGE_SIZE);
+export function loadBidNoticeSubmissionDetailsForExport(filters: SubmissionDetailFilters) {
+  return loadSubmissionRows((page, size) => listBidNoticeSubmissionDetails(filters, page, size));
+}
+
+export function loadClientSubmissionRowsForExport(filters: ClientSubmissionFilters) {
+  return loadSubmissionRows((page, size) => listClientSubmissionExportRows(filters, page, size));
+}
+
+async function loadSubmissionRows(loadPage: (page: number, size: number) => ReturnType<typeof listBidNoticeSubmissionDetails>) {
+  const firstPage = await loadPage(0, BID_NOTICE_PAGE_SIZE);
   const notices = [...firstPage.content];
   for (let page = 1; page < firstPage.totalPages; page += 1) {
-    const result = await listBidNoticeSubmissionDetails(filters, page, BID_NOTICE_PAGE_SIZE);
+    const result = await loadPage(page, BID_NOTICE_PAGE_SIZE);
     notices.push(...result.content);
   }
 

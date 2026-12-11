@@ -1185,7 +1185,7 @@ export function WorkOverlapContractDetailDialog({
               size="small"
             />
           }
-          label="CEMS"
+          label="CEMS 승인"
         />
       </Stack>
     </Section>
@@ -1327,7 +1327,7 @@ export function WorkOverlapContractDetailDialog({
                         rowGap: 1.25,
                         gridTemplateColumns: {
                           xs: "1fr",
-                          md: "110px minmax(0, 1fr) 150px",
+                          md: "130px minmax(0, 1fr) 170px",
                         },
                       }}
                     >
@@ -1339,7 +1339,7 @@ export function WorkOverlapContractDetailDialog({
                         value={draft.contractNo}
                       />
                       <TextField
-                        label="업역명"
+                        label="용역명"
                         onChange={(event) =>
                           updateField("serviceName", event.target.value)
                         }
@@ -1350,8 +1350,9 @@ export function WorkOverlapContractDetailDialog({
                       />
                       <Box
                         sx={{
-                          alignItems: "center",
+                          alignItems: "flex-start",
                           display: "flex",
+                          flexDirection: "column",
                           minHeight: 40,
                         }}
                       >
@@ -1367,6 +1368,18 @@ export function WorkOverlapContractDetailDialog({
                           }
                           label="공개 계약 여부"
                           sx={{ m: 0, width: "100%" }}
+                        />
+                        <FormControlLabel
+                          control={
+                            <Switch
+                              checked={draft.cemsRegistered}
+                              disabled={saveDisabled || saving}
+                              onChange={(_event, checked) => updateField("cemsRegistered", checked)}
+                              size="small"
+                            />
+                          }
+                          label="CEMS 등록 여부"
+                          sx={{ m: 0, width: "100%", "& .MuiFormControlLabel-label": { whiteSpace: "nowrap" } }}
                         />
                       </Box>
                     </Box>

@@ -25,6 +25,7 @@ export type WorkOverlapContractRecord = {
   performanceCertification: boolean;
   participateListDocument: boolean;
   cemsConfirm: boolean;
+  cemsRegistered: boolean;
   remark: string | null;
   createdAt: string | null;
   createdId: string | null;
@@ -110,7 +111,7 @@ export type WorkOverlapContractSearchParams = {
   constructionStartDateTo: string;
   performanceCertification: string;
   participateListDocument: string;
-  cemsConfirm: string;
+  cemsRegistered: string;
   status: string;
   referenceDate: string;
   page: number;
@@ -264,7 +265,7 @@ export async function listWorkOverlapContracts(
         participateListDocument: normalizeQueryValue(
           params.participateListDocument,
         ),
-        cemsConfirm: normalizeQueryValue(params.cemsConfirm),
+        cemsRegistered: normalizeQueryValue(params.cemsRegistered),
         status: normalizeQueryValue(params.status),
         referenceDate: normalizeDateQueryValue(params.referenceDate),
         page: Math.max(0, Math.trunc(params.page)),
@@ -299,7 +300,7 @@ export async function getWorkOverlapContractSummary(
           participateListDocument: normalizeQueryValue(
             params.participateListDocument,
           ),
-          cemsConfirm: normalizeQueryValue(params.cemsConfirm),
+          cemsRegistered: normalizeQueryValue(params.cemsRegistered),
           status: normalizeQueryValue(params.status),
           referenceDate: normalizeDateQueryValue(params.referenceDate),
         },

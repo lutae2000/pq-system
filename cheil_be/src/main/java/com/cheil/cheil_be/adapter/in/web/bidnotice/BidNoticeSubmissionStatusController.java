@@ -1,6 +1,7 @@
 package com.cheil.cheil_be.adapter.in.web.bidnotice;
 
 import com.cheil.cheil_be.application.bidnotice.model.BidNoticeClientSubmissionQuery;
+import com.cheil.cheil_be.application.bidnotice.model.BidNoticeSubmissionDetail;
 import com.cheil.cheil_be.application.bidnotice.model.BidNoticeSubmissionDetailQuery;
 import com.cheil.cheil_be.application.bidnotice.port.in.BidNoticeSubmissionStatusUseCase;
 import com.cheil.cheil_be.common.paging.PageRequests;
@@ -54,6 +55,18 @@ public class BidNoticeSubmissionStatusController {
             boolean total, boolean allClients
     ) {}
 
+    @GetMapping("/by-client/export-rows")
+    public PageResponse<SubmissionDetailResponse> clientExportRows(
+            @RequestParam int year,
+            @RequestParam(required = false) List<String> departmentCodes,
+            @RequestParam(required = false) List<String> orderMethods,
+            @RequestParam(required = false) List<String> clientCodes,
+            Pageable pageable
+    ) {
+        var query = new BidNoticeClientSubmissionQuery(year, departmentCodes, List.of(), orderMethods, clientCodes);
+        return PageResponse.from(useCase.findClientExportRows(query, PageRequests.of(pageable)), SubmissionDetailResponse::from);
+    }
+
     @GetMapping("/details")
     public PageResponse<SubmissionDetailResponse> details(
             @RequestParam int firstYear,
@@ -78,17 +91,21 @@ public class BidNoticeSubmissionStatusController {
                 : null;
         var query = new BidNoticeSubmissionDetailQuery(
                 firstYear, lastYear, fromMonth, throughMonth, departmentCode, allDepartments, client);
-        return PageResponse.from(useCase.findDetails(query, PageRequests.of(pageable)), detail -> new SubmissionDetailResponse(
-                detail.bidSeq(), detail.projectName(), detail.departmentCode(), detail.pqSubmitDate(), detail.g2bBidNtceNo(),
-                detail.participateYn(), detail.bidSuccessYn(), detail.businessType(), detail.orderClient(), detail.orderClientName(),
-                detail.announceDate(), detail.bidClosingDate(), detail.bidSubmissionDate(), detail.bidDate(), detail.designAmt(),
-                detail.superDecideEmpno()));
+        return PageResponse.from(useCase.findDetails(query, PageRequests.of(pageable)), SubmissionDetailResponse::from);
     }
 
     public record SubmissionDetailResponse(
             long bidSeq, String projectName, String departmentCode, String pqSubmitDate, String g2bBidNtceNo,
             String participateYn, String bidSuccessYn, String businessType, String orderClient, String orderClientName,
             String announceDate, String bidClosingDate, String bidSubmissionDate, String bidDate, BigDecimal designAmt,
-            String superDecideEmpno
-    ) {}
+            String superDecideEmpno, String submissionStatClientName, String orderMethod
+    ) {
+        static SubmissionDetailResponse from(BidNoticeSubmissionDetail detail) {
+            return new SubmissionDetailResponse(
+                    detail.bidSeq(), detail.projectName(), detail.departmentCode(), detail.pqSubmitDate(), detail.g2bBidNtceNo(),
+                    detail.participateYn(), detail.bidSuccessYn(), detail.businessType(), detail.orderClient(), detail.orderClientName(),
+                    detail.announceDate(), detail.bidClosingDate(), detail.bidSubmissionDate(), detail.bidDate(), detail.designAmt(),
+                    detail.superDecideEmpno(), detail.submissionStatClientName(), detail.orderMethod());
+        }
+    }
 }

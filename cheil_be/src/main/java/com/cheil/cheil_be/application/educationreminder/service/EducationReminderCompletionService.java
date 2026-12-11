@@ -482,8 +482,8 @@ public class EducationReminderCompletionService {
         if (criteria.upcomingWithinDays() != null) {
             String scheduledDate1 = scheduledEducationDateExpression("cv.education_start_date_1", "cv.cycle_unit", "cv.cycle_value");
             String scheduledDate2 = scheduledEducationDateExpression("cv.education_start_date_2", "cv.cycle_unit", "cv.cycle_value");
-            outerWhere.append("\n                  AND (TO_DATE(NULLIF(%s, ''), 'YYYYMMDD') BETWEEN CURRENT_DATE - MAKE_INTERVAL(days => :upcomingWithinDays) AND CURRENT_DATE".formatted(scheduledDate1));
-            outerWhere.append("\n                       OR TO_DATE(NULLIF(%s, ''), 'YYYYMMDD') BETWEEN CURRENT_DATE - MAKE_INTERVAL(days => :upcomingWithinDays) AND CURRENT_DATE)".formatted(scheduledDate2));
+            outerWhere.append("\n                  AND (TO_DATE(NULLIF(%s, ''), 'YYYYMMDD') BETWEEN CURRENT_DATE AND CURRENT_DATE + :upcomingWithinDays".formatted(scheduledDate1));
+            outerWhere.append("\n                       OR TO_DATE(NULLIF(%s, ''), 'YYYYMMDD') BETWEEN CURRENT_DATE AND CURRENT_DATE + :upcomingWithinDays)".formatted(scheduledDate2));
             params.put("upcomingWithinDays", criteria.upcomingWithinDays());
         }
         if (criteria.educationCodes() != null && !criteria.educationCodes().isEmpty()) {

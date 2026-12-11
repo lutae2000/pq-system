@@ -13,6 +13,7 @@ public interface BidNoticeSubmissionRepository {
     List<BidNoticeSubmissionCount> countByDepartmentAndYear(int firstYear, int lastYear, int throughMonth);
 
     Page<BidNoticeSubmissionDetail> findDetails(BidNoticeSubmissionDetailQuery query, Pageable pageable);
+    Page<BidNoticeSubmissionDetail> findClientExportRows(BidNoticeClientSubmissionQuery query, Pageable pageable);
 
     List<BidNoticeClientSubmissionCount> countByClient(BidNoticeClientSubmissionQuery query);
 }

@@ -7,6 +7,7 @@ import com.cheil.cheil_be.application.bidnotice.model.BidNoticeSubmissionDetail;
 import com.cheil.cheil_be.application.bidnotice.model.BidNoticeSubmissionDetailQuery;
 import com.cheil.cheil_be.application.bidnotice.port.out.BidNoticeSubmissionRepository;
 import java.util.List;
+import java.util.function.Function;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageImpl;
@@ -88,6 +89,13 @@ public class JdbcBidNoticeSubmissionRepository implements BidNoticeSubmissionRep
                 WHERE client.enabled
                   AND (cardinality(filters.client_codes) = 0 OR client.code = ANY(filters.client_codes))
                 """;
+    private static final String CLIENT_EXPORT_FILTER = """
+                FROM regional_submissions CROSS JOIN filters
+                WHERE (cardinality(filters.departments) = 0 OR department_code = ANY(filters.departments))
+                  AND (cardinality(filters.regions) = 0 OR region = ANY(filters.regions))
+                  AND (cardinality(filters.methods) = 0 OR order_method = ANY(filters.methods))
+                  AND (cardinality(filters.client_codes) = 0 OR submission_stat_client_code = ANY(filters.client_codes))
+                """;
 
     private final JdbcClient jdbcClient;
 
@@ -139,7 +147,20 @@ public class JdbcBidNoticeSubmissionRepository implements BidNoticeSubmissionRep
                 AND (:allClients OR client.code = :clientCode)
                 AND (:allDepartments OR department_code IS NOT DISTINCT FROM CAST(:departmentCode AS text))
                 """;
-        var content = withDetailFilters(source + """
+        return findRows(source, filters, pageable, sql -> withDetailFilters(sql, query));
+    }
+
+    @Override
+    public Page<BidNoticeSubmissionDetail> findClientExportRows(BidNoticeClientSubmissionQuery query, Pageable pageable) {
+        return findRows(SUBMISSIONS + CLIENT_SUBMISSIONS, CLIENT_EXPORT_FILTER, pageable,
+                sql -> withClientFilters(withPeriod(sql, query.year(), query.year(), 1, 12),
+                        query.departmentCodes(), query.regions(), query.orderMethods(), query.clientCodes()));
+    }
+
+    private Page<BidNoticeSubmissionDetail> findRows(
+            String source, String filters, Pageable pageable, Function<String, JdbcClient.StatementSpec> withFilters
+    ) {
+        var content = withFilters.apply(source + """
                 , detail_page AS (
                     SELECT bid_seq, department_code, submission_date
                 """ + filters + """
@@ -149,12 +170,14 @@ public class JdbcBidNoticeSubmissionRepository implements BidNoticeSubmissionRep
                 SELECT page.bid_seq, b.project_name, page.department_code, page.submission_date, b.g2b_bid_ntce_no,
                        b.participate_yn, b.bid_sucess_yn, b.business_type, b.order_client,
                        client.order_name AS order_client_name, b.announce_date, b.bid_closing_date,
-                       b.bid_submission_date, b.bid_date, b.design_amt, b.super_decide_empno
+                       b.bid_submission_date, b.bid_date, b.design_amt, b.super_decide_empno, b.order_method,
+                       COALESCE(stat.client_name, NULLIF(BTRIM(b.submission_stat_client_code), '')) AS submission_stat_client_name
                 FROM detail_page page
                 JOIN bid_notices b ON b.bid_seq = page.bid_seq
-                LEFT JOIN clients client ON client.client_code = b.order_client
+                LEFT JOIN clients client ON client.client_code = NULLIF(BTRIM(b.order_client), '')
+                LEFT JOIN submission_stat_clients stat ON stat.code = b.submission_stat_client_code
                 ORDER BY page.submission_date DESC, page.bid_seq DESC
-                """, query)
+                """)
                 .param("limit", pageable.getPageSize())
                 .param("offset", pageable.getOffset())
                 .query((rs, rowNum) -> new BidNoticeSubmissionDetail(
@@ -163,9 +186,10 @@ public class JdbcBidNoticeSubmissionRepository implements BidNoticeSubmissionRep
                         rs.getString("bid_sucess_yn"), rs.getString("business_type"), rs.getString("order_client"),
                         rs.getString("order_client_name"), rs.getString("announce_date"), rs.getString("bid_closing_date"),
                         rs.getString("bid_submission_date"), rs.getString("bid_date"), rs.getBigDecimal("design_amt"),
-                        rs.getString("super_decide_empno")))
+                        rs.getString("super_decide_empno"), rs.getString("submission_stat_client_name"),
+                        rs.getString("order_method")))
                 .list();
-        long total = withDetailFilters(source + "SELECT COUNT(*) " + filters, query)
+        long total = withFilters.apply(source + "SELECT COUNT(*) " + filters)
                 .query(Long.class).single();
         return new PageImpl<>(content, pageable, total);
     }

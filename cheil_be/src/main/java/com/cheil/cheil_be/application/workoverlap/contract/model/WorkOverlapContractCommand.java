@@ -17,6 +17,7 @@ public record WorkOverlapContractCommand(
         Boolean performanceCertification,
         Boolean participateListDocument,
         Boolean cemsConfirm,
+        Boolean cemsRegistered,
         String remark
 ) {
 }

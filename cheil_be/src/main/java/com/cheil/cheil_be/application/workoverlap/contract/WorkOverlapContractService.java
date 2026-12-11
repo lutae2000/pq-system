@@ -61,7 +61,7 @@ public class WorkOverlapContractService implements WorkOverlapContractUseCase {
             String constructionStartDateTo,
             Boolean performanceCertification,
             Boolean participateListDocument,
-            Boolean cemsConfirm,
+            Boolean cemsRegistered,
             String status,
             String referenceDate,
             Pageable pageable
@@ -73,7 +73,7 @@ public class WorkOverlapContractService implements WorkOverlapContractUseCase {
                     : Pageable.unpaged(DEFAULT_CONTRACT_SORT);
         }
         var search = normalizeSearch(keyword, serviceType, clientName, engineerName, constructionStartDateFrom,
-                constructionStartDateTo, performanceCertification, participateListDocument, cemsConfirm, status, referenceDate);
+                constructionStartDateTo, performanceCertification, participateListDocument, cemsRegistered, status, referenceDate);
         return withRemainingDays(repository.findAll(search, contractPageable));
     }
 
@@ -93,12 +93,12 @@ public class WorkOverlapContractService implements WorkOverlapContractUseCase {
             String constructionStartDateTo,
             Boolean performanceCertification,
             Boolean participateListDocument,
-            Boolean cemsConfirm,
+            Boolean cemsRegistered,
             String status,
             String referenceDate
     ) {
         var search = normalizeSearch(keyword, serviceType, clientName, engineerName, constructionStartDateFrom,
-                constructionStartDateTo, performanceCertification, participateListDocument, cemsConfirm, status, referenceDate);
+                constructionStartDateTo, performanceCertification, participateListDocument, cemsRegistered, status, referenceDate);
         List<WorkOverlapContract> contracts = repository.findAll(search);
 
         long progressCount = 0L;
@@ -222,6 +222,7 @@ public class WorkOverlapContractService implements WorkOverlapContractUseCase {
                 Boolean.TRUE.equals(request.performanceCertification()),
                 Boolean.TRUE.equals(request.participateListDocument()),
                 Boolean.TRUE.equals(request.cemsConfirm()),
+                request.cemsRegistered(),
                 limitedText(request.remark(), REMARK_MAX_LENGTH, "remark")
         );
     }
@@ -236,14 +237,14 @@ public class WorkOverlapContractService implements WorkOverlapContractUseCase {
     private WorkOverlapContractSearch normalizeSearch(
             String keyword, String serviceType, String clientName, String engineerName,
             String constructionStartDateFrom, String constructionStartDateTo,
-            Boolean performanceCertification, Boolean participateListDocument, Boolean cemsConfirm,
+            Boolean performanceCertification, Boolean participateListDocument, Boolean cemsRegistered,
             String status, String referenceDate
     ) {
         return new WorkOverlapContractSearch(
                 keyword(keyword), trimToNull(serviceType), trimToNull(clientName), trimToNull(engineerName),
                 date(constructionStartDateFrom, "constructionStartDateFrom"),
                 date(constructionStartDateTo, "constructionStartDateTo"),
-                performanceCertification, participateListDocument, cemsConfirm, trimToNull(status),
+                performanceCertification, participateListDocument, cemsRegistered, trimToNull(status),
                 referenceDate(referenceDate)
         );
     }

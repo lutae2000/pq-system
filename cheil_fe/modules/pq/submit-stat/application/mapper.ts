@@ -13,12 +13,14 @@ export function toSubmissionDetailRow(
   departmentLabels: Record<string, string>,
   businessTypeLabels: Record<string, string>,
   participationLabels: Record<string, string>,
+  orderMethodLabels: Record<string, string> = {},
 ) {
   const department = notice.departmentCode ?? "";
   const businessType = notice.businessType?.trim() ?? "";
   const finalParticipationStatus = notice.participateYn?.trim() ?? "";
   const bidSuccessYn = notice.bidSuccessYn ?? "";
   const designAmt = Number(notice.designAmt ?? 0);
+  const orderMethod = notice.orderMethod?.trim() ?? "";
 
   return {
     id: notice.bidSeq,
@@ -32,6 +34,8 @@ export function toSubmissionDetailRow(
     businessTypeLabel: businessTypeLabels[businessType] || businessType,
     client: notice.orderClient ?? "",
     orderClientName: notice.orderClientName ?? "",
+    submissionStatClientName: notice.submissionStatClientName || "미지정",
+    orderMethodLabel: orderMethodLabels[orderMethod] || orderMethod,
     projectName: notice.projectName,
     noticeDate: toDateInputValue(notice.announceDate),
     pqSubmissionDate: toDateInputValue(notice.pqSubmitDate),

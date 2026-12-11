@@ -14,24 +14,24 @@ class EducationReminderCompletionHighlightResolverTest {
     private final EducationReminderCompletionHighlightResolver resolver = new EducationReminderCompletionHighlightResolver();
 
     @Test
-    void highlightsDatesWithinPastSixtyDaysIncludingTodayAndBoundary() {
+    void highlightsDatesWithinNextSixtyDaysIncludingTodayAndBoundary() {
         LocalDate today = LocalDate.now();
 
-        assertThat(resolve(today, today.minusDays(61))).isEqualTo(UPCOMING);
-        assertThat(resolve(today.minusDays(61), today.minusDays(60))).isEqualTo(UPCOMING);
-        assertThat(resolve(today.minusDays(160), today.minusDays(61))).isEqualTo(NONE);
+        assertThat(resolve(today, today.plusDays(61))).isEqualTo(UPCOMING);
+        assertThat(resolve(today.plusDays(61), today.plusDays(60))).isEqualTo(UPCOMING);
+        assertThat(resolve(today.plusDays(160), today.plusDays(61))).isEqualTo(NONE);
     }
 
     @Test
-    void highlightsAnyFutureDateInRed() {
+    void highlightsAnyPastDateInRed() {
         LocalDate today = LocalDate.now();
 
-        assertThat(resolve(today.plusDays(1), today.minusDays(61))).isEqualTo(OVERDUE);
-        assertThat(resolve(today.minusDays(61), today.plusDays(61))).isEqualTo(OVERDUE);
+        assertThat(resolve(today.minusDays(1), today.plusDays(61))).isEqualTo(OVERDUE);
+        assertThat(resolve(today.plusDays(61), today.minusDays(61))).isEqualTo(OVERDUE);
     }
 
     @Test
-    void futureDateTakesPriorityOverPastDateWithinSixtyDays() {
+    void overdueDateTakesPriorityOverUpcomingDate() {
         LocalDate today = LocalDate.now();
 
         assertThat(resolve(today.minusDays(5), today.plusDays(1))).isEqualTo(OVERDUE);

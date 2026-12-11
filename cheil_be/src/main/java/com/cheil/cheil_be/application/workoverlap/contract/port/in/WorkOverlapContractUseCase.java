@@ -16,7 +16,7 @@ public interface WorkOverlapContractUseCase {
             String constructionStartDateTo,
             Boolean performanceCertification,
             Boolean participateListDocument,
-            Boolean cemsConfirm,
+            Boolean cemsRegistered,
             String status,
             String referenceDate,
             Pageable pageable
@@ -31,7 +31,7 @@ public interface WorkOverlapContractUseCase {
             String constructionStartDateTo,
             Boolean performanceCertification,
             Boolean participateListDocument,
-            Boolean cemsConfirm,
+            Boolean cemsRegistered,
             String status,
             String referenceDate
     );

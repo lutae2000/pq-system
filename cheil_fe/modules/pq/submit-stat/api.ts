@@ -20,6 +20,8 @@ export type SubmissionDetailResponse = {
   bidDate: string | null;
   designAmt: number | null;
   superDecideEmpno: string | null;
+  submissionStatClientName: string | null;
+  orderMethod: string | null;
 };
 
 type SubmissionDetailPage = {
@@ -48,5 +50,14 @@ export function listBidNoticeSubmissionDetails(params: SubmissionDetailFilters, 
       params: { ...params, page, size }, paramsSerializer: { indexes: null },
     }),
     "PQ 제출 상세 목록을 불러오지 못했습니다.",
+  );
+}
+
+export function listClientSubmissionExportRows(params: ClientSubmissionFilters, page: number, size: number): Promise<SubmissionDetailPage> {
+  return apiRequest(
+    apiClient.get<SubmissionDetailPage>("/pq/submit-stat/by-client/export-rows", {
+      params: { ...params, page, size }, paramsSerializer: { indexes: null },
+    }),
+    "발주처별 제출 원본 목록을 불러오지 못했습니다.",
   );
 }

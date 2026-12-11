@@ -1,3 +1,4 @@
+import FileDownloadOutlinedIcon from "@mui/icons-material/FileDownloadOutlined";
 import SearchOutlinedIcon from "@mui/icons-material/SearchOutlined";
 import { Alert, Box, Button, Link, Paper, Stack, ToggleButton, ToggleButtonGroup } from "@mui/material";
 import { gridNumberComparator, gridStringOrNumberComparator, type GridColDef, type GridRenderCellParams } from "@mui/x-data-grid";
@@ -7,9 +8,13 @@ import { useMemo, useState } from "react";
 import { CheckboxSelectInput } from "@/components/common/CheckboxSelectInput";
 import { DateInput } from "@/components/common/DateTimeInput";
 import { EnterpriseDataGrid } from "@/components/common/EnterpriseDataGrid";
+import { useAppSnackbar } from "@/lib/providers/AppSnackbarProvider";
 import { useSubmissionStatClientOptions } from "@/modules/code/submit-stat-clients/application/useSubmissionStatClients";
-import { useCommonCodeLevel2Options } from "@/modules/common/reference/useReferenceOptions";
-import { useClientSubmissionStatus, useSubmissionDepartmentOptions } from "../application/useBidNoticeSubmissionStatus";
+import { useCommonCodeLevel2Options, useUserOptions } from "@/modules/common/reference/useReferenceOptions";
+import { bidNoticeRegistrantNames } from "@/modules/pq/bid-notice/application/mapper";
+import { buildBidNoticeGridColumns } from "@/modules/pq/bid-notice/presentation/bidNoticeGridColumns";
+import { toSubmissionDetailRow } from "../application/mapper";
+import { loadClientSubmissionRowsForExport, useClientSubmissionStatus, useSubmissionDepartmentOptions } from "../application/useBidNoticeSubmissionStatus";
 import type { ClientSubmissionFilters } from "../domain/submissionStatus";
 import { departmentOrder, submissionStatusHeight, wholeNumber, type SubmissionDetailSelection } from "./submissionStatusRows";
 
@@ -51,14 +56,21 @@ export function ClientSubmissionStatusTab({ enabled, visible }: { enabled: boole
   const [revision, setRevision] = useState(0);
   const [metric, setMetric] = useState<SubmissionMetric>("count");
   const [detailSelection, setDetailSelection] = useState<SubmissionDetailSelection | null>(null);
-  const { options: departments, labelByValue } = useSubmissionDepartmentOptions(enabled);
+  const [isExporting, setIsExporting] = useState(false);
+  const { showError, showInfo } = useAppSnackbar();
+  const { options: departments, labelByValue, isPending: isDepartmentPending, error: departmentError } =
+    useSubmissionDepartmentOptions(enabled);
   const { data: statClients, error: statClientError } = useSubmissionStatClientOptions(enabled);
   const clientOptions = useMemo(() => (statClients ?? [])
     .filter((client) => client.enabled)
     .map(({ code, clientName }) => ({ value: code, label: clientName })), [statClients]);
-  const { options: orderMethodOptions } = useCommonCodeLevel2Options("FA", { useYn: "Y" }, { enabled }, "level2Code");
+  const orderMethodReference = useCommonCodeLevel2Options("FA", {}, { enabled }, "level2Code");
+  const businessTypeReference = useCommonCodeLevel2Options("CA", {}, { enabled });
+  const participationReference = useCommonCodeLevel2Options("YA", {}, { enabled });
+  const registrants = useUserOptions({ useYn: "Y" }, { enabled });
+  const orderMethodOptions = orderMethodReference.options;
   const orderMethods = useMemo(
-    () => orderMethodOptions.filter(({ value }) => clientOrderMethodCodes.has(value)),
+    () => orderMethodOptions.filter(({ value, item }) => item.useYn && clientOrderMethodCodes.has(value)),
     [orderMethodOptions],
   );
   const { data, error, isFetching } = useClientSubmissionStatus(filters, revision, enabled);
@@ -163,6 +175,38 @@ export function ClientSubmissionStatusTab({ enabled, visible }: { enabled: boole
     };
   }, [data, departments, filters, labelByValue, metric]);
   const searchDisabled = !enabled || !yearInput || isFetching;
+  const exportDisabled = !enabled || isExporting || isFetching || isDepartmentPending
+    || orderMethodReference.isPending || businessTypeReference.isPending || participationReference.isPending || registrants.isPending;
+  const exportRows = async () => {
+    if (exportDisabled) return;
+    setIsExporting(true);
+    try {
+      const referenceError = departmentError ?? orderMethodReference.error ?? businessTypeReference.error ?? participationReference.error;
+      if (referenceError) throw referenceError;
+      const notices = await loadClientSubmissionRowsForExport(filters);
+      if (!notices.length) {
+        showInfo("엑셀로 내려받을 제출 공고가 없습니다.");
+        return;
+      }
+      const rows = notices.map((notice) => toSubmissionDetailRow(
+        notice, labelByValue, businessTypeReference.labelByValue, participationReference.labelByValue,
+        orderMethodReference.labelByValue,
+      ));
+      const registrantNames = bidNoticeRegistrantNames(registrants.items);
+      const columns = buildBidNoticeGridColumns<ReturnType<typeof toSubmissionDetailRow>>(registrantNames);
+      const { downloadSubmissionDetailWorkbook } = await import("./submissionDetailExcel");
+      await downloadSubmissionDetailWorkbook(`PQ_발주처별_제출현황_${filters.year}_원본`, [
+        ...columns,
+        { field: "noticeNumber", headerName: "공고번호", width: 165 },
+        { field: "submissionStatClientName", headerName: "제출현황 발주처 분류", width: 200 },
+        { field: "orderMethodLabel", headerName: "발주방식", width: 135 },
+      ], rows, registrantNames);
+    } catch (error) {
+      showError(error instanceof Error ? error.message : "엑셀을 다운로드하지 못했습니다.");
+    } finally {
+      setIsExporting(false);
+    }
+  };
 
   if (!visible) return null;
 
@@ -197,17 +241,27 @@ export function ClientSubmissionStatusTab({ enabled, visible }: { enabled: boole
         </Box>
       </Paper>
       {statClientError && <Alert severity="error">{statClientError.message}</Alert>}
-      <ToggleButtonGroup
-        aria-label="제출 현황 표시 값"
-        exclusive
-        size="small"
-        value={metric}
-        onChange={(_event, value: SubmissionMetric | null) => { if (value) setMetric(value); }}
-        sx={{ alignSelf: "flex-start" }}
-      >
-        <ToggleButton value="count">건수</ToggleButton>
-        <ToggleButton value="amount">금액 (백만원)</ToggleButton>
-      </ToggleButtonGroup>
+      <Stack direction="row" spacing={1} useFlexGap sx={{ alignItems: "center", flexWrap: "wrap" }}>
+        <ToggleButtonGroup
+          aria-label="제출 현황 표시 값"
+          exclusive
+          size="small"
+          value={metric}
+          onChange={(_event, value: SubmissionMetric | null) => { if (value) setMetric(value); }}
+        >
+          <ToggleButton value="count">건수</ToggleButton>
+          <ToggleButton value="amount">금액 (백만원)</ToggleButton>
+        </ToggleButtonGroup>
+        <Button
+          disabled={exportDisabled}
+          onClick={exportRows}
+          size="small"
+          startIcon={<FileDownloadOutlinedIcon />}
+          variant="outlined"
+        >
+          {isExporting ? "다운로드 중…" : "원본 행 엑셀"}
+        </Button>
+      </Stack>
       {error ? <Alert severity="error">{error.message}</Alert> : (
         <EnterpriseDataGrid
           aria-label={metric === "amount" ? "발주처별 부서 제출 금액 (백만원)" : "발주처별 부서 제출 건수"}

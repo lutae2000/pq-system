@@ -105,6 +105,7 @@ public class WorkOverlapDocumentContractsQueryService {
                 contract.performanceCertification(),
                 contract.participateListDocument(),
                 contract.cemsConfirm(),
+                contract.cemsRegistered(),
                 contract.remark(),
                 contract.createdAt(),
                 contract.createdId(),

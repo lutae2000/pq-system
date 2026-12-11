@@ -16,8 +16,12 @@ import com.cheil.cheil_be.application.workoverlap.contract.model.WorkOverlapCont
 import com.cheil.cheil_be.application.workoverlap.contract.port.out.WorkOverlapContractRepository;
 import com.cheil.cheil_be.application.workoverlap.contract.port.out.WorkOverlapContractRepository.UpdateResult;
 import java.time.Clock;
+import java.util.Objects;
 import java.util.Optional;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.NullSource;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
@@ -28,10 +32,10 @@ class WorkOverlapContractServiceTest {
     private static final String CONTRACT_NO = "C0000001";
     private static final String DETAIL_PATH = MENU_PATH + "?contractNo=" + CONTRACT_NO;
     private static final WorkOverlapContractCommand COMMAND = new WorkOverlapContractCommand(
-            null, null, null, true, "용역명", null, null, null, null, null, null, false, false, false, null);
+            null, null, null, true, "용역명", null, null, null, null, null, null, false, false, false, true, null);
     private static final WorkOverlapContract CONTRACT = new WorkOverlapContract(
             CONTRACT_NO, null, null, null, true, "용역명", null, null, null, null, null, null,
-            null, null, null, false, false, false, null, null, null, null, null, null);
+            null, null, null, false, false, false, true, null, null, null, null, null, null);
 
     private final WorkOverlapContractRepository repository = mock(WorkOverlapContractRepository.class);
     private final BusinessNotificationUseCase notifications = mock(BusinessNotificationUseCase.class);
@@ -58,6 +62,20 @@ class WorkOverlapContractServiceTest {
         findAll("계약", requested);
 
         verify(repository).findAll(argThat(search -> "%계약%".equals(search.keyword())), eq(requested));
+    }
+
+    @ParameterizedTest
+    @NullSource
+    @ValueSource(booleans = {true, false})
+    void appliesCemsRegistrationFilterToListAndSummary(Boolean registered) {
+        var pageable = PageRequest.of(0, 25, Sort.by("contractNo"));
+        when(repository.findAll(any(), eq(pageable))).thenReturn(Page.empty(pageable));
+
+        service.findAll(null, null, null, null, null, null, null, null, registered, null, null, pageable);
+        service.summary(null, null, null, null, null, null, null, null, registered, null, null);
+
+        verify(repository).findAll(argThat(search -> Objects.equals(search.cemsRegistered(), registered)), eq(pageable));
+        verify(repository).findAll(argThat(search -> Objects.equals(search.cemsRegistered(), registered)));
     }
 
     @Test

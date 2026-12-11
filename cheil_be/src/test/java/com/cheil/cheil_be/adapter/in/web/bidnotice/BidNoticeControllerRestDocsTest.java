@@ -168,7 +168,8 @@ class BidNoticeControllerRestDocsTest {
         when(bidNoticeSubmissionStatusUseCase.findDetails(query, pageable)).thenReturn(new PageImpl<>(
                 List.of(new BidNoticeSubmissionDetail(
                         19L, "도로 설계", "D01", "20260615", "R26-01", "Y", "N", "CAA",
-                        "C01", "한국도로공사", "20260601", "202606121800", null, null, new BigDecimal("2300000"), "E01")),
+                        "C01", "한국도로공사", "20260601", "202606121800", null, null, new BigDecimal("2300000"), "E01",
+                        "한국도로공사", "FAK")),
                 pageable, 26));
 
         mockMvc.perform(get("/pq/submit-stat/details")
