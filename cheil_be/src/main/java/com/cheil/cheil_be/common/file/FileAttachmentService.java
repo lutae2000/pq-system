@@ -23,15 +23,6 @@ public class FileAttachmentService {
     private final AppFileAttachmentJpaRepository attachmentRepository;
     private final FileStorageService fileStorageService;
 
-    @Transactional(readOnly = true)
-    public List<AppFileAttachmentEntity> findAll(String ownerType, String ownerId) {
-        requireReadAccess(ownerType);
-        return attachmentRepository.findByOwnerTypeAndOwnerIdOrderByCreatedAtDesc(
-                InputValues.requiredText(ownerType, "ownerType"),
-                InputValues.requiredText(ownerId, "ownerId")
-        );
-    }
-
     @Transactional
     public AppFileAttachmentEntity add(FileAttachmentRequest request) {
         if (request == null) {
@@ -94,9 +85,6 @@ public class FileAttachmentService {
         }
         attachments.forEach(fileStorageService::deleteStoredFile);
         attachmentRepository.deleteAllInBatch(attachments);
-    }
-
-    private void requireReadAccess(String ownerType) {
     }
 
     private void requireWriteAccess(String ownerType) {

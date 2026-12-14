@@ -19,6 +19,7 @@ import {
   deleteFileAttachment,
   listFileAttachments,
   updateFileAttachmentDisplayOrder,
+  type FileAttachmentRecord,
   type FileAttachmentTarget,
 } from "@/modules/common/files/api";
 
@@ -72,6 +73,18 @@ export type FileActionCardProps = {
 
 const DEFAULT_UPLOAD_ENDPOINT = "/files";
 
+function toFileItem(attachment: FileAttachmentRecord): FileActionCardFileItem {
+  return {
+    attachmentId: attachment.attachmentId,
+    contentType: attachment.contentType ?? undefined,
+    downloadUrl: attachment.downloadUrl,
+    fileId: attachment.fileId,
+    fileName: attachment.originalFilename,
+    displayOrder: attachment.displayOrder,
+    size: attachment.fileSize ?? undefined,
+  };
+}
+
 export function FileActionCard({
   allowedExtensions = fileUploadConfig.allowedExtensions,
   attachmentTarget,
@@ -117,6 +130,11 @@ export function FileActionCard({
     queryFn: () => listFileAttachments(attachmentTarget!),
     enabled: tabQueryEnabled,
   });
+  const displayedFiles = attachmentTarget
+    ? (attachmentsQuery.data ?? [])
+        .filter((attachment) => attachment.attachmentType === attachmentTarget.attachmentType)
+        .map(toFileItem)
+    : localFiles;
 
   useEffect(() => {
     if (attachmentTarget) {
@@ -125,29 +143,6 @@ export function FileActionCard({
     const timeoutId = window.setTimeout(() => setLocalFiles(files), 0);
     return () => window.clearTimeout(timeoutId);
   }, [attachmentTarget, files]);
-
-  useEffect(() => {
-    if (!attachmentTarget || !attachmentsQuery.data) {
-      return;
-    }
-
-    const timeoutId = window.setTimeout(() => {
-      setLocalFiles(
-        attachmentsQuery.data
-          .filter((attachment) => attachment.attachmentType === attachmentTarget.attachmentType)
-          .map((attachment) => ({
-            attachmentId: attachment.attachmentId,
-            contentType: attachment.contentType ?? undefined,
-            downloadUrl: attachment.downloadUrl,
-            fileId: attachment.fileId,
-            fileName: attachment.originalFilename,
-            displayOrder: attachment.displayOrder,
-            size: attachment.fileSize ?? undefined,
-          })),
-      );
-    }, 0);
-    return () => window.clearTimeout(timeoutId);
-  }, [attachmentTarget, attachmentsQuery.data]);
 
   const attachmentCreateMutation = useMutation({
     mutationFn: (file: FileActionCardFileItem) =>
@@ -161,32 +156,19 @@ export function FileActionCard({
         ownerId: String(attachmentTarget?.ownerId ?? ""),
         ownerType: attachmentTarget?.ownerType ?? "",
       }),
-    onSuccess: (attachment) => {
-      const nextFile: FileActionCardFileItem = {
-        attachmentId: attachment.attachmentId,
-        contentType: attachment.contentType ?? undefined,
-        downloadUrl: attachment.downloadUrl,
-        fileId: attachment.fileId,
-        fileName: attachment.originalFilename,
-        displayOrder: attachment.displayOrder,
-        size: attachment.fileSize ?? undefined,
-      };
-      setLocalFiles((current) => [nextFile, ...current]);
+    onSuccess: async (attachment) => {
       if (attachmentQueryKey) {
-        queryClient.invalidateQueries({ queryKey: attachmentQueryKey });
+        await queryClient.invalidateQueries({ queryKey: attachmentQueryKey });
       }
-      onUploadComplete?.(nextFile);
+      onUploadComplete?.(toFileItem(attachment));
     },
   });
 
   const attachmentDeleteMutation = useMutation({
     mutationFn: (attachmentId: number) => deleteFileAttachment(attachmentId),
-    onSuccess: (_data, attachmentId) => {
-      setLocalFiles((current) =>
-        current.filter((file) => typeof file === "string" || file.attachmentId !== attachmentId),
-      );
+    onSuccess: () => {
       if (attachmentQueryKey) {
-        queryClient.invalidateQueries({ queryKey: attachmentQueryKey });
+        return queryClient.invalidateQueries({ queryKey: attachmentQueryKey });
       }
     },
   });
@@ -194,14 +176,9 @@ export function FileActionCard({
   const attachmentOrderMutation = useMutation({
     mutationFn: ({ attachmentId, displayOrder }: { attachmentId: number; displayOrder: number | null }) =>
       updateFileAttachmentDisplayOrder(attachmentId, displayOrder),
-    onSuccess: (attachment) => {
-      setLocalFiles((current) => current.map((file) =>
-        typeof file === "string" || file.attachmentId !== attachment.attachmentId
-          ? file
-          : { ...file, displayOrder: attachment.displayOrder },
-      ));
+    onSuccess: () => {
       if (attachmentQueryKey) {
-        queryClient.invalidateQueries({ queryKey: attachmentQueryKey });
+        return queryClient.invalidateQueries({ queryKey: attachmentQueryKey });
       }
     },
   });
@@ -517,8 +494,8 @@ export function FileActionCard({
           }}
         >
           <Stack spacing={0.75}>
-            {localFiles.length > 0 ? (
-              localFiles.map((file) => {
+            {displayedFiles.length > 0 ? (
+              displayedFiles.map((file) => {
                 const fileName = resolveFileName(file);
                 return (
                   <Box

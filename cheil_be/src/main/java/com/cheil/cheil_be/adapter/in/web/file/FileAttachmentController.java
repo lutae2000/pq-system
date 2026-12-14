@@ -13,6 +13,7 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
+import com.cheil.cheil_be.application.file.port.in.ListFileAttachmentsUseCase;
 import com.cheil.cheil_be.common.file.FileAttachmentService;
 
 /** 업무 데이터에 연결된 첨부파일의 조회, 추가, 정렬, 삭제를 제공하는 API다. */
@@ -21,13 +22,14 @@ import com.cheil.cheil_be.common.file.FileAttachmentService;
 public class FileAttachmentController {
 
     private final FileAttachmentService fileAttachmentService;
+    private final ListFileAttachmentsUseCase listFileAttachments;
 
     @GetMapping("/file-attachments")
     public ResponseEntity<List<FileAttachmentResponse>> list(
             @RequestParam String ownerType,
             @RequestParam String ownerId
     ) {
-        return ResponseEntity.ok(fileAttachmentService.findAll(ownerType, ownerId).stream()
+        return ResponseEntity.ok(listFileAttachments.list(ownerType, ownerId).stream()
                 .map(FileAttachmentResponse::from)
                 .toList());
     }
