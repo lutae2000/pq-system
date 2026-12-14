@@ -318,8 +318,8 @@ export function WorkOverlapContractManagementPage() {
     },
     {
       field: "cemsRegistered",
-      headerName: "CEMS",
-      width: 90,
+      headerName: "CEMS 등록여부",
+      width: 100,
       align: "center",
       headerAlign: "center",
       renderCell: ({ row }: GridRenderCellParams<WorkOverlapContractRecord>) => renderCemsChip(row.cemsRegistered),
@@ -394,6 +394,21 @@ export function WorkOverlapContractManagementPage() {
       align: "center",
       headerAlign: "center",
       renderCell: ({ row }: GridRenderCellParams<WorkOverlapContractRecord>) => renderReceiptChip(row.participateListDocument),
+    },
+    {
+      field: "cemsConfirm",
+      headerName: "CEMS 승인 여부",
+      width: 120,
+      align: "center",
+      headerAlign: "center",
+      renderCell: ({ row }: GridRenderCellParams<WorkOverlapContractRecord>) => (
+        <Chip
+          color={row.cemsConfirm ? "success" : "default"}
+          label={row.cemsConfirm ? "승인" : "미승인"}
+          size="small"
+          variant={row.cemsConfirm ? "filled" : "outlined"}
+        />
+      ),
     },
     {
       field: "supervisingDepartmentCode",
