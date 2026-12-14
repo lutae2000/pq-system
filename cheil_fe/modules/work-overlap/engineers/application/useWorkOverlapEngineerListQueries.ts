@@ -1,7 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 
 import { useTabActivity } from "@/components/layout/TabActivityContext";
-import { useCommonCodeLevel3Options } from "@/modules/common/reference/useReferenceOptions";
+import { useCommonCodeLevel3Options, useDepartmentOptions } from "@/modules/common/reference/useReferenceOptions";
 import { listEngineerProfiles, type EngineerProfileListFilters } from "@/modules/pq/engineers/api";
 import {
   listWorkOverlapEngineerContracts,
@@ -43,6 +43,7 @@ export function useWorkOverlapEngineerListQueries({
 }: UseWorkOverlapEngineerListQueriesParams) {
   const isTabActive = useTabActivity();
   const queryEnabled = canRead && isTabActive;
+  const contractQueryEnabled = queryEnabled && contractsEnabled && Boolean(selectedEngineerId);
 
   const engineerProfilesQuery = useQuery({
     queryKey: workOverlapEngineerQueryKeys.profiles(engineerFilters),
@@ -62,6 +63,7 @@ export function useWorkOverlapEngineerListQueries({
     { useYn: "Y" },
     { enabled: queryEnabled },
   );
+  const departmentsQuery = useDepartmentOptions({ useYn: true }, { enabled: contractQueryEnabled });
 
   const contractsQuery = useQuery({
     queryKey: workOverlapEngineerQueryKeys.contracts({
@@ -82,7 +84,7 @@ export function useWorkOverlapEngineerListQueries({
             size: contractPageSize,
           })
         : Promise.resolve(EMPTY_CONTRACTS),
-    enabled: queryEnabled && contractsEnabled && Boolean(selectedEngineerId),
+    enabled: contractQueryEnabled,
     placeholderData: (previousData, previousQuery) => {
       const previousFilters = previousQuery?.queryKey[3];
       return previousFilters?.engineerId === selectedEngineerId ? previousData : undefined;
@@ -95,5 +97,6 @@ export function useWorkOverlapEngineerListQueries({
     jobFieldReferencesQuery,
     specialtyFieldReferencesQuery,
     contractsQuery,
+    departmentLabels: departmentsQuery.data?.labelByValue,
   };
 }

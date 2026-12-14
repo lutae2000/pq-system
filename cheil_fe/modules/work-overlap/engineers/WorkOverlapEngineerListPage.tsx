@@ -235,6 +235,7 @@ const buildEngineerColumns = (
 const buildContractColumns = (
   referenceDate: string,
   taskPeriodDays: number,
+  departmentLabels?: Readonly<Record<string, string>>,
 ): GridColDef<WorkOverlapEngineerContractRow>[] => [
   {
     field: "status",
@@ -257,6 +258,21 @@ const buildContractColumns = (
     headerAlign: "center",
     renderCell: ({ row }: GridRenderCellParams<WorkOverlapEngineerContractRow>) => (
       <Chip color={row.publicContractYn ? "success" : "error"} label={row.publicContractYn ? "공개" : "미공개"} size="small" variant={row.publicContractYn ? "filled" : "outlined"} />
+    ),
+  },
+  {
+    field: "cemsRegistered",
+    headerName: "CEMS 등록여부",
+    width: 115,
+    align: "center",
+    headerAlign: "center",
+    renderCell: ({ row }: GridRenderCellParams<WorkOverlapEngineerContractRow>) => (
+      <Chip
+        color={row.cemsRegistered ? "success" : "default"}
+        label={row.cemsRegistered ? "등록" : "미등록"}
+        size="small"
+        variant={row.cemsRegistered ? "filled" : "outlined"}
+      />
     ),
   },
   {
@@ -351,6 +367,17 @@ const buildContractColumns = (
     minWidth: 160,
     flex: 1,
     valueGetter: (_value, row) => row.remark || "-",
+  },
+  {
+    field: "supervisingDepartmentCode",
+    headerName: "주관부서",
+    minWidth: 120,
+    align: "center",
+    headerAlign: "center",
+    valueGetter: (_value, row) => {
+      const code = row.supervisingDepartmentCode ?? "";
+      return departmentLabels?.[code] ?? code;
+    },
   },
 ];
 
@@ -452,6 +479,7 @@ export function WorkOverlapEngineerListPage() {
     jobFieldReferencesQuery,
     specialtyFieldReferencesQuery,
     contractsQuery,
+    departmentLabels,
   } = useWorkOverlapEngineerListQueries({
     canRead,
     engineerFilters: engineerQueryFilters,
@@ -589,8 +617,8 @@ export function WorkOverlapEngineerListPage() {
   ]);
 
   const contractColumns = useMemo(
-    () => buildContractColumns(appliedReferenceDate, taskPeriodDays),
-    [appliedReferenceDate, taskPeriodDays],
+    () => buildContractColumns(appliedReferenceDate, taskPeriodDays, departmentLabels),
+    [appliedReferenceDate, taskPeriodDays, departmentLabels],
   );
 
   const recognizedDaysTotal = useMemo(
