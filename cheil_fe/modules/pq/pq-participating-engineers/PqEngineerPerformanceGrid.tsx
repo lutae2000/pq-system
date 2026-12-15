@@ -33,7 +33,7 @@ function createEngineerHistoryPerformanceColumns(
     return normalized.length === 8 ? `${normalized.slice(0, 4)}-${normalized.slice(4, 6)}-${normalized.slice(6, 8)}` : String(value ?? "");
   };
   const columns: GridColDef<EngineerProjectHistoryReviewRecord>[] = [
-    { field: "seq", headerName: "이력 ID", minWidth: 80, flex: 1, align: "center", headerAlign: "center", rowSpanValueGetter: historyCellSpanKey },
+    { field: "seq", headerName: "회사실적 ID", minWidth: 90, flex: 1, align: "center", headerAlign: "center", rowSpanValueGetter: historyCellSpanKey },
     { field: "jobName", headerName: "이력명", minWidth: 240, flex: 1, align: "center", headerAlign: "center", rowSpanValueGetter: historyCellSpanKey },
     { field: "orderClient", headerName: "발주처명", minWidth: 160, flex: 1, align: "center", headerAlign: "center", rowSpanValueGetter: historyCellSpanKey },
     { field: "contractFromDate", headerName: "계약 시작일", width: 110, valueFormatter: (value) => formatDate(value), align: "center", headerAlign: "center" },

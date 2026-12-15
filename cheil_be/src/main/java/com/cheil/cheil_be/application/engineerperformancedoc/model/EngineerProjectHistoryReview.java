@@ -4,6 +4,7 @@ import com.cheil.cheil_be.domain.companyperformance.ContractPeriodDates;
 import java.time.Instant;
 import java.math.BigDecimal;
 import java.util.List;
+import lombok.With;
 
 public record EngineerProjectHistoryReview(
         Long reviewId,
@@ -44,6 +45,6 @@ public record EngineerProjectHistoryReview(
         String createdId,
         Instant lastChangedAt,
         String lastChangedId,
-        List<ContractPeriodDates> contractPeriods
+        @With List<ContractPeriodDates> contractPeriods
 ) {
 }

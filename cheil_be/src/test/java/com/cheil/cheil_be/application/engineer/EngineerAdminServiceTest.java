@@ -118,6 +118,39 @@ class EngineerAdminServiceTest {
     }
 
     @Test
+    void profileSortsPerformanceHistoryByContractStartThenCompanyPerformanceIdThenParticipationStart() {
+        var master = new EngineerMasterEntity();
+        master.engrId = "ENG-1";
+        when(masterRepository.findById("ENG-1")).thenReturn(Optional.of(master));
+
+        when(projectHistoryRepository.findByEngrIdOrderByStartDtDescIdDesc("ENG-1")).thenReturn(List.of(
+                EngineerProjectHistoryEntity.builder().id(7L).startDt("20250101").build(),
+                EngineerProjectHistoryEntity.builder().id(4L).seq(2).startDt("20240201").build(),
+                EngineerProjectHistoryEntity.builder().id(5L).seq(10).startDt("20240101").build(),
+                EngineerProjectHistoryEntity.builder().id(3L).seq(2).startDt("2024-01-15").build(),
+                EngineerProjectHistoryEntity.builder().id(2L).seq(2).startDt("20240115").build(),
+                EngineerProjectHistoryEntity.builder().id(1L).seq(100).startDt("20231201").build(),
+                EngineerProjectHistoryEntity.builder().id(6L).seq(2).startDt(" ").build()
+        ));
+
+        var firstProject = mock(CompanyPerformance.class);
+        when(firstProject.seq()).thenReturn(100L);
+        when(firstProject.contractFromDate()).thenReturn("20231201");
+        var secondProject = mock(CompanyPerformance.class);
+        when(secondProject.seq()).thenReturn(2L);
+        when(secondProject.contractFromDate()).thenReturn("20240101");
+        var thirdProject = mock(CompanyPerformance.class);
+        when(thirdProject.seq()).thenReturn(10L);
+        when(thirdProject.contractFromDate()).thenReturn("20240101");
+        when(companyPerformanceRepository.findByIds(List.of(2L, 10L, 100L)))
+                .thenReturn(List.of(secondProject, thirdProject, firstProject));
+
+        assertThat(service.findByEngrId("ENG-1").careerDetails())
+                .extracting(EngineerDtos.CareerDetail::recordId)
+                .containsExactly(1L, 2L, 3L, 4L, 6L, 5L, 7L);
+    }
+
+    @Test
     void createUsesDatabaseAllocatedIdInsteadOfSubmittedId() {
         EngineerDtos.Basic submitted = new EngineerDtos.Basic(
                 "E0000001", "new-name", "19800101", null, "planning", "manager",

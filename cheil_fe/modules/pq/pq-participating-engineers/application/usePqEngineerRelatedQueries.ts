@@ -21,7 +21,11 @@ export function usePqEngineerPerformanceQuery({
 }) {
   return useQuery({
     queryKey: pqParticipatingEngineerQueryKeys.performance(engineerId, conditions),
-    queryFn: () => listEngineerProjectHistories(conditions ? { engineerId, relatedProjectHistoryConditions: conditions } : engineerId),
+    queryFn: () => listEngineerProjectHistories({
+      engineerId,
+      relatedProjectHistoryConditions: conditions,
+      order: "CONTRACT_START",
+    }),
     enabled: canRead && Boolean(engineerId),
   });
 }

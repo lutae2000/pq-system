@@ -1,6 +1,7 @@
 package com.cheil.cheil_be.adapter.out.persistence.engineerperformancedoc;
 
 import com.cheil.cheil_be.adapter.out.persistence.relatedprojecthistory.ProjectHistoryJdbcPredicate;
+import com.cheil.cheil_be.application.engineerperformancedoc.model.EngineerProjectHistoryOrder;
 import com.cheil.cheil_be.application.engineerperformancedoc.model.EngineerProjectHistoryReview;
 import com.cheil.cheil_be.application.engineerperformancedoc.port.out.EngineerProjectHistoryRepository;
 import com.cheil.cheil_be.application.relatedprojecthistory.condition.ProjectHistoryCondition;
@@ -20,14 +21,25 @@ import org.springframework.stereotype.Repository;
 @Repository
 @RequiredArgsConstructor
 public class EngineerProjectHistoryJdbcRepository implements EngineerProjectHistoryRepository {
+    private static final String CONTRACT_START_ORDER = """
+            NULLIF(BTRIM(cp.contract_from_date), '') ASC NULLS LAST,
+            cp.seq ASC, NULLIF(BTRIM(h.startdt), '') ASC NULLS LAST, h.id ASC
+            """;
+
     private final JdbcClient jdbcClient;
 
     @Override
     public List<EngineerProjectHistoryReview> findHistories(String engineerId, List<ProjectHistoryCondition> conditions,
-            Map<String, ProjectHistoryConditionMetadata> metadata) {
+            Map<String, ProjectHistoryConditionMetadata> metadata, EngineerProjectHistoryOrder order) {
         Map<String, Object> params = new LinkedHashMap<>();
         params.put("engineerId", engineerId.trim());
         String conditionSql = conditionSql(conditions, params, metadata);
+        String orderBy = switch (order) {
+            case CONTRACT_START -> "ORDER BY " + CONTRACT_START_ORDER;
+            case RECENT_COMPLETION -> """
+                    ORDER BY cp.contract_to_date DESC NULLS LAST, h.enddt DESC NULLS LAST, h.seq DESC
+                    """;
+        };
         return jdbcClient.sql("""
                         SELECT
                             NULL::BIGINT AS review_id,
@@ -77,9 +89,7 @@ public class EngineerProjectHistoryJdbcRepository implements EngineerProjectHist
                         JOIN company_performances cp
                           ON cp.seq = h.seq
                         WHERE h.engr_id = :engineerId
-                        """ + conditionSql + """
-                        ORDER BY cp.contract_to_date DESC NULLS LAST, h.enddt DESC NULLS LAST, h.seq DESC
-                        """)
+                        """ + conditionSql + orderBy)
                 .params(params)
                 .query(this::mapResponse)
                 .list();
@@ -112,13 +122,12 @@ public class EngineerProjectHistoryJdbcRepository implements EngineerProjectHist
                             bid_seq, engr_id, source_seq, display_order, created_id, last_changed_id
                         )
                         SELECT :bidSeq, h.engr_id, h.id,
-                               ROW_NUMBER() OVER (PARTITION BY h.engr_id ORDER BY
-                                   cp.contract_to_date DESC NULLS LAST, h.enddt DESC NULLS LAST, h.seq DESC, h.id),
+                               ROW_NUMBER() OVER (PARTITION BY h.engr_id ORDER BY %s),
                                :actor, :actor
                         FROM pq_engineer_project_history h
                         JOIN company_performances cp ON cp.seq = h.seq
                         WHERE h.engr_id IN (:engineerIds)
-                        """ + conditionSql + """
+                        """.formatted(CONTRACT_START_ORDER) + conditionSql + """
                         ON CONFLICT (bid_seq, engr_id, source_seq, created_id) DO NOTHING
                         """)
                 .params(params)

@@ -123,7 +123,7 @@ const HISTORY_CARD_MIN_HEIGHT = 320;
 const HISTORY_CARD_MAX_HEIGHT = 900;
 const HISTORY_CARD_RESERVED_HEIGHT = 80;
 const reviewGridHeight = { xs: 240, md: "clamp(260px, calc(100dvh - 520px), 900px)" } as const;
-const DEFAULT_HISTORY_SORT_MODEL: GridSortModel = [{ field: "contractFromDate", sort: "asc" }];
+const DEFAULT_HISTORY_SORT_MODEL: GridSortModel = [];
 const text = (value: string | number | null | undefined) => String(value ?? "").trim();
 
 const historySelectionKey = (row: PerformanceHistoryRow) => {

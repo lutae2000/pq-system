@@ -23,6 +23,8 @@ import org.springframework.web.multipart.MultipartFile;
 import com.cheil.cheil_be.application.engineerperformancedoc.service.EngineerPerformanceDocumentService;
 import com.cheil.cheil_be.application.engineerperformancedoc.service.HwpxDocumentGenerationService;
 import com.cheil.cheil_be.application.engineerperformancedoc.model.CertificateDownload;
+import com.cheil.cheil_be.application.engineerperformancedoc.model.EngineerProjectHistoryOrder;
+import com.cheil.cheil_be.application.engineerperformancedoc.port.in.FindEngineerProjectHistoriesUseCase;
 import com.cheil.cheil_be.application.engineerperformancedoc.port.in.PerformanceCertificateUseCase;
 import com.cheil.cheil_be.application.engineerperformancedoc.port.in.ReplaceEngineerReviewResultsUseCase;
 import com.cheil.cheil_be.application.engineerperformancedoc.model.DocumentValueSetting;
@@ -36,6 +38,7 @@ import com.cheil.cheil_be.application.engineerperformancedoc.port.in.SaveDocumen
 public class EngineerPerformanceDocumentController {
 
     private final EngineerPerformanceDocumentService engineerPerformanceDocumentService;
+    private final FindEngineerProjectHistoriesUseCase findEngineerProjectHistories;
     private final DocumentValueSettingUseCase documentValueSettingUseCase;
     private final HwpxDocumentGenerationService hwpxDocumentGenerationService;
     private final PerformanceCertificateUseCase performanceCertificateGenerationService;
@@ -91,10 +94,12 @@ public class EngineerPerformanceDocumentController {
     @GetMapping("/project-histories")
     public ResponseEntity<List<EngineerProjectHistoryReviewResponse>> listProjectHistories(
             @RequestParam String engineerId,
-            @RequestParam(required = false) String relatedProjectHistoryConditions
+            @RequestParam(required = false) String relatedProjectHistoryConditions,
+            @RequestParam(defaultValue = "RECENT_COMPLETION") EngineerProjectHistoryOrder order
     ) {
         return ResponseEntity.ok(
-                engineerPerformanceDocumentService.findProjectHistories(engineerId, relatedProjectHistoryConditions)
+                findEngineerProjectHistories.findProjectHistories(engineerId, relatedProjectHistoryConditions, order)
+                        .stream().map(EngineerProjectHistoryReviewResponse::from).toList()
         );
     }
 

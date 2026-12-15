@@ -16,7 +16,6 @@ import {
 } from "@/modules/pq/engineer-performance-docs/api";
 import { engineerPerformanceDocumentsQueryKeys } from "@/modules/pq/engineer-performance-docs/application/queryKeys";
 import { downloadEngineerPerformanceReviewWorkbook } from "@/modules/pq/engineer-performance-docs/engineerPerformanceDocumentsExcel";
-import { projectHistoryDateSortValue } from "../domain/projectHistoryOrder";
 
 type InlineDocumentValueChange = {
   educationId: number | null;
@@ -52,10 +51,6 @@ const invalidateReviewResults = (queryClient: ReturnType<typeof useQueryClient>)
   queryClient.invalidateQueries({ queryKey: engineerPerformanceDocumentsQueryKeys.reviewResultsRoot });
 
 const text = (value: string | number | null | undefined) => String(value ?? "").trim();
-
-const compareHistoryRowsForDisplayOrder = (left: EngineerProjectHistoryReviewRecord, right: EngineerProjectHistoryReviewRecord) =>
-  projectHistoryDateSortValue(left.contractFromDate) - projectHistoryDateSortValue(right.contractFromDate)
-  || projectHistoryDateSortValue(left.startDate) - projectHistoryDateSortValue(right.startDate);
 
 export function useEngineerPerformanceDocuments({
   activeEngineerId,
@@ -133,7 +128,7 @@ export function useEngineerPerformanceDocuments({
   const addReviewMutation = useMutation({
     mutationFn: async () => {
       if (!canCreate || !bidSeq) throw new Error("공고문을 먼저 선택하세요.");
-      const uniqueRows = Array.from(new Map(selectedHistoryRows.map((row) => [text(row.id), row])).values()).sort(compareHistoryRowsForDisplayOrder);
+      const uniqueRows = Array.from(new Map(selectedHistoryRows.map((row) => [text(row.id), row])).values());
       const nextDisplayOrder = Math.max(0, ...reviewRows.map((row) => row.displayOrder ?? 0)) + 1;
       return createEngineerProjectHistoryReviewResults(uniqueRows.map((row, index) => ({ bidSeq, engineerId: activeEngineerId, sourceSeq: Number(row.id), displayOrder: nextDisplayOrder + index, sourceRow: row })));
     },

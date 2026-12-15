@@ -52,7 +52,7 @@ export function useEngineerPerformanceDocumentsQueries({
 
   const projectHistoryRowsQuery = useQuery({
     queryKey: engineerPerformanceDocumentsQueryKeys.projectHistories(activeEngineerId),
-    queryFn: () => listEngineerProjectHistories(activeEngineerId),
+    queryFn: () => listEngineerProjectHistories({ engineerId: activeEngineerId, order: "CONTRACT_START" }),
     enabled: tabQueryEnabled && Boolean(activeEngineerId),
   });
 

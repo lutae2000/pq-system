@@ -10,6 +10,7 @@ import com.cheil.cheil_be.application.common.exception.ApplicationException;
 import com.cheil.cheil_be.domain.companyperformance.CompanyPerformance;
 import com.cheil.cheil_be.domain.companyperformance.ContractPeriodDates;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -302,11 +303,17 @@ public class EngineerAdminService implements EngineerAdminUseCase {
                         .collect(Collectors.toMap(CompanyPerformance::seq, Function.identity()));
         Map<Long, List<ContractPeriodDates>> contractDates = projectIds.isEmpty() ? Map.of()
                 : companyPerformanceContractDatesRepository.findContractDatesByPerformanceSeqs(projectIds);
+        Comparator<String> dateOrder = Comparator.nullsLast(Comparator.naturalOrder());
         return histories.stream().map(history -> {
             if (history.seq == null) return history.toDto(null, List.of());
             long seq = history.seq.longValue();
             return history.toDto(projectsById.get(seq), contractDates.getOrDefault(seq, List.of()));
-        }).toList();
+        }).sorted(Comparator
+                .comparing((EngineerDtos.CareerDetail history) -> EngineerEntityUtils.date(history.contractFromDate()), dateOrder)
+                .thenComparing(EngineerDtos.CareerDetail::seq, Comparator.nullsLast(Comparator.naturalOrder()))
+                .thenComparing(history -> EngineerEntityUtils.date(history.startDt()), dateOrder)
+                .thenComparing(EngineerDtos.CareerDetail::recordId))
+                .toList();
     }
 
     private EngineerDtos.Profile toListProfile(EngineerMasterEntity master) {

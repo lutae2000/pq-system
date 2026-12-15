@@ -3,6 +3,7 @@ package com.cheil.cheil_be.adapter.in.web.engineerperformancedoc;
 import static org.hamcrest.Matchers.containsString;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.doNothing;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 import static org.springframework.restdocs.mockmvc.MockMvcRestDocumentation.document;
 import static org.springframework.restdocs.operation.preprocess.Preprocessors.preprocessRequest;
@@ -43,6 +44,7 @@ import org.springframework.test.web.servlet.MockMvc;
 import com.cheil.cheil_be.application.engineerperformancedoc.service.EngineerPerformanceDocumentService;
 import com.cheil.cheil_be.application.engineerperformancedoc.service.HwpxDocumentGenerationService;
 import com.cheil.cheil_be.application.engineerperformancedoc.model.CertificateDownload;
+import com.cheil.cheil_be.application.engineerperformancedoc.model.EngineerProjectHistoryOrder;
 import com.cheil.cheil_be.application.engineerperformancedoc.port.in.PerformanceCertificateUseCase;
 import com.cheil.cheil_be.application.engineerperformancedoc.model.DocumentValueSetting;
 import com.cheil.cheil_be.application.engineerperformancedoc.port.in.DocumentValueSettingUseCase;
@@ -110,11 +112,18 @@ class EngineerPerformanceDocumentControllerRestDocsTest {
 
     @Test
     void listProjectHistoriesDocumentsContract() throws Exception {
-        when(documentService.findProjectHistories("E001", null)).thenReturn(List.of());
-        mockMvc.perform(get("/pq/engineer-performance-docs/project-histories").param("engineerId", "E001"))
+        mockMvc.perform(get("/pq/engineer-performance-docs/project-histories")
+                        .param("engineerId", "E001").param("order", "CONTRACT_START"))
                 .andExpect(status().isOk()).andDo(document("pq-engineer-performance-docs-project-histories", preprocessRequest(prettyPrint()), preprocessResponse(prettyPrint()),
-                        queryParameters(parameterWithName("engineerId").description("Engineer identifier."), parameterWithName("relatedProjectHistoryConditions").description("Optional conditions JSON.").optional()),
+                        queryParameters(parameterWithName("engineerId").description("Engineer identifier."),
+                                parameterWithName("relatedProjectHistoryConditions").description("Optional conditions JSON.").optional(),
+                                parameterWithName("order").description("CONTRACT_START or RECENT_COMPLETION (default).").optional()),
                         responseFields(fieldWithPath("[]").description("Project history records."))));
+        verify(documentService).findProjectHistories("E001", null, EngineerProjectHistoryOrder.CONTRACT_START);
+
+        mockMvc.perform(get("/pq/engineer-performance-docs/project-histories").param("engineerId", "E001"))
+                .andExpect(status().isOk());
+        verify(documentService).findProjectHistories("E001", null, EngineerProjectHistoryOrder.RECENT_COMPLETION);
     }
 
     @Test

@@ -25,6 +25,9 @@ import com.cheil.cheil_be.adapter.in.web.engineerperformancedoc.EngineerProjectH
 import com.cheil.cheil_be.adapter.in.web.engineerperformancedoc.EngineerProjectHistoryReviewSyncRequest;
 import com.cheil.cheil_be.adapter.in.web.engineerperformancedoc.EngineerProjectHistoryReviewResponse;
 import com.cheil.cheil_be.application.companyperformance.port.out.CompanyPerformanceContractDatesRepository;
+import com.cheil.cheil_be.application.engineerperformancedoc.model.EngineerProjectHistoryOrder;
+import com.cheil.cheil_be.application.engineerperformancedoc.model.EngineerProjectHistoryReview;
+import com.cheil.cheil_be.application.engineerperformancedoc.port.in.FindEngineerProjectHistoriesUseCase;
 import com.cheil.cheil_be.application.engineerperformancedoc.port.in.ReplaceEngineerReviewResultsUseCase;
 import com.cheil.cheil_be.application.engineerperformancedoc.port.out.EngineerProjectHistoryRepository;
 import com.cheil.cheil_be.application.common.port.out.CurrentActorPort;
@@ -35,11 +38,12 @@ import com.cheil.cheil_be.application.relatedprojecthistory.condition.ProjectHis
 import com.cheil.cheil_be.application.relatedprojecthistory.condition.ProjectHistoryConditionMetadataService;
 import com.cheil.cheil_be.application.relatedprojecthistory.condition.ProjectHistoryConditionValidation;
 import com.cheil.cheil_be.application.relatedprojecthistory.condition.port.out.BidSelectionLock;
+import com.cheil.cheil_be.domain.companyperformance.ContractPeriodDates;
 
 /** 기술인 실적 문서에 필요한 프로젝트 이력, 검토 결과, 문서 값 설정을 조회·관리하는 서비스. */
 @Service
 @RequiredArgsConstructor
-public class EngineerPerformanceDocumentService implements ReplaceEngineerReviewResultsUseCase {
+public class EngineerPerformanceDocumentService implements FindEngineerProjectHistoriesUseCase, ReplaceEngineerReviewResultsUseCase {
 
     private final JdbcClient jdbcClient;
     private final EngineerProjectHistoryRepository projectHistoryRepository;
@@ -49,12 +53,17 @@ public class EngineerPerformanceDocumentService implements ReplaceEngineerReview
     private final ProjectHistoryConditionJsonCodec conditionJsonCodec;
     private final CompanyPerformanceContractDatesRepository companyPerformanceContractDatesRepository;
 
+    @Override
     @Transactional(readOnly = true)
-    public List<EngineerProjectHistoryReviewResponse> findProjectHistories(String engineerId, String relatedProjectHistoryConditions) {
+    public List<EngineerProjectHistoryReview> findProjectHistories(
+            String engineerId, String relatedProjectHistoryConditions, EngineerProjectHistoryOrder order) {
         if (!StringUtils.hasText(engineerId)) return List.of();
         List<ProjectHistoryCondition> conditions = conditionJsonCodec.parse(relatedProjectHistoryConditions);
-        var rows = projectHistoryRepository.findHistories(engineerId.trim(), conditions, conditionMetadata(conditions));
-        return withContractPeriods(rows.stream().map(EngineerProjectHistoryReviewResponse::from).toList());
+        var rows = projectHistoryRepository.findHistories(engineerId.trim(), conditions, conditionMetadata(conditions), order);
+        var periods = findContractPeriods(rows.stream().map(EngineerProjectHistoryReview::seq).toList());
+        return rows.stream()
+                .map(row -> row.seq() == null ? row : row.withContractPeriods(periods.getOrDefault(row.seq().longValue(), List.of())))
+                .toList();
     }
 
     @Transactional(readOnly = true)
@@ -318,14 +327,15 @@ public class EngineerPerformanceDocumentService implements ReplaceEngineerReview
     }
 
     private List<EngineerProjectHistoryReviewResponse> withContractPeriods(List<EngineerProjectHistoryReviewResponse> rows) {
-        var projectSeqs = rows.stream().map(EngineerProjectHistoryReviewResponse::seq)
-                .filter(java.util.Objects::nonNull).map(Integer::longValue).distinct().toList();
-        if (projectSeqs.isEmpty()) return rows;
-
-        var periods = companyPerformanceContractDatesRepository.findContractDatesByPerformanceSeqs(projectSeqs);
+        var periods = findContractPeriods(rows.stream().map(EngineerProjectHistoryReviewResponse::seq).toList());
         return rows.stream()
                 .map(row -> row.seq() == null ? row : row.withContractPeriods(periods.getOrDefault(row.seq().longValue(), List.of())))
                 .toList();
+    }
+
+    private Map<Long, List<ContractPeriodDates>> findContractPeriods(List<Integer> projectSeqs) {
+        var ids = projectSeqs.stream().filter(java.util.Objects::nonNull).map(Integer::longValue).distinct().toList();
+        return ids.isEmpty() ? Map.of() : companyPerformanceContractDatesRepository.findContractDatesByPerformanceSeqs(ids);
     }
 
     private void ensureSourceHistoryExists(String engineerId, Integer sourceSeq) {

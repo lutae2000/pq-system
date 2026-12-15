@@ -8,6 +8,8 @@ import static org.mockito.Mockito.when;
 
 import com.cheil.cheil_be.adapter.out.persistence.engineerperformancedoc.EngineerProjectHistoryJdbcRepository;
 import com.cheil.cheil_be.application.companyperformance.port.out.CompanyPerformanceContractDatesRepository;
+import com.cheil.cheil_be.application.engineerperformancedoc.model.EngineerProjectHistoryOrder;
+import com.cheil.cheil_be.adapter.in.web.engineerperformancedoc.EngineerProjectHistoryReviewResponse;
 import com.cheil.cheil_be.application.relatedprojecthistory.condition.ProjectHistoryConditionJsonCodec;
 import com.cheil.cheil_be.application.relatedprojecthistory.condition.ProjectHistoryConditionMetadataService;
 import com.cheil.cheil_be.application.relatedprojecthistory.condition.port.out.BidSelectionLock;
@@ -52,7 +54,9 @@ class EngineerPerformanceDocumentParticipationTest {
                     when(query.list()).thenReturn(rows);
                     return query;
                 });
-        var rows = reviewResults ? service.findReviewResults(7L, "E001", null) : service.findProjectHistories("E001", null);
+        var rows = reviewResults ? service.findReviewResults(7L, "E001", null)
+                : service.findProjectHistories("E001", null, EngineerProjectHistoryOrder.CONTRACT_START).stream()
+                        .map(EngineerProjectHistoryReviewResponse::from).toList();
 
         assertThat(rows).hasSize(2);
         assertThat(rows.getFirst().contractFromDate()).isEqualTo("20240101");

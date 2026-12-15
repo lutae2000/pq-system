@@ -91,7 +91,11 @@ export async function listEngineerProjectHistoryReviewResults(
 }
 
 export async function listEngineerProjectHistories(
-  params: string | { engineerId: string; relatedProjectHistoryConditions?: RelatedProjectHistoryCondition[] },
+  params: string | {
+    engineerId: string;
+    relatedProjectHistoryConditions?: RelatedProjectHistoryCondition[];
+    order?: "CONTRACT_START";
+  },
 ): Promise<EngineerProjectHistoryReviewRecord[]> {
   const engineerId = typeof params === "string" ? params : params.engineerId;
   const conditions = typeof params === "string" ? undefined : params.relatedProjectHistoryConditions;
@@ -100,6 +104,7 @@ export async function listEngineerProjectHistories(
       params: {
         engineerId,
         relatedProjectHistoryConditions: conditions?.length ? JSON.stringify(conditions) : undefined,
+        order: typeof params === "string" ? undefined : params.order,
       },
     }),
     "선택한 기술인의 프로젝트 이력을 불러오지 못했습니다.",
