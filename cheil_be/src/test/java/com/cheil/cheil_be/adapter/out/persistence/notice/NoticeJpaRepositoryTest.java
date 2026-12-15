@@ -73,7 +73,7 @@ class NoticeJpaRepositoryTest {
 
     @Test
     @EnabledIfEnvironmentVariable(named = "WORK_OVERLAP_NOTICE_TEST_JDBC_URL", matches = ".+")
-    void writesContractEngineerNotificationWithDetailLinkToPostgres() {
+    void storesContractNotificationsWithoutNotifyingForEngineerCreation() {
         var configuration = new Configuration().addAnnotatedClass(NoticeEntity.class)
                 .setProperty(AvailableSettings.JAKARTA_JDBC_URL, System.getenv("WORK_OVERLAP_NOTICE_TEST_JDBC_URL"));
         try (var factory = configuration.buildSessionFactory(); var session = factory.openSession()) {
@@ -85,21 +85,19 @@ class NoticeJpaRepositoryTest {
                         new JpaRepositoryFactory(session).getRepository(JpaNoticeRepository.class), events);
                 var notifications = new BusinessNotificationService(repository, Clock.systemUTC());
                 var engineers = mock(WorkOverlapContractEngineerRepository.class);
-                when(engineers.findByContractNo("C0000001")).thenReturn(List.of(
+                when(engineers.create(any())).thenReturn(1L);
+                when(engineers.findById("C0000001", 1L)).thenReturn(Optional.of(
                         new WorkOverlapContractEngineer(1L, 1, "E1", null, null, null, null, null, null, false, null)));
                 var contracts = mock(WorkOverlapContractRepository.class);
-                var contract = mock(WorkOverlapContract.class);
-                when(contract.contractNo()).thenReturn("C0000001");
-                when(contract.serviceName()).thenReturn("교량 설계 용역");
-                when(contracts.findById("C0000001")).thenReturn(Optional.of(contract));
-                var service = new WorkOverlapContractEngineerService(engineers, contracts, () -> "test", notifications);
+                when(contracts.findById("C0000001")).thenReturn(Optional.of(mock(WorkOverlapContract.class)));
+                var service = new WorkOverlapContractEngineerService(engineers, contracts, () -> "test");
 
                 service.create("C0000001", new WorkOverlapContractEngineerCreateCommand(1, "E1", null, null, null, null, false, null));
                 notifications.publish("/work-overlap/contracts?contractNo=C0000002", "계약 수정", "가".repeat(500));
                 session.flush();
 
-                assertThat(session.createNativeQuery("SELECT content FROM system_notices WHERE target_path = '/work-overlap/contracts?contractNo=C0000001' AND notice_type = 'BUSINESS'", String.class)
-                        .getSingleResult()).isEqualTo("교량 설계 용역");
+                assertThat(session.createNativeQuery("SELECT target_path FROM system_notices WHERE notice_type = 'BUSINESS'", String.class)
+                        .getResultList()).containsExactly("/work-overlap/contracts?contractNo=C0000002");
                 assertThat(session.createNativeQuery("SELECT char_length(content) FROM system_notices WHERE title = '계약 수정'", Integer.class)
                         .getSingleResult()).isEqualTo(255);
             } finally {

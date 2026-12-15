@@ -31,6 +31,11 @@ batch:
   internal:
     api-key: ${BATCH_INTERNAL_API_KEY:}
   cleanup:
+    system-notices:
+      enabled: ${BATCH_SYSTEM_NOTICE_CLEANUP_ENABLED:true}
+      cron: ${BATCH_SYSTEM_NOTICE_CLEANUP_CRON:0 0 4 * * *}
+      zone: ${BATCH_SYSTEM_NOTICE_CLEANUP_ZONE:Asia/Seoul}
+      lock-ttl-minutes: ${BATCH_SYSTEM_NOTICE_CLEANUP_LOCK_TTL_MINUTES:60}
     g2b-bid-notices:
       enabled: ${BATCH_G2B_BID_NOTICE_CLEANUP_ENABLED:true}
       cron: ${BATCH_G2B_BID_NOTICE_CLEANUP_CRON:0 30 3 * * *}

@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.cheil.batch.noticecleanup.adapter.out.persistence.SystemNoticeCleanupMapper">
+    <select id="findEnabledRetentionDays" resultType="string">
+        SELECT policy_value
+        FROM system_policies
+        WHERE policy_key = 'SYSTEM_NOTICE_RETENTION_DAYS'
+          AND use_yn = TRUE
+    </select>
+
+    <delete id="deleteExpiredNonSystemNotices"><![CDATA[
+        DELETE FROM system_notices
+        WHERE UPPER(notice_type) <> 'SY'
+          AND created_at < CURRENT_TIMESTAMP - (#{retentionDays} * INTERVAL '24 hours')
+    ]]></delete>
+</mapper>
