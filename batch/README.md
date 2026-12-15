@@ -8,6 +8,7 @@
 | --- | --- |
 | `g2bBidNoticeCandidateSyncJob` | 나라장터 용역 공고를 수집하고 후보·동기화 이력을 저장합니다. 등록된 공고의 변경·취소·재공고는 알림으로 기록합니다. |
 | `g2bBidNoticeCleanupJob` | `system_policies`의 `G2B_BID_NOTICE_RETENTION_MONTHS`를 기준으로 오래된 미등록 후보와 동기화 이력을 삭제합니다. 정책이 비활성화되면 삭제하지 않습니다. |
+| `systemNoticeCleanupJob` | 매일 04:00(한국 시간)에 `SY`를 제외한 알림을 생성 시각부터 보관 기간이 지난 경우 삭제합니다. `system_policies.SYSTEM_NOTICE_RETENTION_DAYS`의 기본값은 14일이며, 정책이 없거나 비활성화되면 삭제를 건너뜁니다. |
 | `apiCallLogCleanupJob` | 보관 기간이 지난 API 호출 로그를 삭제합니다. 기본 보관 기간은 3개월입니다. |
 
 ## IntelliJ IDEA에서 즉시 실행
