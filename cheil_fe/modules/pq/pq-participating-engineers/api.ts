@@ -223,7 +223,7 @@ export async function listPqParticipatingEngineerCandidates(
     size: Math.max(1, Math.trunc(params.size)),
   };
   const url = `${PQ_PARTICIPATING_ENGINEERS_API}/candidates`;
-  const request = params.draftEngineerIds?.length
+  const request = projectHistoryConditions.length > 0 || params.draftEngineerIds?.length
     ? apiClient.post<PqParticipatingEngineerCandidatePage>(
         `${url}/search`,
         { ...filters, draftEngineerIds: params.draftEngineerIds },

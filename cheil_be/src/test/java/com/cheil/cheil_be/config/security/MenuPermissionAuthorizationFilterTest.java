@@ -14,6 +14,9 @@ import java.util.Map;
 import jakarta.servlet.FilterChain;
 
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.http.HttpStatus;
 import org.springframework.mock.web.MockHttpServletRequest;
 import org.springframework.mock.web.MockHttpServletResponse;
@@ -30,7 +33,8 @@ class MenuPermissionAuthorizationFilterTest {
             null,
             Map.of(),
             new AppSecurityProperties.Filter(
-                    List.of(), List.of(), List.of("/pq/bid-notice/*", "/auth/users", "/auth/password", "/file-attachments")),
+                    List.of(), List.of(), List.of("/pq/bid-notice/*", "/auth/users", "/auth/password", "/file-attachments"),
+                    List.of("/work-overlap-contracts/*/team-comments/*", "/work-overlap-contracts/*/contacts/*/*")),
             null);
 
     @Test
@@ -102,35 +106,74 @@ class MenuPermissionAuthorizationFilterTest {
         verifyNoInteractions(chain);
     }
 
-    @Test
-    void letsAReaderDeleteContactsAndReachCommentDeletionButKeepsContractDeletionProtected() throws Exception {
+    @ParameterizedTest
+    @CsvSource({
+            "/api/pq/participating-engineers/candidates/search, true",
+            "/api/pq/participating-engineers/candidates/search, false",
+            "/pq/engineer-performance-docs/project-histories/search, true",
+            "/pq/engineer-performance-docs/project-histories/search, false"
+    })
+    void authorizesPostSearchByReadPermission(String uri, boolean canRead) throws Exception {
+        MenuPermissionQueryUseCase permissions = mock(MenuPermissionQueryUseCase.class);
+        when(permissions.findEffectivePermissions("stleekm")).thenReturn(List.of(new MenuPermissionResult(
+                "pq", "PQ", null, "/pq", "PAGE", 0,
+                true, true, canRead, !canRead, false, false)));
+        var filter = new MenuPermissionAuthorizationFilter(permissions, PROPERTIES, new ObjectMapper(), Clock.systemUTC());
+        var request = request("POST", uri);
+        request.addHeader(SecurityHeaders.PROGRAM_CODE, "pq");
+        var response = new MockHttpServletResponse();
+        FilterChain chain = mock(FilterChain.class);
+
+        filter.doFilter(request, response, chain);
+
+        if (canRead) {
+            verify(chain).doFilter(request, response);
+        } else {
+            verifyNoInteractions(chain);
+            assertThat(response.getStatus()).isEqualTo(HttpStatus.FORBIDDEN.value());
+        }
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {
+            "/api/work-overlap-contracts/ABC/team-comments/7",
+            "/work-overlap-contracts/ABC/contacts/COMPANY/7"
+    })
+    void skipsMenuPermissionLookupForControllerAuthorizedDeletes(String uri) throws Exception {
+        MenuPermissionQueryUseCase permissions = mock(MenuPermissionQueryUseCase.class);
+        var filter = new MenuPermissionAuthorizationFilter(permissions, PROPERTIES, new ObjectMapper(), Clock.systemUTC());
+        var request = request("DELETE", uri);
+        request.addHeader(SecurityHeaders.PROGRAM_CODE, "work-overlap-contracts");
+        var response = new MockHttpServletResponse();
+        FilterChain chain = mock(FilterChain.class);
+
+        filter.doFilter(request, response, chain);
+
+        verify(chain).doFilter(request, response);
+        verifyNoInteractions(permissions);
+    }
+
+    @ParameterizedTest
+    @CsvSource({
+            "DELETE, /api/work-overlap-contracts/ABC",
+            "PUT, /api/work-overlap-contracts/ABC/team-comments/7"
+    })
+    void stillChecksMenuPermissionForOtherContractRequests(String method, String uri) throws Exception {
         MenuPermissionQueryUseCase permissions = mock(MenuPermissionQueryUseCase.class);
         when(permissions.findEffectivePermissions("stleekm")).thenReturn(List.of(new MenuPermissionResult(
                 "work-overlap-contracts", "계약 관리", null, "/work-overlap/contracts", "PAGE", 0,
                 true, true, true, false, false, false)));
         var filter = new MenuPermissionAuthorizationFilter(permissions, PROPERTIES, new ObjectMapper(), Clock.systemUTC());
-        var commentRequest = request("DELETE", "/api/work-overlap-contracts/ABC/team-comments/7");
-        commentRequest.addHeader(SecurityHeaders.PROGRAM_CODE, "work-overlap-contracts");
-        var contactRequest = request("DELETE", "/api/work-overlap-contracts/ABC/contacts/COMPANY/7");
-        contactRequest.addHeader(SecurityHeaders.PROGRAM_CODE, "work-overlap-contracts");
+        var request = request(method, uri);
+        request.addHeader(SecurityHeaders.PROGRAM_CODE, "work-overlap-contracts");
+        var response = new MockHttpServletResponse();
+        FilterChain chain = mock(FilterChain.class);
 
-        FilterChain comments = mock(FilterChain.class);
-        var commentResponse = new MockHttpServletResponse();
-        filter.doFilter(commentRequest, commentResponse, comments);
-        verify(comments).doFilter(commentRequest, commentResponse);
+        filter.doFilter(request, response, chain);
 
-        FilterChain contacts = mock(FilterChain.class);
-        var contactResponse = new MockHttpServletResponse();
-        filter.doFilter(contactRequest, contactResponse, contacts);
-        verify(contacts).doFilter(contactRequest, contactResponse);
-
-        var contractRequest = request("DELETE", "/api/work-overlap-contracts/ABC");
-        contractRequest.addHeader(SecurityHeaders.PROGRAM_CODE, "work-overlap-contracts");
-        FilterChain contracts = mock(FilterChain.class);
-        var contractResponse = new MockHttpServletResponse();
-        filter.doFilter(contractRequest, contractResponse, contracts);
-        verifyNoInteractions(contracts);
-        assertThat(contractResponse.getStatus()).isEqualTo(HttpStatus.FORBIDDEN.value());
+        assertThat(response.getStatus()).isEqualTo(HttpStatus.FORBIDDEN.value());
+        verify(permissions).findEffectivePermissions("stleekm");
+        verifyNoInteractions(chain);
     }
 
     private static MenuPermissionAuthorizationFilter filter() {

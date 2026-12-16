@@ -26,7 +26,9 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import java.util.Collections;
 import java.util.List;
+import java.util.Map;
 
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -48,6 +50,7 @@ import com.cheil.cheil_be.application.engineerperformancedoc.model.EngineerProje
 import com.cheil.cheil_be.application.engineerperformancedoc.port.in.PerformanceCertificateUseCase;
 import com.cheil.cheil_be.application.engineerperformancedoc.model.DocumentValueSetting;
 import com.cheil.cheil_be.application.engineerperformancedoc.port.in.DocumentValueSettingUseCase;
+import tools.jackson.databind.ObjectMapper;
 
 @WebMvcTest(EngineerPerformanceDocumentController.class)
 @AutoConfigureMockMvc(addFilters = false)
@@ -124,6 +127,22 @@ class EngineerPerformanceDocumentControllerRestDocsTest {
         mockMvc.perform(get("/pq/engineer-performance-docs/project-histories").param("engineerId", "E001"))
                 .andExpect(status().isOk());
         verify(documentService).findProjectHistories("E001", null, EngineerProjectHistoryOrder.RECENT_COMPLETION);
+    }
+
+    @Test
+    void searchesProjectHistoriesWithLargeConditionListInBody() throws Exception {
+        String condition = """
+                {"conditionType":"constructionKind","level1Code":"A","level2Code":"01","level3Code":"001"}
+                """.strip();
+        String conditions = "[" + String.join(",", Collections.nCopies(200, condition)) + "]";
+        String body = new ObjectMapper().writeValueAsString(Map.of(
+                "engineerId", "E001", "relatedProjectHistoryConditions", conditions));
+
+        mockMvc.perform(post("/pq/engineer-performance-docs/project-histories/search")
+                        .contentType(MediaType.APPLICATION_JSON).content(body))
+                .andExpect(status().isOk());
+
+        verify(documentService).findProjectHistories("E001", conditions, EngineerProjectHistoryOrder.RECENT_COMPLETION);
     }
 
     @Test

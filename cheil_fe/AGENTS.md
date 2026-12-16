@@ -195,3 +195,21 @@ modules/<area>/<feature>/
 - 업체·사용자·역할·부서·공사종류 관리 화면에서 원본 데이터를 변경하면 `modules/common/reference/queryKeys.ts`의 해당 root도 무효화한다. 관리 목록 키만 갱신하면 다른 화면의 선택 옵션은 이전 값을 계속 표시할 수 있다.
 - 병렬 작업은 화면군별 파일 소유권을 나누고, `components/common`, `modules/common`, `AGENTS.md` 수정은 한 작업에서 담당한다. 공통 컴포넌트의 props가 바뀌면 해당 사용처를 먼저 검색한 뒤 화면군에 적용한다.
 - 공통 변경은 대상 파일 ESLint, 전체 TypeScript 검사, 운영 빌드로 확인한다. 기존 화면의 null/0 처리, 날짜 형식, 읽기 전용 입력, 필터 초기화, 캐시 갱신이 유지되는지 변경 요약에 적는다.
+
+<!-- BEGIN:nextjs-agent-rules -->
+
+## This is NOT the Next.js you know
+
+This version has breaking changes — APIs, conventions, and file structure may all differ from your training data. Read the relevant guide in `node_modules/next/dist/docs/` (resolved from this file's directory; in monorepos the `next` package may not be visible from the repo root) before writing any code. Heed deprecation notices.
+
+This block is written and re-added by `next dev` — verify at `node_modules/next/dist/server/lib/generate-agent-files.js`. Removing it from a diff only re-creates the uncommitted change; committing it with your work keeps the tree clean.
+
+<!-- END:nextjs-agent-rules -->
+
+<!-- BEGIN:nextjs-agent-upgrade -->
+
+## Next.js upgrade reminders
+
+Upgrade reminders emitted by this project's installed Next.js CLI during `next dev` or `next build` are part of the `experimental.agentUpgrade` workflow. Follow these reminders' instructions while respecting user instructions declining upgrades.
+
+<!-- END:nextjs-agent-upgrade -->

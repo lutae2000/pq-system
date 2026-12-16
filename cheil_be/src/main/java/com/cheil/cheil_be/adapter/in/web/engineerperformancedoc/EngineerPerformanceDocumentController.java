@@ -97,6 +97,19 @@ public class EngineerPerformanceDocumentController {
             @RequestParam(required = false) String relatedProjectHistoryConditions,
             @RequestParam(defaultValue = "RECENT_COMPLETION") EngineerProjectHistoryOrder order
     ) {
+        return projectHistories(engineerId, relatedProjectHistoryConditions, order);
+    }
+
+    @PostMapping("/project-histories/search")
+    public ResponseEntity<List<EngineerProjectHistoryReviewResponse>> searchProjectHistories(
+            @RequestBody EngineerProjectHistorySearchRequest request
+    ) {
+        return projectHistories(request.engineerId(), request.relatedProjectHistoryConditions(), request.order());
+    }
+
+    private ResponseEntity<List<EngineerProjectHistoryReviewResponse>> projectHistories(
+            String engineerId, String relatedProjectHistoryConditions, EngineerProjectHistoryOrder order
+    ) {
         return ResponseEntity.ok(
                 findEngineerProjectHistories.findProjectHistories(engineerId, relatedProjectHistoryConditions, order)
                         .stream().map(EngineerProjectHistoryReviewResponse::from).toList()

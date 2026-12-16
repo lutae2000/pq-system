@@ -202,6 +202,10 @@ app:
         - /pq/bid-notice/*
         - /auth/users
         - /file-attachments
+      # 이 DELETE 요청의 메뉴 권한은 컨트롤러에서 검사한다.
+      controller-authorized-delete-paths:
+        - /work-overlap-contracts/*/team-comments/*
+        - /work-overlap-contracts/*/contacts/*/*
     cors:
       allowed-origin-patterns: ${APP_CORS_ALLOWED_ORIGIN_PATTERNS:*}
       allowed-methods: ${APP_CORS_ALLOWED_METHODS:GET,POST,PUT,PATCH,DELETE,OPTIONS}

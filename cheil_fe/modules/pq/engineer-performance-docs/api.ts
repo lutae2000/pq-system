@@ -99,16 +99,16 @@ export async function listEngineerProjectHistories(
 ): Promise<EngineerProjectHistoryReviewRecord[]> {
   const engineerId = typeof params === "string" ? params : params.engineerId;
   const conditions = typeof params === "string" ? undefined : params.relatedProjectHistoryConditions;
-  return apiRequest(
-    apiClient.get<EngineerProjectHistoryReviewRecord[]>(`${ENGINEER_PERFORMANCE_DOCS_API}/project-histories`, {
-      params: {
+  const order = typeof params === "string" ? undefined : params.order;
+  const url = `${ENGINEER_PERFORMANCE_DOCS_API}/project-histories`;
+  const request = conditions?.length
+    ? apiClient.post<EngineerProjectHistoryReviewRecord[]>(`${url}/search`, {
         engineerId,
-        relatedProjectHistoryConditions: conditions?.length ? JSON.stringify(conditions) : undefined,
-        order: typeof params === "string" ? undefined : params.order,
-      },
-    }),
-    "선택한 기술인의 프로젝트 이력을 불러오지 못했습니다.",
-  );
+        relatedProjectHistoryConditions: JSON.stringify(conditions),
+        order,
+      })
+    : apiClient.get<EngineerProjectHistoryReviewRecord[]>(url, { params: { engineerId, order } });
+  return apiRequest(request, "선택한 기술인의 프로젝트 이력을 불러오지 못했습니다.");
 }
 
 export async function createEngineerProjectHistoryReviewResult(
