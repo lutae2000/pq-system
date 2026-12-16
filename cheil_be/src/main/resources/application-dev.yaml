@@ -42,11 +42,6 @@ management:
     health:
       show-details: always
       show-components: always
-  health:
-    mail:
-      # The development cluster does not run an SMTP server by default.
-      # Mail is optional, so it must not make aggregate health return 503.
-      enabled: false
 
 server:
   error:

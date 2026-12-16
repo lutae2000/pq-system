@@ -1,6 +1,6 @@
 plugins {
     id 'java'
-    id 'org.springframework.boot' version '4.1.2'
+    id 'org.springframework.boot' version '4.2.0'
     id 'io.spring.dependency-management' version '1.1.7'
     id 'org.asciidoctor.jvm.convert' version '4.0.5'
     id 'com.github.ben-manes.versions' version '0.67.0'
@@ -22,33 +22,28 @@ repositories {
 
 ext {
     set('snippetsDir', file("build/generated-snippets"))
-    set('springBootVersion', '4.1.2')
     set('aspectjVersion', '1.9.27')
-    set('datasourceMicrometerVersion', '2.3.0')
-    set('flywayVersion', '12.4.0')
+    set('datasourceMicrometerVersion', '2.3.1')
     set('gsonVersion', '2.15.0')
     set('jakartaAnnotationVersion', '3.0.0')
     set('jakartaPersistenceVersion', '3.2.0')
-    set('junitPlatformVersion', '6.0.3')
     set('lombokVersion', '1.18.48')
-    set('micrometerVersion', '1.17.0')
     set('pdfboxVersion', '2.0.37')
     set('p6spyVersion', '3.9.1')
-    set('postgresqlVersion', '42.7.14')
+    set('postgresqlVersion', '42.7.15')
     set('querydslVersion', '5.1.0')
-    set('restDocsVersion', '4.0.1')
 }
 
 dependencies {
-    implementation "org.springframework.boot:spring-boot-starter-actuator:${springBootVersion}"
-    implementation "org.springframework.boot:spring-boot-starter-data-jpa:${springBootVersion}"
-    implementation "org.springframework.boot:spring-boot-starter-data-redis:${springBootVersion}"
-    implementation "org.springframework.boot:spring-boot-starter-json:${springBootVersion}"
-    implementation "org.springframework.boot:spring-boot-starter-mail:${springBootVersion}"
-    implementation "org.springframework.boot:spring-boot-starter-security:${springBootVersion}"
-    implementation "org.springframework.boot:spring-boot-starter-validation:${springBootVersion}"
-    implementation "org.springframework.boot:spring-boot-starter-webmvc:${springBootVersion}"
-    implementation "org.springframework.boot:spring-boot-starter-opentelemetry:${springBootVersion}"
+    implementation 'org.springframework.boot:spring-boot-starter-actuator'
+    implementation 'org.springframework.boot:spring-boot-starter-data-jpa'
+    implementation 'org.springframework.boot:spring-boot-starter-data-redis'
+    implementation 'org.springframework.boot:spring-boot-starter-json'
+    implementation 'org.springframework.boot:spring-boot-starter-mail'
+    implementation 'org.springframework.boot:spring-boot-starter-security'
+    implementation 'org.springframework.boot:spring-boot-starter-validation'
+    implementation 'org.springframework.boot:spring-boot-starter-webmvc'
+    implementation 'org.springframework.boot:spring-boot-starter-opentelemetry'
     implementation "org.apache.pdfbox:pdfbox:${pdfboxVersion}"
     implementation("technology.tabula:tabula:1.0.5") {
         exclude group: "org.slf4j", module: "slf4j-simple"
@@ -58,29 +53,29 @@ dependencies {
     implementation "com.google.code.gson:gson:${gsonVersion}"
     implementation "p6spy:p6spy:${p6spyVersion}"
     implementation "com.querydsl:querydsl-jpa:${querydslVersion}:jakarta"
-    implementation "org.flywaydb:flyway-core:${flywayVersion}"
-    implementation "org.flywaydb:flyway-database-postgresql:${flywayVersion}"
+    implementation 'org.flywaydb:flyway-core'
+    implementation 'org.flywaydb:flyway-database-postgresql'
     compileOnly "org.projectlombok:lombok:${lombokVersion}"
-    developmentOnly "org.springframework.boot:spring-boot-devtools:${springBootVersion}"
-    developmentOnly "org.springframework.boot:spring-boot-docker-compose:${springBootVersion}"
-    runtimeOnly "io.micrometer:micrometer-registry-prometheus:${micrometerVersion}"
+    developmentOnly 'org.springframework.boot:spring-boot-devtools'
+    developmentOnly 'org.springframework.boot:spring-boot-docker-compose'
+    runtimeOnly 'io.micrometer:micrometer-registry-prometheus'
     implementation "org.postgresql:postgresql:${postgresqlVersion}"
     annotationProcessor "org.projectlombok:lombok:${lombokVersion}"
     annotationProcessor "com.querydsl:querydsl-apt:${querydslVersion}:jakarta"
     annotationProcessor "jakarta.persistence:jakarta.persistence-api:${jakartaPersistenceVersion}"
     annotationProcessor "jakarta.annotation:jakarta.annotation-api:${jakartaAnnotationVersion}"
-    testImplementation "org.springframework.boot:spring-boot-starter-actuator-test:${springBootVersion}"
-    testImplementation "org.springframework.boot:spring-boot-starter-data-jpa-test:${springBootVersion}"
-    testImplementation "org.springframework.boot:spring-boot-starter-data-redis-test:${springBootVersion}"
-    testImplementation "org.springframework.boot:spring-boot-starter-restdocs:${springBootVersion}"
-    testImplementation "org.springframework.boot:spring-boot-starter-security-test:${springBootVersion}"
-    testImplementation "org.springframework.boot:spring-boot-starter-webmvc-test:${springBootVersion}"
-    testImplementation "org.springframework.restdocs:spring-restdocs-mockmvc:${restDocsVersion}"
+    testImplementation 'org.springframework.boot:spring-boot-starter-actuator-test'
+    testImplementation 'org.springframework.boot:spring-boot-starter-data-jpa-test'
+    testImplementation 'org.springframework.boot:spring-boot-starter-data-redis-test'
+    testImplementation 'org.springframework.boot:spring-boot-starter-restdocs'
+    testImplementation 'org.springframework.boot:spring-boot-starter-security-test'
+    testImplementation 'org.springframework.boot:spring-boot-starter-webmvc-test'
+    testImplementation 'org.springframework.restdocs:spring-restdocs-mockmvc'
     testImplementation "com.google.code.gson:gson:${gsonVersion}"
-    testImplementation "org.apache.poi:poi-ooxml:5.5.1"
-    testImplementation "org.apache.commons:commons-csv:1.9.0"
+    testImplementation 'org.apache.poi:poi-ooxml:6.0.1'
+    testImplementation 'org.apache.commons:commons-csv:1.14.1'
     testCompileOnly "org.projectlombok:lombok:${lombokVersion}"
-    testRuntimeOnly "org.junit.platform:junit-platform-launcher:${junitPlatformVersion}"
+    testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
     testAnnotationProcessor "org.projectlombok:lombok:${lombokVersion}"
 }
 

@@ -26,7 +26,7 @@ class NoticeEventStreamControllerTest {
         streams.notifyChanged();
         streams.heartbeat();
 
-        assertThat(response.getContentAsString()).containsSequence(
+        assertThat(response.getContentAsString().replace("data: \n", "data:\n")).containsSequence(
                 "event:ready\ndata:\n\n", "event:notices-changed\ndata:\n\n", ":heartbeat\n\n");
     }
 
