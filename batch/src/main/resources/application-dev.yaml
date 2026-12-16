@@ -4,7 +4,7 @@ spring:
       host: works-valkey
   datasource:
     driver-class-name: com.p6spy.engine.spy.P6SpyDriver
-    url: jdbc:p6spy:postgresql://${POSTGRES_HOST:works-postgresql}:${POSTGRES_PORT:5432}/${POSTGRES_DB:cheil_dev}
+    url: jdbc:p6spy:postgresql://${POSTGRES_HOST:works-postgresql}:${POSTGRES_PORT:5432}/${POSTGRES_DB:cheil_dev}?currentSchema=cheileng
     username: ${POSTGRES_USER:cheil}
     password: ${POSTGRES_PASSWORD:cheil}
   batch:
