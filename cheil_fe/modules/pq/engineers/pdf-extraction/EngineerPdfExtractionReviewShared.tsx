@@ -1,5 +1,3 @@
-"use client";
-
 import { GridDateEditInput } from "@/components/common/GridDateEditInput";
 
 import DeleteOutlineOutlinedIcon from "@mui/icons-material/DeleteOutlineOutlined";
@@ -361,17 +359,18 @@ export function ExtractionGrid({
             },
           ]
         : []),
-      ...(sectionColumns[sectionKey] ?? []).map(
+      ...(sectionColumns[sectionKey] ?? []).map<GridColDef<ExtractionGridRow>>(
         ({ field, headerName, minWidth }) => ({
           editable: true,
           field,
           headerName,
           flex: 1,
           minWidth: minWidth ?? 160,
-          align:
-            sectionKey === "projectHistories" &&
-            !["jobname", "summary", "remark"].includes(field)
-              ? ("center" as const)
+          align: amountFields.has(field)
+            ? "right"
+            : sectionKey === "projectHistories" &&
+                !["jobname", "summary", "remark"].includes(field)
+              ? "center"
               : undefined,
           headerAlign:
             sectionKey === "projectHistories" &&

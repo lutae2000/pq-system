@@ -1,5 +1,3 @@
-"use client";
-
 import CloseOutlinedIcon from "@mui/icons-material/CloseOutlined";
 import SaveOutlinedIcon from "@mui/icons-material/SaveOutlined";
 import {

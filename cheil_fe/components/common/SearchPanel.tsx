@@ -1,5 +1,3 @@
-"use client";
-
 import RestartAltOutlinedIcon from "@mui/icons-material/RestartAltOutlined";
 import SearchOutlinedIcon from "@mui/icons-material/SearchOutlined";
 import { Box, Button, Card, CardContent, InputAdornment, TextField } from "@mui/material";

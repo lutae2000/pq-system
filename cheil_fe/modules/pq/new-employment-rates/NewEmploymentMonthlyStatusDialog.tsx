@@ -1,5 +1,3 @@
-"use client";
-
 import { DateInput } from "@/components/common/DateTimeInput";
 import DeleteOutlineOutlinedIcon from "@mui/icons-material/DeleteOutlineOutlined";
 import SaveOutlinedIcon from "@mui/icons-material/SaveOutlined";

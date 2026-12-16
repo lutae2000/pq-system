@@ -1,5 +1,3 @@
-"use client";
-
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
 import { createConstructionType, deleteConstructionType, listConstructionTypes, updateConstructionType, type ConstructionTypeRecord, type ConstructionTypeSearchParams, type ConstructionTypeUpsertRequest } from "@/modules/code/construction-types/api";

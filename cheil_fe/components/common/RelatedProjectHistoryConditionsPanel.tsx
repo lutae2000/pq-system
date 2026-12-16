@@ -1,6 +1,4 @@
-﻿"use client";
-
-import SearchOutlinedIcon from "@mui/icons-material/SearchOutlined";
+﻿import SearchOutlinedIcon from "@mui/icons-material/SearchOutlined";
 import { Box, Button, Chip, Typography } from "@mui/material";
 import dynamic from "next/dynamic";
 import { useRef, useState } from "react";

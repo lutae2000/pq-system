@@ -1,5 +1,3 @@
-"use client";
-
 import ContentCopyOutlinedIcon from "@mui/icons-material/ContentCopyOutlined";
 import CloseOutlinedIcon from "@mui/icons-material/CloseOutlined";
 import { Box, Button, Dialog, DialogActions, DialogContent, DialogTitle, Divider, Grid, Paper, Typography } from "@mui/material";

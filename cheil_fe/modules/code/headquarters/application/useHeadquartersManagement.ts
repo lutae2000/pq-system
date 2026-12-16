@@ -1,5 +1,3 @@
-"use client";
-
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
 import { createCompanyAttachment, deleteCompanyAttachment, getCompanyProfile, updateCompanyProfile, uploadFile, type CompanyAttachmentDraft } from "@/modules/code/headquarters/api";

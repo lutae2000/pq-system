@@ -1,6 +1,4 @@
-﻿"use client";
-
-import CancelOutlinedIcon from "@mui/icons-material/CancelOutlined";
+﻿import CancelOutlinedIcon from "@mui/icons-material/CancelOutlined";
 import {
   Button,
   Dialog,

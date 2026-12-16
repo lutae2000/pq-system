@@ -1,5 +1,3 @@
-"use client";
-
 import AspectRatioOutlinedIcon from "@mui/icons-material/AspectRatioOutlined";
 import CheckCircleRoundedIcon from "@mui/icons-material/CheckCircleRounded";
 import CloudUploadOutlinedIcon from "@mui/icons-material/CloudUploadOutlined";

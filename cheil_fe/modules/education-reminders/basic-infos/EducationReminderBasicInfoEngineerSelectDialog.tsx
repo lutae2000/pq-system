@@ -1,5 +1,3 @@
-"use client";
-
 import { EngineerSelectDialog } from "@/components/common/EngineerSelectDialog";
 
 type EducationReminderBasicInfoEngineerSelectDialogProps = {

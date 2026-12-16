@@ -1,5 +1,3 @@
-"use client";
-
 import CloseOutlinedIcon from "@mui/icons-material/CloseOutlined";
 import { Alert, Box, CircularProgress, Dialog, DialogContent, DialogTitle, IconButton, Typography } from "@mui/material";
 import { BidNoticeDetailDialog } from "@/modules/pq/bid-notice/BidNoticeDetailDialog";

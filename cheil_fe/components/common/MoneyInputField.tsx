@@ -1,5 +1,3 @@
-"use client";
-
 import { InputAdornment, TextField } from "@mui/material";
 import type { ReactNode } from "react";
 

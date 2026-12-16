@@ -1,5 +1,3 @@
-"use client";
-
 import AccountCircleOutlinedIcon from "@mui/icons-material/AccountCircleOutlined";
 import CloseOutlinedIcon from "@mui/icons-material/CloseOutlined";
 import NotificationsOutlinedIcon from "@mui/icons-material/NotificationsOutlined";

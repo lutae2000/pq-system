@@ -1,5 +1,3 @@
-"use client";
-
 import { TextField } from "@mui/material";
 import { DateRangeField } from "@/components/common/DateRangeField";
 import { CheckboxSelectInput, type CheckboxOption } from "@/components/common/CheckboxSelectInput";

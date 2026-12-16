@@ -1,6 +1,4 @@
-﻿"use client";
-
-import CampaignRoundedIcon from "@mui/icons-material/CampaignRounded";
+﻿import CampaignRoundedIcon from "@mui/icons-material/CampaignRounded";
 import CloseRoundedIcon from "@mui/icons-material/CloseRounded";
 import EventOutlinedIcon from "@mui/icons-material/EventOutlined";
 import PriorityHighRoundedIcon from "@mui/icons-material/PriorityHighRounded";

@@ -1,5 +1,3 @@
-"use client";
-
 import { DateInput } from "@/components/common/DateTimeInput";
 import CheckCircleOutlineOutlinedIcon from "@mui/icons-material/CheckCircleOutlineOutlined";
 import SaveOutlinedIcon from "@mui/icons-material/SaveOutlined";

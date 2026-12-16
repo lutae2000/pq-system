@@ -1,5 +1,3 @@
-"use client";
-
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
 import { createClientCode, deleteClientCode, listClientCodes, updateClientCode, type ClientCodeRecord, type ClientCodeSearchParams, type ClientCodeUpsertRequest } from "@/modules/code/clients/api";

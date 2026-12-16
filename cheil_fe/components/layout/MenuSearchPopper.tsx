@@ -1,5 +1,3 @@
-"use client";
-
 import SearchOutlinedIcon from "@mui/icons-material/SearchOutlined";
 import { Autocomplete, Box, IconButton, InputAdornment, Popper, TextField, Typography, Tooltip } from "@mui/material";
 import { useEffect, useState, type KeyboardEvent } from "react";

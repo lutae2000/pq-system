@@ -1,6 +1,4 @@
-﻿"use client";
-
-import { useMutation, useQueryClient } from "@tanstack/react-query";
+﻿import { useMutation, useQueryClient } from "@tanstack/react-query";
 
 import { getEngineerProfile } from "@/modules/pq/engineers/api";
 import type { PqParticipatingEngineerProjectHistoryCondition } from "@/modules/pq/pq-participating-engineers/domain/projectHistoryCondition";

@@ -1,5 +1,3 @@
-"use client";
-
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 
 import { dashboardQueryKeys } from "@/modules/dashboard/application/queryKeys";

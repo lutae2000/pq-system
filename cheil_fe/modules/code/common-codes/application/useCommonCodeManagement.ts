@@ -1,5 +1,3 @@
-"use client";
-
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
 import { createCommonCode, deleteCommonCode, listCommonCodes, updateCommonCode, type CommonCodeRecord, type CommonCodeSearchParams, type CommonCodeUpsertRequest } from "@/modules/code/common-codes/api";

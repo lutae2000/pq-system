@@ -8,7 +8,7 @@ import DeleteOutlineOutlinedIcon from "@mui/icons-material/DeleteOutlineOutlined
 import SaveOutlinedIcon from "@mui/icons-material/SaveOutlined";
 import { Alert, Box, Button, Card, CardContent, Chip, Collapse, IconButton, MenuItem, Stack, TextField, Typography } from "@mui/material";
 import type { GridColDef, GridRowParams } from "@mui/x-data-grid";
-import { useEffect, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 
 import { ConfirmActionDialog } from "@/components/common/ConfirmActionDialog";
 import { NotificationPreferenceButton } from "@/components/common/NotificationPreferenceButton";
@@ -138,21 +138,26 @@ export function NewTechnologyUsageManagementPage() {
   const [appliedDesignationNo, setAppliedDesignationNo] = useState("");
   const [client, setClient] = useState("");
   const [appliedClient, setAppliedClient] = useState("");
-  const [workCategory, setWorkCategory] = useState(() => hasDesignGroup ? "설계" : "");
+  const [previousHasDesignGroup, setPreviousHasDesignGroup] = useState(hasDesignGroup);
+  const [workCategory, setWorkCategory] = useState(hasDesignGroup ? "설계" : "");
   const [appliedWorkCategory, setAppliedWorkCategory] = useState("");
   const [technologyType, setTechnologyType] = useState("");
   const [appliedTechnologyType, setAppliedTechnologyType] = useState("");
   const [detailsVisible, setDetailsVisible] = useState(true);
   const [page, setPage] = useState(0);
   const [pageSize, setPageSize] = useState(100);
-  const [draft, setDraft] = useState<UsageDraft>(() => emptyDraft());
+  const [draft, setDraft] = useState<UsageDraft>(() =>
+    hasDesignGroup ? { ...emptyDraft(), workCategory: "설계" } : emptyDraft(),
+  );
   const invalidUsageCount = !isValidUsageCount(draft.usageCount);
 
-  useEffect(() => {
-    if (!hasDesignGroup) return;
-    setWorkCategory("설계");
-    setDraft((current) => current.id === 0 ? { ...current, workCategory: "설계" } : current);
-  }, [hasDesignGroup]);
+  if (previousHasDesignGroup !== hasDesignGroup) {
+    setPreviousHasDesignGroup(hasDesignGroup);
+    if (hasDesignGroup) {
+      setWorkCategory("설계");
+      if (draft.id === 0) setDraft({ ...draft, workCategory: "설계" });
+    }
+  }
   const [deleteTarget, setDeleteTarget] = useState<Pick<NewTechnologyUsageRecord, "id" | "title"> | null>(null);
   const [saveConfirmOpen, setSaveConfirmOpen] = useState(false);
   const { showSnackbar } = useAppSnackbar();

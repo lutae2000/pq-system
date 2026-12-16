@@ -1,5 +1,3 @@
-"use client";
-
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
 import { createCertification, deleteCertification, listCertifications, updateCertification } from "@/modules/code/certifications/api";

@@ -8,7 +8,7 @@ import DeleteOutlineOutlinedIcon from "@mui/icons-material/DeleteOutlineOutlined
 import SaveOutlinedIcon from "@mui/icons-material/SaveOutlined";
 import { Alert, Box, Button, Card, CardContent, Chip, Collapse, IconButton, MenuItem, Stack, TextField, Typography } from "@mui/material";
 import type { GridColDef, GridPaginationModel, GridRowParams } from "@mui/x-data-grid";
-import { useEffect, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 
 import { ConfirmDeleteDialog } from "@/components/common/ConfirmActionDialog";
 import { NotificationPreferenceButton } from "@/components/common/NotificationPreferenceButton";
@@ -68,7 +68,8 @@ export function NewTechnologyDevelopmentManagementPage() {
   const [keyword, setKeyword] = useState("");
   const [appliedKeyword, setAppliedKeyword] = useState("");
   const [technologyType, setTechnologyType] = useState("");
-  const [workCategory, setWorkCategory] = useState(() => hasDesignGroup ? "설계" : "");
+  const [previousHasDesignGroup, setPreviousHasDesignGroup] = useState(hasDesignGroup);
+  const [workCategory, setWorkCategory] = useState(hasDesignGroup ? "설계" : "");
   const [useYn, setUseYn] = useState(true);
   const [validOnly, setValidOnly] = useState("");
   const [targetField, setTargetField] = useState("");
@@ -77,16 +78,20 @@ export function NewTechnologyDevelopmentManagementPage() {
   const [scoreReferenceDate, setScoreReferenceDate] = useState(today);
   const [page, setPage] = useState(0);
   const [pageSize, setPageSize] = useState(100);
-  const [draft, setDraft] = useState<NewTechnologyDevelopmentRecord>(() => emptyDraft());
+  const [draft, setDraft] = useState<NewTechnologyDevelopmentRecord>(() =>
+    hasDesignGroup ? { ...emptyDraft(), workCategory: "설계" } : emptyDraft(),
+  );
   const [deleteTarget, setDeleteTarget] = useState<NewTechnologyDevelopmentRecord | null>(null);
   const [detailsVisible, setDetailsVisible] = useState(true);
   const { showSnackbar } = useAppSnackbar();
 
-  useEffect(() => {
-    if (!hasDesignGroup) return;
-    setWorkCategory("설계");
-    setDraft((current) => current.id === 0 ? { ...current, workCategory: "설계" } : current);
-  }, [hasDesignGroup]);
+  if (previousHasDesignGroup !== hasDesignGroup) {
+    setPreviousHasDesignGroup(hasDesignGroup);
+    if (hasDesignGroup) {
+      setWorkCategory("설계");
+      if (draft.id === 0) setDraft({ ...draft, workCategory: "설계" });
+    }
+  }
 
   const searchParams = useMemo<NewTechnologyDevelopmentSearchParams>(
     () => ({

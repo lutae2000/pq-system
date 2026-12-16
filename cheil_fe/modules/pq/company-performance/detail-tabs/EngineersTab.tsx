@@ -1,5 +1,3 @@
-"use client";
-
 import { GridDateEditInput } from "@/components/common/GridDateEditInput";
 import AddOutlinedIcon from "@mui/icons-material/AddOutlined";
 import CancelOutlinedIcon from "@mui/icons-material/CancelOutlined";

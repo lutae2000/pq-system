@@ -1,5 +1,3 @@
-"use client";
-
 import type { SxProps, Theme } from "@mui/material/styles";
 import type { GridColDef, GridEventListener, GridPaginationModel, GridRowSelectionModel } from "@mui/x-data-grid";
 

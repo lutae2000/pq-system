@@ -1,5 +1,3 @@
-"use client";
-
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { createNotice, deleteNotice, updateNotice } from "@/modules/system/notices/api";
 import { noticeQueryKeys } from "@/modules/system/notices/application/queryKeys";

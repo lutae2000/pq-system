@@ -1,5 +1,3 @@
-"use client";
-
 import CloseIcon from "@mui/icons-material/Close";
 import VisibilityOffOutlinedIcon from "@mui/icons-material/VisibilityOffOutlined";
 import VisibilityOutlinedIcon from "@mui/icons-material/VisibilityOutlined";

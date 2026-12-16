@@ -1,5 +1,3 @@
-"use client";
-
 import DeleteOutlineOutlinedIcon from "@mui/icons-material/DeleteOutlineOutlined";
 import InsertDriveFileOutlinedIcon from "@mui/icons-material/InsertDriveFileOutlined";
 import PrintOutlinedIcon from "@mui/icons-material/PrintOutlined";

@@ -1,5 +1,3 @@
-"use client";
-
 import CloseOutlinedIcon from "@mui/icons-material/CloseOutlined";
 import { Alert, Box, Button, Checkbox, Chip, Dialog, DialogActions, DialogContent, DialogTitle, Divider, FormControlLabel, MenuItem, Tab, Tabs, TextField, Typography } from "@mui/material";
 import { useQuery } from "@tanstack/react-query";

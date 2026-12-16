@@ -1,5 +1,3 @@
-"use client";
-
 import { Close as CloseIcon, DeleteOutlineOutlined as DeleteOutlineOutlinedIcon, Download as DownloadIcon, OpenInNew as OpenInNewIcon, VisibilityOutlined as VisibilityOutlinedIcon } from "@mui/icons-material";
 import { Box, Button, Card, CardContent, Chip, Dialog, DialogActions, DialogContent, DialogTitle, Divider, Grid, IconButton, Stack, TextField, Tooltip, Typography } from "@mui/material";
 import type { GridColDef } from "@mui/x-data-grid";

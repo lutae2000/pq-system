@@ -1,5 +1,3 @@
-"use client";
-
 import SaveOutlinedIcon from "@mui/icons-material/SaveOutlined";
 import VisibilityOffOutlinedIcon from "@mui/icons-material/VisibilityOffOutlined";
 import VisibilityOutlinedIcon from "@mui/icons-material/VisibilityOutlined";
@@ -17,11 +15,6 @@ import { useRoleOptions } from "@/modules/common/reference/useReferenceOptions";
 type FormState = MyAccountUpdateRequest & { confirmPassword: string };
 const emptyForm: FormState = { confirmPassword: "", deptCode: "", email: "", employeeNo: "", currentPassword: "", newPassword: "" };
 const sectionTitleSx = { fontWeight: 700, mb: 1.25 } as const;
-const formatDate = (value: string | null | undefined) => {
-  const text = value?.trim() ?? "";
-  const match = text.match(/^(\d{4})-?(\d{2})-?(\d{2})/);
-  return match ? `${match[1]}-${match[2]}-${match[3]}` : text;
-};
 
 export function MyAccountLoginTab({ active, onClose }: { active: boolean; onClose: () => void }) {
   const queryClient = useQueryClient();
@@ -85,7 +78,6 @@ export function MyAccountLoginTab({ active, onClose }: { active: boolean; onClos
           <AutoCompleteField source={{ type: "department" }} enabled={active} label="부서" noOptionsText="부서가 없습니다." onChange={(value) => updateForm("deptCode", value)} placeholder="부서 검색" value={form.deptCode} />
           <TextField label="이메일" onChange={(event) => updateForm("email", event.target.value)} type="email" value={form.email} />
           <TextField disabled label="역할권한" value={roleOptions.labelByValue[accountQuery.data?.groupCode ?? ""] ?? ""} />
-          {/*<TextField disabled label="패스워드 초기화 날짜" value={formatDate(accountQuery.data?.passwordResetDt) } />*/}
         </Box>
       </Box>
       <Stack direction="row" spacing={1} sx={{ justifyContent: "flex-end", mt: 2 }}>

@@ -1,6 +1,4 @@
-﻿"use client";
-
-import { DateTimeInput } from "@/components/common/DateTimeInput";
+﻿import { DateTimeInput } from "@/components/common/DateTimeInput";
 import { parseDateInput } from "@/modules/common/formatters";
 
 import DeleteOutlineOutlinedIcon from "@mui/icons-material/DeleteOutlineOutlined";

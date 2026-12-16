@@ -1,4 +1,3 @@
-"use client";
 /* eslint-disable react-hooks/set-state-in-effect */
 
 import { Alert, Box, Button, Chip, Dialog, DialogActions, DialogContent, DialogTitle, Stack, TextField, Typography } from "@mui/material";

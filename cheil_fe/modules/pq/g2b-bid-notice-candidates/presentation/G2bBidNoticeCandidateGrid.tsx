@@ -1,5 +1,3 @@
-"use client";
-
 import OpenInNewIcon from "@mui/icons-material/OpenInNew";
 import { Chip, IconButton, Tooltip, Typography } from "@mui/material";
 import type { GridColDef, GridPaginationModel, GridRowSelectionModel } from "@mui/x-data-grid";

@@ -1,5 +1,3 @@
-"use client";
-
 import { DateInput } from "@/components/common/DateTimeInput";
 import { SearchOutlined as SearchOutlinedIcon } from "@mui/icons-material";
 import { Box, Button, MenuItem, Stack, TextField, Typography } from "@mui/material";

@@ -1,6 +1,4 @@
-﻿"use client";
-
-import {
+﻿import {
   Alert,
   Box,
   Button,

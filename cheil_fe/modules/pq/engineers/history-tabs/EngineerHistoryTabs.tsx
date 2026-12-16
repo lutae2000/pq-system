@@ -1,5 +1,3 @@
-"use client";
-
 import DescriptionOutlinedIcon from "@mui/icons-material/DescriptionOutlined";
 import { Box, Button, Card, CardContent, Tab, Tabs, Typography } from "@mui/material";
 import {

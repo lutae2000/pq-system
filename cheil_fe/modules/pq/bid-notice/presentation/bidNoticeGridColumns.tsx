@@ -101,6 +101,7 @@ export function buildBidNoticeGridColumns<Row extends BidNoticeGridRow>(
       field: "designAmt",
       headerName: "설계금액",
       width: 140,
+      align: "right",
       headerAlign: "center",
       renderCell: ({ row }) => formatMoney(Number(row.designAmt ?? row.estimateAmount ?? 0)),
     },

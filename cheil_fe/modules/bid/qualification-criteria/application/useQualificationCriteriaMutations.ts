@@ -1,5 +1,3 @@
-"use client";
-
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 
 export function useQualificationCriteriaMutations<TAgency, TAgencyRow, TCriterion, TCriterionRow, TBand, TBandRow, TDeleteTarget>({

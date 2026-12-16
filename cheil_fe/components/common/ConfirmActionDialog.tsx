@@ -1,5 +1,3 @@
-"use client";
-
 import { Button, Dialog, DialogActions, DialogContent, DialogTitle, Typography } from "@mui/material";
 import type { KeyboardEvent } from "react";
 

@@ -1,5 +1,3 @@
-"use client";
-
 import SearchOutlinedIcon from "@mui/icons-material/SearchOutlined";
 import { Box, Button, Grid, TextField, Typography } from "@mui/material";
 import { useEffect, useRef, useState } from "react";

@@ -1,5 +1,3 @@
-"use client";
-
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 
 import { resetUserPassword, saveUser } from "@/modules/system/user-management/api";

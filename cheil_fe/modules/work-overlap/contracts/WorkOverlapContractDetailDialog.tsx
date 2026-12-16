@@ -1,5 +1,3 @@
-"use client";
-
 import { GridDateEditInput } from "@/components/common/GridDateEditInput";
 import { DateInput } from "@/components/common/DateTimeInput";
 import AddOutlinedIcon from "@mui/icons-material/AddOutlined";
@@ -1155,7 +1153,7 @@ export function WorkOverlapContractDetailDialog({
     !changeDraft.afterEngineer;
 
   const evidenceContent = (
-    <Section dense title="증빙 정보">
+    <Section dense title="준공 관리">
       <Stack spacing={0.25} sx={{ minWidth: 0, "& .MuiFormControlLabel-root": { m: 0, minHeight: 32 } }}>
         <FormControlLabel
           control={

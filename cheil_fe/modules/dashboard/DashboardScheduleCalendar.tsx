@@ -1,5 +1,3 @@
-"use client";
-
 import dayjs from "dayjs";
 import koLocale from "@fullcalendar/react/locales/ko";
 import EventCalendar from "@fullcalendar/mui/monarch/EventCalendar";

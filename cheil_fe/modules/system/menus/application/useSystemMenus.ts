@@ -1,5 +1,3 @@
-"use client";
-
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 
 import { createSystemMenu, deleteSystemMenu, updateSystemMenu, type SystemMenuUpsertRequest } from "@/modules/system/menus/api";

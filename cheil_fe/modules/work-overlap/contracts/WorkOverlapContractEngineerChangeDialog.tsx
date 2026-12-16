@@ -1,5 +1,3 @@
-"use client";
-
 import { DateInput } from "@/components/common/DateTimeInput";
 import HistoryOutlinedIcon from "@mui/icons-material/HistoryOutlined";
 import HowToRegOutlinedIcon from "@mui/icons-material/HowToRegOutlined";

@@ -1,5 +1,3 @@
-"use client";
-
 import AddOutlinedIcon from "@mui/icons-material/AddOutlined";
 import { Box, Button } from "@mui/material";
 import type { ReactNode } from "react";

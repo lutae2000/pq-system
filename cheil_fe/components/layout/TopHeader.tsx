@@ -1,6 +1,4 @@
-﻿"use client";
-
-import AccessTimeOutlinedIcon from "@mui/icons-material/AccessTimeOutlined";
+﻿import AccessTimeOutlinedIcon from "@mui/icons-material/AccessTimeOutlined";
 import LogoutOutlinedIcon from "@mui/icons-material/LogoutOutlined";
 import MenuOpenOutlinedIcon from "@mui/icons-material/MenuOpenOutlined";
 import MenuOutlinedIcon from "@mui/icons-material/MenuOutlined";

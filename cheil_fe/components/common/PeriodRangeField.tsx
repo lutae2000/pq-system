@@ -1,5 +1,3 @@
-"use client";
-
 import { Box, MenuItem, TextField, Typography } from "@mui/material";
 import type { SxProps, Theme } from "@mui/material/styles";
 

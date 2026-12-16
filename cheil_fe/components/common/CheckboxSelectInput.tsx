@@ -1,5 +1,3 @@
-"use client";
-
 import { Box, Checkbox, FormControl, InputLabel, ListItemText, MenuItem, Select, Typography } from "@mui/material";
 import type { SelectChangeEvent } from "@mui/material";
 import type { SxProps, Theme } from "@mui/material/styles";

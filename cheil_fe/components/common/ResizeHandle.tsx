@@ -1,5 +1,3 @@
-"use client";
-
 import { Box, type SxProps, type Theme } from "@mui/material";
 import type { KeyboardEvent, PointerEvent } from "react";
 import { useRef } from "react";
