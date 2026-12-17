@@ -9,7 +9,7 @@ import {
   listEngineerProjectHistoryReviewResults,
 } from "@/modules/pq/engineer-performance-docs/api";
 import { engineerPerformanceDocumentsQueryKeys } from "@/modules/pq/engineer-performance-docs/application/queryKeys";
-import { getEngineerProfile, listSelectedEngineerProfilesForBidNotice } from "@/modules/pq/engineers/api";
+import { getEngineerProfile, listSelectedEngineerProfileSummariesForBidNotice } from "@/modules/pq/engineers/api";
 
 type Params = {
   activeEngineerId: string;
@@ -18,6 +18,15 @@ type Params = {
   tabQueryEnabled: boolean;
   workDutyId: string;
 };
+
+export function useDocumentEngineerProfile(engineerId: string, enabled: boolean) {
+  return useQuery({
+    queryKey: engineerPerformanceDocumentsQueryKeys.activeEngineerProfile(engineerId),
+    queryFn: () => getEngineerProfile(engineerId),
+    enabled: enabled && Boolean(engineerId),
+    staleTime: 60_000,
+  });
+}
 
 export function useEngineerPerformanceDocumentsQueries({
   activeEngineerId,
@@ -28,7 +37,12 @@ export function useEngineerPerformanceDocumentsQueries({
 }: Params) {
   const engineersQuery = useQuery({
     queryKey: [...engineerPerformanceDocumentsQueryKeys.selectedEngineers(bidSeq, workDutyId), keyword],
-    queryFn: () => listSelectedEngineerProfilesForBidNotice({ bidSeq: bidSeq ?? 0, workDutyId, keyword }),
+    queryFn: async () => {
+      const profiles = await listSelectedEngineerProfileSummariesForBidNotice({ bidSeq: bidSeq ?? 0, workDutyId, keyword });
+      return profiles.sort(({ summary: left }, { summary: right }) =>
+        Number(!left.name) - Number(!right.name) || left.name.localeCompare(right.name, "ko") || left.id.localeCompare(right.id),
+      );
+    },
     enabled: tabQueryEnabled && Boolean(bidSeq && workDutyId),
   });
 
@@ -44,11 +58,7 @@ export function useEngineerPerformanceDocumentsQueries({
     enabled: tabQueryEnabled && Boolean(bidSeq),
   });
 
-  const activeEngineerProfileQuery = useQuery({
-    queryKey: engineerPerformanceDocumentsQueryKeys.activeEngineerProfile(activeEngineerId),
-    queryFn: () => getEngineerProfile(activeEngineerId),
-    enabled: tabQueryEnabled && Boolean(activeEngineerId),
-  });
+  const activeEngineerProfileQuery = useDocumentEngineerProfile(activeEngineerId, tabQueryEnabled);
 
   const projectHistoryRowsQuery = useQuery({
     queryKey: engineerPerformanceDocumentsQueryKeys.projectHistories(activeEngineerId),

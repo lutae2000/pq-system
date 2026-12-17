@@ -110,6 +110,7 @@ public class PqParticipatingEngineerQueryService {
                     COALESCE(s.priority, 2147483647) AS engineer_priority,
                     m.namekor,
                     m.birthday,
+                    m.gender,
                     m.deptname,
                     m.grade,
                     m.dutypart,

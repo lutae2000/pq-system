@@ -20,8 +20,6 @@ import {
   Grid,
   IconButton,
   Stack,
-  MenuItem,
-  Select,
   TextField,
   Tooltip,
   Typography,
@@ -55,6 +53,7 @@ import { useRelatedProjectHistoryConditions } from "@/modules/pq/pq-participatin
 import { useEngineerPerformanceDocuments } from "@/modules/pq/engineer-performance-docs/application/useEngineerPerformanceDocuments";
 import { useEngineerPerformanceDocumentsQueries } from "@/modules/pq/engineer-performance-docs/application/useEngineerPerformanceDocumentsQueries";
 import { projectHistoryDateSortValue } from "./domain/projectHistoryOrder";
+import { EngineerDocumentValueCell } from "./presentation/EngineerDocumentValueCell";
 
 const BidNoticeSelectDialog = dynamic(
   () => import("@/modules/pq/bid-notice/BidNoticeSelectDialog").then((module) => module.BidNoticeSelectDialog),
@@ -81,8 +80,6 @@ type EngineerDocumentRow = {
   name: string;
   position: string;
   specialtyField: string;
-  selectedCount: number;
-  status: string;
   documentValueConfigured: boolean;
 };
 
@@ -114,7 +111,10 @@ type ReviewGridRow = EngineerProjectHistoryReviewRecord & {
   participationRatioContribution?: number;
 };
 
-const selectorGridHeight = { xs: 520, md: 580 } as const;
+const selectorGridHeight = { xs: 520, md: 800 } as const;
+const ENGINEER_PAGE_SIZE_OPTIONS = [25, 50, DEFAULT_GRID_PAGE_SIZE];
+const DEFAULT_ENGINEER_PAGINATION: GridPaginationModel = { page: 0, pageSize: DEFAULT_GRID_PAGE_SIZE };
+const getEngineerRowId = (row: EngineerDocumentRow) => row.engineerId;
 const DEFAULT_SELECTOR_PANEL_WIDTH = 440;
 const SELECTOR_PANEL_MIN_WIDTH = 300;
 const SELECTOR_PANEL_MAX_WIDTH = 1000;
@@ -182,6 +182,7 @@ export function EngineerPerformanceDocumentsPage() {
   const [performanceDetailSeq, setPerformanceDetailSeq] = useState<number | null>(null);
   const [selectedHistoryIds, setSelectedHistoryIds] = useState<string[]>([]);
   const [selectedReviewIds, setSelectedReviewIds] = useState<string[]>([]);
+  const [engineerPaginationModel, setEngineerPaginationModel] = useState(DEFAULT_ENGINEER_PAGINATION);
   const [historyPaginationModel, setHistoryPaginationModel] = useState<GridPaginationModel>({ page: 0, pageSize: DEFAULT_GRID_PAGE_SIZE });
   const [reviewPaginationModel, setReviewPaginationModel] = useState<GridPaginationModel>({ page: 0, pageSize: DEFAULT_GRID_PAGE_SIZE });
   const [historySortModel, setHistorySortModel] = useState<GridSortModel>(DEFAULT_HISTORY_SORT_MODEL);
@@ -230,10 +231,6 @@ export function EngineerPerformanceDocumentsPage() {
     () => new Map((documentValueSettingsQuery.data ?? []).map((setting) => [setting.engineerId, setting])),
     [documentValueSettingsQuery.data],
   );
-  const profilesByEngineerId = useMemo(
-    () => new Map(profiles.map((profile) => [profile.summary.id, profile])),
-    [profiles],
-  );
   const certificateLabelByCode = useMemo(
     () => Object.fromEntries((certificationsQuery.data ?? []).map((item) => [item.certCode, item.certName])),
     [certificationsQuery.data],
@@ -248,8 +245,6 @@ export function EngineerPerformanceDocumentsPage() {
         name: profile.summary.name,
         position: profile.summary.position,
         specialtyField: profile.detail.specialtyField,
-        selectedCount: profile.careerDetails.length,
-        status: profile.summary.status,
         documentValueConfigured: (() => {
           const setting = documentValueSettingsByEngineerId.get(profile.summary.id);
           return setting?.educationId != null && setting.licenseId != null;
@@ -451,40 +446,21 @@ export function EngineerPerformanceDocumentsPage() {
         filterable: false,
         disableColumnMenu: true,
         renderCell: ({ row }) => {
-          const profile = profilesByEngineerId.get(row.engineerId);
           const saved = documentValueSettingsByEngineerId.get(row.engineerId);
-          const selectedId = saved?.educationId == null ? "" : String(saved.educationId);
           return (
-            <Select
-              fullWidth
-              displayEmpty
-              size="small"
-              value={selectedId}
-              disabled={!canUpdate || documentValueSettingsQuery.isFetching || !profile?.education.length || documentActions.saveInlineDocumentValueMutation.isPending}
-              onClick={(event) => event.stopPropagation()}
-              onMouseDown={(event) => event.stopPropagation()}
-              onChange={(event) => {
-                event.stopPropagation();
-                documentActions.saveInlineDocumentValueMutation.mutate({
-                  educationId: event.target.value ? Number(event.target.value) : null,
-                  engineerId: row.engineerId,
-                  licenseId: saved?.licenseId ?? null,
-                });
-              }}
-              renderValue={(value) => {
-                if (!value) return "선택 안 함";
-                const education = profile?.education.find((item) => String(item.id) === String(value));
-                return education ? `${education.schoolName} / ${education.major}` : "선택 안 함";
-              }}
-              sx={{ "& .MuiSelect-select": { overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" } }}
-            >
-              <MenuItem value="">선택 안 함</MenuItem>
-              {(profile?.education ?? []).map((education) => (
-                <MenuItem key={education.id} value={education.id}>
-                  {education.schoolName} / {education.major} / {education.endDate}
-                </MenuItem>
-              ))}
-            </Select>
+            <EngineerDocumentValueCell
+              certificateLabelByCode={certificateLabelByCode}
+              disabled={!canUpdate || documentValueSettingsQuery.isFetching || documentActions.saveInlineDocumentValueMutation.isPending}
+              enabled={tabQueryEnabled}
+              engineerId={row.engineerId}
+              kind="education"
+              onChange={(educationId) => documentActions.saveInlineDocumentValueMutation.mutate({
+                educationId,
+                engineerId: row.engineerId,
+                licenseId: saved?.licenseId ?? null,
+              })}
+              setting={saved}
+            />
           );
         },
       },
@@ -497,45 +473,26 @@ export function EngineerPerformanceDocumentsPage() {
         filterable: false,
         disableColumnMenu: true,
         renderCell: ({ row }) => {
-          const profile = profilesByEngineerId.get(row.engineerId);
           const saved = documentValueSettingsByEngineerId.get(row.engineerId);
-          const selectedId = saved?.licenseId == null ? "" : String(saved.licenseId);
           return (
-            <Select
-              fullWidth
-              displayEmpty
-              size="small"
-              value={selectedId}
-              disabled={!canUpdate || documentValueSettingsQuery.isFetching || !profile?.certificates.length || documentActions.saveInlineDocumentValueMutation.isPending}
-              onClick={(event) => event.stopPropagation()}
-              onMouseDown={(event) => event.stopPropagation()}
-              onChange={(event) => {
-                event.stopPropagation();
-                documentActions.saveInlineDocumentValueMutation.mutate({
-                  educationId: saved?.educationId ?? null,
-                  engineerId: row.engineerId,
-                  licenseId: event.target.value ? Number(event.target.value) : null,
-                });
-              }}
-              renderValue={(value) => {
-                if (!value) return "선택 안 함";
-                const certificate = profile?.certificates.find((item) => String(item.id) === String(value));
-                return certificate ? `${certificateLabelByCode[certificate.certificateName] ?? certificate.certificateName} / ${certificate.licenseNo}` : "선택 안 함";
-              }}
-              sx={{ "& .MuiSelect-select": { overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" } }}
-            >
-              <MenuItem value="">선택 안 함</MenuItem>
-              {(profile?.certificates ?? []).map((certificate) => (
-                <MenuItem key={certificate.id} value={certificate.id}>
-                  {certificateLabelByCode[certificate.certificateName] ?? certificate.certificateName} / {certificate.licenseNo} / {certificate.issueDate}
-                </MenuItem>
-              ))}
-            </Select>
+            <EngineerDocumentValueCell
+              certificateLabelByCode={certificateLabelByCode}
+              disabled={!canUpdate || documentValueSettingsQuery.isFetching || documentActions.saveInlineDocumentValueMutation.isPending}
+              enabled={tabQueryEnabled}
+              engineerId={row.engineerId}
+              kind="license"
+              onChange={(licenseId) => documentActions.saveInlineDocumentValueMutation.mutate({
+                licenseId,
+                engineerId: row.engineerId,
+                educationId: saved?.educationId ?? null,
+              })}
+              setting={saved}
+            />
           );
         },
       },
     ],
-    [canUpdate, certificateLabelByCode, documentValueSettingsByEngineerId, documentValueSettingsQuery.isFetching, labelByJobField, labelBySpecialtyField, profilesByEngineerId, documentActions.saveInlineDocumentValueMutation],
+    [canUpdate, certificateLabelByCode, documentValueSettingsByEngineerId, documentValueSettingsQuery.isFetching, labelByJobField, labelBySpecialtyField, documentActions.saveInlineDocumentValueMutation, tabQueryEnabled],
   );
 
   const participationPositionColumn = useMemo(() => ({
@@ -696,14 +653,20 @@ export function EngineerPerformanceDocumentsPage() {
       return;
     }
     resetHistoryViewOrder();
+    setEngineerPaginationModel((current) => ({ ...current, page: 0 }));
     setSelectedHistoryIds([]);
     setHistorySelectionAnchorId(null);
     setSelectedReviewIds([]);
     setReviewSelectionAnchorId(null);
     setPendingBulkDeleteReviewIds(null);
     setPerformanceDetailSeq(null);
-    setSubmittedKeyword(keyword.trim());
-    void engineersQuery.refetch();
+    const nextKeyword = keyword.trim();
+    setSubmittedKeyword(nextKeyword);
+    if (nextKeyword === submittedKeyword) {
+      void engineersQuery.refetch();
+    } else {
+      setSelectedEngineerIds([]);
+    }
     if (activeEngineerId) {
       void projectHistoryRowsQuery.refetch();
     }
@@ -711,6 +674,8 @@ export function EngineerPerformanceDocumentsPage() {
 
   const handleReset = () => {
     resetHistoryViewOrder();
+    setEngineerPaginationModel(DEFAULT_ENGINEER_PAGINATION);
+    setSelectedEngineerIds([]);
     setKeyword("");
     setSubmittedKeyword("");
     setActiveEngineerId("");
@@ -846,7 +811,7 @@ export function EngineerPerformanceDocumentsPage() {
           </Card>
           <Box
             sx={{
-              alignItems: { xs: "start", xl: "stretch" },
+              alignItems: { xs: "start", lg: "stretch" },
               display: "grid",
               gap: 2,
               gridTemplateColumns: { xs: "1fr", lg: selectorPanelCollapsed ? "minmax(0, 1fr)" : `${selectorPanelWidth}px minmax(0, 1fr)` },
@@ -868,10 +833,15 @@ export function EngineerPerformanceDocumentsPage() {
               resizeEdges={["right"]}
               handleSx={attachedVerticalResizeHandleSx}
               width={selectorPanelWidth}
-              sx={{ display: "flex", flexDirection: "column", height: { xs: "auto", lg: "100%" }, width: { xs: "100%", lg: selectorPanelWidth } }}
+              sx={{
+                contain: { lg: "size" },
+                display: "flex",
+                flexDirection: "column",
+                width: { xs: "100%", lg: selectorPanelWidth },
+              }}
               variant="outlined"
             >
-              <CardContent sx={{ display: "flex", flex: 1, flexDirection: "column", minHeight: 0 }}>
+              <CardContent sx={{ display: "grid", flex: 1, gridTemplateRows: "auto minmax(0, 1fr)", minHeight: 0 }}>
                 <Box sx={{ alignItems: "center", display: "flex", justifyContent: "space-between", gap: 1, mb: 1.5 }}>
                   <Box>
                     <Stack direction="row" spacing={0.5} sx={{ alignItems: "center" }}>
@@ -906,14 +876,12 @@ export function EngineerPerformanceDocumentsPage() {
                     </IconButton>
                   </Box>
                 </Box>
-                <Box sx={{ flex: { xs: "0 0 auto", xl: 1 }, minHeight: 0 }}>
                 <EnterpriseDataGrid<EngineerDocumentRow>
                   checkboxSelection
                   disableRowSelectionExcludeModel
                   columns={engineerColumns}
                   disableRowSelectionOnClick
-                  getRowId={(row) => row.engineerId}
-                  hideFooter
+                  getRowId={getEngineerRowId}
                   hideFooterSelectedRowCount
                   loading={engineersQuery.isLoading || engineersQuery.isFetching}
                   onRowClick={(params: GridRowParams<EngineerDocumentRow>) => {
@@ -934,17 +902,21 @@ export function EngineerPerformanceDocumentsPage() {
                   onRowSelectionModelChange={(model: GridRowSelectionModel) => {
                     setSelectedEngineerIds(Array.from(model.ids, String));
                   }}
-                  paginationMode="server"
-                  rowCount={engineerRows.length}
+                  onPaginationModelChange={setEngineerPaginationModel}
+                  paginationModel={engineerPaginationModel}
+                  pageSizeOptions={ENGINEER_PAGE_SIZE_OPTIONS}
                   rows={engineerRows}
                   rowSelectionModel={{ ids: new Set(selectedEngineerIds), type: "include" }}
                   columnHeaderHeight={36}
                   rowHeight={35}
+                  showPageNumbers
                   showToolbar={false}
                   wrapperMinHeight={{ ...selectorGridHeight, lg: "100%" }}
                   sx={{
                     border: 0,
-                    height: { ...selectorGridHeight, lg: "100%" },
+                    "& .MuiDataGrid-footerContainer > .MuiBox-root": { flexWrap: "wrap" },
+                    "& .MuiDataGrid-footerContainer .MuiPagination-root": { maxWidth: "100%" },
+                    "& .MuiDataGrid-footerContainer .MuiPagination-ul": { flexWrap: "wrap" },
                     "& .MuiDataGrid-row:hover": { cursor: "pointer" },
                     "& .MuiDataGrid-main": { overflow: "hidden" },
                     "& .MuiDataGrid-virtualScroller": {
@@ -959,7 +931,6 @@ export function EngineerPerformanceDocumentsPage() {
                     },
                   }}
                 />
-                </Box>
               </CardContent>
             </ResizableCard> : null}
 
@@ -1212,6 +1183,8 @@ export function EngineerPerformanceDocumentsPage() {
           stateCacheKey="engineer-performance-docs:bid-notice-select"
           onSelect={(record) => {
             resetHistoryViewOrder();
+            setEngineerPaginationModel((current) => ({ ...current, page: 0 }));
+            setSelectedEngineerIds([]);
             setSelectedBidNotice(record);
             setBidNoticeDialogOpen(false);
             setKeyword("");
