@@ -196,7 +196,7 @@ export function PqParticipatingEngineersPage() {
   const specialtyFieldReferences = useCommonCodeLevel3Options("PQ", "PA", { useYn: "Y" }, { enabled: tabQueryEnabled });
 
   const certificationsQuery = useCertificationsQuery(tabQueryEnabled && Boolean(selectedCompanyPerformance?.bidSeq));
-  const conditionSettings = useRelatedProjectHistoryConditions(selectedCompanyPerformance?.bidSeq, tabQueryEnabled);
+  const conditionSettings = useRelatedProjectHistoryConditions(selectedCompanyPerformance?.bidSeq, "ENGINEER_PERFORMANCE", tabQueryEnabled);
   const selectedEngineerRowIds = useMemo(() => selectedEngineers.map((engineer) => engineer.engineerId), [selectedEngineers]);
 
   const { candidates, candidatesPage, candidatesQuery, selectedEngineersQuery } = usePqParticipatingEngineerQueries({

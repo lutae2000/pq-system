@@ -134,7 +134,7 @@ export function CompanyPerformanceDocumentsPage() {
   const [bidNotice, setBidNotice] = useState<BidNoticeApiRecord | null>(null);
   const [bidNoticeDialogOpen, setBidNoticeDialogOpen] = useState(false);
   const [bidNoticeDetailOpen, setBidNoticeDetailOpen] = useState(false);
-  const conditionSettings = useRelatedProjectHistoryConditions(bidNotice?.bidSeq, tabQueryEnabled);
+  const conditionSettings = useRelatedProjectHistoryConditions(bidNotice?.bidSeq, "COMPANY_PERFORMANCE", tabQueryEnabled);
   const [keyword, setKeyword] = useState("");
   const [appliedKeyword, setAppliedKeyword] = useState("");
   const [paginationModel, setPaginationModel] = useState<GridPaginationModel>({ page: 0, pageSize: COMPANY_PERFORMANCE_PAGE_SIZE });

@@ -25,11 +25,12 @@ class CompanyPerformanceDocumentTargetRepositoryAdapterTest {
 
         var sql = ArgumentCaptor.forClass(String.class);
         verify(jdbc).sql(sql.capture());
-        assertThat(sql.getValue()).contains("ON CONFLICT (bid_seq, employee_no)", "SET company_targets = EXCLUDED.company_targets",
+        assertThat(sql.getValue()).contains("ON CONFLICT (bid_seq, employee_no, condition_scope)", "SET company_targets = EXCLUDED.company_targets",
                         "COALESCE(t.\"targetId\", nextval('pq_company_target_id_seq'))")
                 .doesNotContain("conditions_json");
         verify(statement).param("bidSeq", 12L);
         verify(statement).param("employeeNo", "E01");
+        verify(statement).param("scope", "COMPANY_PERFORMANCE");
         var json = ArgumentCaptor.forClass(String.class);
         verify(statement).param(org.mockito.ArgumentMatchers.eq("targets"), json.capture());
         assertThat(json.getValue()).contains("\"targetId\":91", "\"companyPerformanceSeq\":31", "\"displayOrder\":2");

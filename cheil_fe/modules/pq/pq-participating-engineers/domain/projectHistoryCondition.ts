@@ -1,3 +1,4 @@
+export type RelatedProjectHistoryConditionScope = "COMPANY_PERFORMANCE" | "ENGINEER_PERFORMANCE";
 export type PqParticipatingEngineerProjectHistoryConditionType = "constructionKind" | "general" | "outline";
 export type PqParticipatingEngineerProjectHistoryConditionOperator = "=" | "!=" | ">=" | "<=" | ">" | "<" | "LIKE" | "BETWEEN";
 export type PqParticipatingEngineerProjectHistoryConditionValueType = "code" | "date" | "number" | "text";

@@ -1,6 +1,7 @@
 package com.cheil.cheil_be.adapter.out.persistence.relatedprojecthistory.condition;
 
 import com.cheil.cheil_be.application.relatedprojecthistory.condition.RelatedProjectHistoryConditionData;
+import com.cheil.cheil_be.application.relatedprojecthistory.condition.RelatedProjectHistoryConditionScope;
 import com.cheil.cheil_be.application.relatedprojecthistory.condition.port.out.RelatedProjectHistoryConditionRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.jdbc.core.simple.JdbcClient;
@@ -20,7 +21,7 @@ public class RelatedProjectHistoryConditionRepositoryAdapter
     private final JdbcClient jdbcClient;
 
     @Override
-    public Optional<RelatedProjectHistoryConditionData> findByBidSeqAndEmployeeNo(Long bidSeq, String employeeNo) {
+    public Optional<RelatedProjectHistoryConditionData> find(Long bidSeq, String employeeNo, RelatedProjectHistoryConditionScope scope) {
         return jdbcClient.sql("""
                         SELECT bid_seq,
                                conditions_json,
@@ -31,9 +32,11 @@ public class RelatedProjectHistoryConditionRepositoryAdapter
                         FROM pq_project_history_search_conditions
                         WHERE bid_seq = :bidSeq
                           AND employee_no = :employeeNo
+                          AND condition_scope = :scope
                         """)
                 .param("bidSeq", bidSeq)
                 .param("employeeNo", employeeNo)
+                .param("scope", scope.name())
                 .query(this::mapData)
                 .optional();
     }
@@ -42,12 +45,14 @@ public class RelatedProjectHistoryConditionRepositoryAdapter
     public RelatedProjectHistoryConditionData save(
             Long bidSeq,
             String employeeNo,
+            RelatedProjectHistoryConditionScope scope,
             String conditionsJson
     ) {
         return jdbcClient.sql("""
                         INSERT INTO pq_project_history_search_conditions (
                             bid_seq,
                             employee_no,
+                            condition_scope,
                             conditions_json,
                             created_id,
                             last_changed_id
@@ -55,11 +60,12 @@ public class RelatedProjectHistoryConditionRepositoryAdapter
                         VALUES (
                             :bidSeq,
                             :employeeNo,
+                            :scope,
                             :conditionsJson,
                             :employeeNo,
                             :employeeNo
                         )
-                        ON CONFLICT (bid_seq, employee_no)
+                        ON CONFLICT (bid_seq, employee_no, condition_scope)
                         DO UPDATE SET
                             conditions_json = EXCLUDED.conditions_json,
                             last_changed_at = CURRENT_TIMESTAMP,
@@ -73,6 +79,7 @@ public class RelatedProjectHistoryConditionRepositoryAdapter
                         """)
                 .param("bidSeq", bidSeq)
                 .param("employeeNo", employeeNo)
+                .param("scope", scope.name())
                 .param("conditionsJson", conditionsJson)
                 .query(this::mapData)
                 .single();

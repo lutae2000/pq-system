@@ -25,7 +25,7 @@ type RelatedProjectHistoryConditionsPanelProps = {
 };
 
 export function RelatedProjectHistoryConditionsPanel(props: RelatedProjectHistoryConditionsPanelProps) {
-  return <ConditionSettings key={JSON.stringify([props.settings.employeeNo, props.settings.bidSeq])} {...props} />;
+  return <ConditionSettings key={JSON.stringify([props.settings.employeeNo, props.settings.bidSeq, props.settings.scope])} {...props} />;
 }
 
 function ConditionSettings({

@@ -16,17 +16,25 @@ spring:
         highlight_sql: true
   datasource:
     driver-class-name: com.p6spy.engine.spy.P6SpyDriver
-    url: jdbc:p6spy:postgresql://${POSTGRES_HOST:localhost}:${POSTGRES_PORT:5432}/${POSTGRES_DB:cheil_local}?currentSchema=cheileng
+#    url: jdbc:p6spy:postgresql://${POSTGRES_HOST:localhost}:${POSTGRES_PORT:5432}/${POSTGRES_DB:cheil_local}?currentSchema=cheileng
+#    username: ${POSTGRES_USER:cheil}
+#    password: ${POSTGRES_PASSWORD:cheil}
+### 개발 ###
+    url: jdbc:p6spy:postgresql://${POSTGRES_HOST:192.168.2.9}:${POSTGRES_PORT:5432}/${POSTGRES_DB:cheil_dev}?currentSchema=cheileng
     username: ${POSTGRES_USER:cheil}
     password: ${POSTGRES_PASSWORD:cheil}
+### 운영 ###
 #    url: jdbc:p6spy:postgresql://${POSTGRES_HOST:192.168.2.11}:${POSTGRES_PORT:5432}/cheileng?currentSchema=cheileng
 #    username: ${POSTGRES_USER:chlopt}
 #    password: ${POSTGRES_PASSWORD:C35ky$8!}
   data:
     redis:
-      host: ${VALKEY_HOST:localhost}
+#      host: ${VALKEY_HOST:localhost}
       port: ${VALKEY_PORT:6379}
-
+### 개발 ###
+      host: 192.168.2.9
+### 운영 ###
+#      host: 192.168.2.10
 logging:
   file:
     name: ${LOGGING_FILE_NAME:${user.home}/cheil-be/logs/application.log}
@@ -89,4 +97,4 @@ app:
       ttl: ${APP_USER_SESSION_TTL:9h}
   file:
     # 로컬 파일 저장 위치와 공개 경로.
-    storage-root: ${APP_FILE_STORAGE_ROOT:E:/data/files}
+    storage-root: ${APP_FILE_STORAGE_ROOT:D:/data/files}

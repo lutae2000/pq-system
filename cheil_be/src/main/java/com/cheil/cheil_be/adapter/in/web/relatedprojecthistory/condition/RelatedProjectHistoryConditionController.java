@@ -7,10 +7,12 @@ import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 import java.util.List;
 
+import com.cheil.cheil_be.application.relatedprojecthistory.condition.RelatedProjectHistoryConditionScope;
 import com.cheil.cheil_be.application.relatedprojecthistory.condition.port.in.ProjectHistoryConditionOptionUseCase;
 import com.cheil.cheil_be.application.relatedprojecthistory.condition.port.in.RelatedProjectHistoryConditionUseCase;
 
@@ -31,19 +33,23 @@ public class RelatedProjectHistoryConditionController {
     }
 
     @GetMapping("/{bidSeq}")
-    public ResponseEntity<RelatedProjectHistoryConditionResponse> get(@PathVariable Long bidSeq) {
+    public ResponseEntity<RelatedProjectHistoryConditionResponse> get(
+            @PathVariable Long bidSeq,
+            @RequestParam(defaultValue = "ENGINEER_PERFORMANCE") RelatedProjectHistoryConditionScope scope
+    ) {
         return ResponseEntity.ok(RelatedProjectHistoryConditionResponse.from(
-                relatedProjectHistoryConditionUseCase.findByBidSeq(bidSeq)
+                relatedProjectHistoryConditionUseCase.findByBidSeq(bidSeq, scope)
         ));
     }
 
     @PutMapping("/{bidSeq}")
     public ResponseEntity<RelatedProjectHistoryConditionResponse> save(
             @PathVariable Long bidSeq,
+            @RequestParam(defaultValue = "ENGINEER_PERFORMANCE") RelatedProjectHistoryConditionScope scope,
             @RequestBody RelatedProjectHistoryConditionRequest request
     ) {
         return ResponseEntity.ok(RelatedProjectHistoryConditionResponse.from(
-                relatedProjectHistoryConditionUseCase.save(bidSeq, request.conditionsJson())
+                relatedProjectHistoryConditionUseCase.save(bidSeq, scope, request.conditionsJson())
         ));
     }
 }

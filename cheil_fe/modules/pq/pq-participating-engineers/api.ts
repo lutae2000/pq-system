@@ -5,6 +5,7 @@ import { toCompactDate } from "@/modules/common/formatters";
 import type {
   PqParticipatingEngineerProjectHistoryCondition,
   PqParticipatingEngineerProjectHistoryConditionValueType,
+  RelatedProjectHistoryConditionScope,
 } from "./domain/projectHistoryCondition";
 
 export type {
@@ -167,10 +168,11 @@ const parseProjectHistoryConditions = (conditionsJson: string | null | undefined
   }
 };
 
-export async function getRelatedProjectHistoryConditions(bidSeq: number, accessToken: string, signal: AbortSignal): Promise<PqParticipatingEngineerProjectHistoryCondition[]> {
+export async function getRelatedProjectHistoryConditions(bidSeq: number, scope: RelatedProjectHistoryConditionScope, accessToken: string, signal: AbortSignal): Promise<PqParticipatingEngineerProjectHistoryCondition[]> {
   const response = await apiRequest<RelatedProjectHistoryConditionSetResponse>(
     apiClient.get(`/pq/related-project-history-conditions/${encodeURIComponent(String(bidSeq))}`, {
       headers: { Authorization: `Bearer ${accessToken}` },
+      params: { scope },
       signal,
     }),
     "관련공사 참여이력 조건을 불러오지 못했습니다.",
@@ -182,6 +184,7 @@ export async function saveRelatedProjectHistoryConditions(params: {
   accessToken: string;
   bidSeq: number;
   conditions: PqParticipatingEngineerProjectHistoryCondition[];
+  scope: RelatedProjectHistoryConditionScope;
 }): Promise<PqParticipatingEngineerProjectHistoryCondition[]> {
   const conditions = normalizeProjectHistoryConditions(params.conditions);
   const response = await apiRequest<RelatedProjectHistoryConditionSetResponse>(
@@ -189,6 +192,7 @@ export async function saveRelatedProjectHistoryConditions(params: {
       conditionsJson: JSON.stringify(conditions),
     }, {
       headers: { Authorization: `Bearer ${params.accessToken}` },
+      params: { scope: params.scope },
     }),
     "관련공사 참여이력 조건을 저장하지 못했습니다.",
   );

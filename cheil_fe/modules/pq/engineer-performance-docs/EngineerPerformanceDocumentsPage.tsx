@@ -254,7 +254,7 @@ export function EngineerPerformanceDocumentsPage() {
   );
 
   const selectedBidSeq = selectedBidNotice?.bidSeq ?? null;
-  const conditionSettings = useRelatedProjectHistoryConditions(selectedBidSeq, tabQueryEnabled);
+  const conditionSettings = useRelatedProjectHistoryConditions(selectedBidSeq, "ENGINEER_PERFORMANCE", tabQueryEnabled);
 
   const activeEngineerProfile = activeEngineerProfileQuery.data
     ?? profiles.find((profile) => profile.summary.id === activeEngineerId)
