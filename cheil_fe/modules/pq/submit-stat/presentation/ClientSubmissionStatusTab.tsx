@@ -259,7 +259,7 @@ export function ClientSubmissionStatusTab({ enabled, visible }: { enabled: boole
           startIcon={<FileDownloadOutlinedIcon />}
           variant="outlined"
         >
-          {isExporting ? "다운로드 중…" : "원본 행 엑셀"}
+          {isExporting ? "다운로드 중…" : "공고문 원본 엑셀"}
         </Button>
       </Stack>
       {error ? <Alert severity="error">{error.message}</Alert> : (
