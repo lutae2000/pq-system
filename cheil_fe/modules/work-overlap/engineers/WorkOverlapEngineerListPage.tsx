@@ -19,6 +19,7 @@ import type {
 import dynamic from "next/dynamic";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 
+import { ConfirmActionDialog } from "@/components/common/ConfirmActionDialog";
 import { EnterpriseDataGrid } from "@/components/common/EnterpriseDataGrid";
 import { ResizableCard } from "@/components/common/ResizableCard";
 import { standardFieldSx } from "@/components/common/FormControls";
@@ -30,6 +31,10 @@ import { useAppSnackbar } from "@/lib/providers/AppSnackbarProvider";
 import { toDateInputValueFromDigits as formatDateText } from "@/modules/common/formatters";
 import type { EngineerProfileListFilters } from "@/modules/pq/engineers/api";
 import type { EngineerProfile } from "@/modules/pq/engineers/EngineerPersonalInfoTypes";
+import type { WorkOverlapContractRecord } from "@/modules/work-overlap/contracts/api";
+import { useWorkOverlapContractMutations } from "@/modules/work-overlap/contracts/application/useWorkOverlapContractMutations";
+import type { WorkOverlapContractSavePayload } from "@/modules/work-overlap/contracts/WorkOverlapContractDetailDialog";
+import { toWorkOverlapContractRequest } from "@/modules/work-overlap/contracts/workOverlapContractForm";
 import {
   type WorkOverlapEngineerContractRecord,
 } from "@/modules/work-overlap/engineers/api";
@@ -381,33 +386,6 @@ const buildContractColumns = (
   },
 ];
 
-const toContractRecord = (contract: WorkOverlapEngineerContractRow) => {
-  return {
-    contractNo: contract.contractNo,
-    serviceType: contract.serviceType,
-    clientName: contract.clientName,
-    publicContractYn: contract.publicContractYn,
-    serviceName: contract.serviceName,
-    constructionStartDate: contract.constructionStartDate,
-    constructionCompleteDate: contract.constructionCompleteDate,
-    managementServiceCompleteDate: contract.managementServiceCompleteDate,
-    constructionStopFromDate: contract.constructionStopFromDate,
-    constructionStopToDate: contract.constructionStopToDate,
-    restartDate: contract.restartDate,
-    contractAmount: contract.contractAmount,
-    shareAmount: contract.shareAmount,
-    performanceCertification: contract.performanceCertification,
-    participateListDocument: contract.participateListDocument,
-    cemsConfirm: contract.cemsConfirm,
-    cemsRegistered: contract.cemsRegistered,
-    remark: contract.remark,
-    createdAt: contract.createdAt,
-    createdId: contract.createdId,
-    lastChangedAt: contract.lastChangedAt,
-    lastChangedId: contract.lastChangedId,
-  };
-};
-
 const includesKeyword = (row: WorkOverlapEngineerRow, keyword: string) => {
   const normalized = keyword.trim().toLowerCase();
   if (!normalized) {
@@ -440,8 +418,8 @@ function ContractSummaryItem({
 }
 
 export function WorkOverlapEngineerListPage() {
-  const { canRead } = useCurrentMenuPermission();
-  const { showError, showInfo } = useAppSnackbar();
+  const { canRead, canUpdate } = useCurrentMenuPermission();
+  const { showError, showInfo, showSuccess } = useAppSnackbar();
   const contractExport = useWorkOverlapEngineerContractExport(canRead);
   const [filters, setFilters] = useState(DEFAULT_FILTERS);
   const [appliedFilters, setAppliedFilters] = useState(DEFAULT_FILTERS);
@@ -449,7 +427,8 @@ export function WorkOverlapEngineerListPage() {
   const selectedEngineerId = activeEngineer?.engineerId ?? "";
   const [engineerListWidth, setEngineerListWidth] = useState(ENGINEER_LIST_DEFAULT_WIDTH);
   const [engineerListCollapsed, setEngineerListCollapsed] = useState(false);
-  const [contractDetailRecord, setContractDetailRecord] = useState<WorkOverlapEngineerContractRow | null>(null);
+  const [contractDetailRecord, setContractDetailRecord] = useState<WorkOverlapContractRecord | null>(null);
+  const [pendingContractSave, setPendingContractSave] = useState<WorkOverlapContractSavePayload | null>(null);
   const [engineerPaginationModel, setEngineerPaginationModel] = useState<GridPaginationModel>(DEFAULT_ENGINEER_PAGINATION);
   const [contractPaginationModel, setContractPaginationModel] = useState<GridPaginationModel>(DEFAULT_CONTRACT_PAGINATION);
   const [selectedEngineerIds, setSelectedEngineerIds] = useState<Set<string>>(() => new Set());
@@ -457,6 +436,24 @@ export function WorkOverlapEngineerListPage() {
   const [selectedContractIds, setSelectedContractIds] = useState<Set<string>>(() => new Set());
   const [deselectedContractIds, setDeselectedContractIds] = useState<Set<string>>(() => new Set());
   const [showSelectedEngineersOnly, setShowSelectedEngineersOnly] = useState(false);
+
+  const { loadDetail, saveMutation } = useWorkOverlapContractMutations({
+    canCreate: false,
+    canDelete: false,
+    canUpdate,
+    onDeleted: () => setContractDetailRecord(null),
+    onDetailLoaded: setContractDetailRecord,
+    onError: (error, fallback) => {
+      setPendingContractSave(null);
+      showError(error instanceof Error ? error.message : fallback);
+    },
+    onSaved: (record) => {
+      setContractDetailRecord(record);
+      setPendingContractSave(null);
+      showSuccess("계약 정보를 저장했습니다.");
+    },
+    toRequest: ({ record }) => toWorkOverlapContractRequest(record),
+  });
 
   const engineerQueryFilters = useMemo<EngineerProfileListFilters>(
     () => ({
@@ -715,7 +712,7 @@ export function WorkOverlapEngineerListPage() {
   };
 
   const handleOpenContractDetail = (params: GridRowParams<WorkOverlapEngineerContractRow>) => {
-    setContractDetailRecord(params.row);
+    loadDetail(params.row.contractNo);
   };
 
   const handleContractSelectionModelChange = (model: GridRowSelectionModel) => {
@@ -1117,14 +1114,27 @@ export function WorkOverlapEngineerListPage() {
       {contractDetailRecord ? (
         <WorkOverlapContractDetailDialog
           deleteDisabled
-          key={`work-overlap-contract-readonly-${contractDetailRecord.contractNo}`}
+          key={contractDetailRecord.contractNo}
           onClose={() => setContractDetailRecord(null)}
-          onSave={() => undefined}
+          onSave={setPendingContractSave}
           open
-          record={toContractRecord(contractDetailRecord)}
-          saveDisabled
+          record={contractDetailRecord}
+          saveDisabled={!canUpdate}
+          saving={saveMutation.isPending}
         />
       ) : null}
+      <ConfirmActionDialog
+        confirmDisabled={!canUpdate}
+        confirmLabel="저장"
+        loading={saveMutation.isPending}
+        message="선택한 계약을 저장하시겠습니까?"
+        onClose={() => setPendingContractSave(null)}
+        onConfirm={() => {
+          if (pendingContractSave) saveMutation.mutate(pendingContractSave);
+        }}
+        open={Boolean(pendingContractSave)}
+        title="저장 확인"
+      />
     </Box>
   );
 }
