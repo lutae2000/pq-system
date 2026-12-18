@@ -48,6 +48,10 @@ public class CompanyPerformanceController {
     @GetMapping
     public ResponseEntity<PageResponse<CompanyPerformanceResponse>> list(
             @RequestParam(required = false) String keyword,
+            @RequestParam(required = false) String jobName,
+            @RequestParam(required = false) String orderClient,
+            @RequestParam(required = false) String summary,
+            @RequestParam(required = false) String remark,
             @RequestParam(required = false) String businessType,
             @RequestParam(required = false) String clientKind,
             @RequestParam(required = false) Boolean jobOwnYn,
@@ -60,6 +64,10 @@ public class CompanyPerformanceController {
         Page<CompanyPerformance> result = companyPerformanceAdminUseCase.findAll(
                 new CompanyPerformanceSearchCondition(
                         keyword,
+                        jobName,
+                        orderClient,
+                        summary,
+                        remark,
                         businessType,
                         clientKind,
                         jobOwnYn,
@@ -80,6 +88,10 @@ public class CompanyPerformanceController {
     @GetMapping("/all")
     public ResponseEntity<List<CompanyPerformanceResponse>> listAll(
             @RequestParam(required = false) String keyword,
+            @RequestParam(required = false) String jobName,
+            @RequestParam(required = false) String orderClient,
+            @RequestParam(required = false) String summary,
+            @RequestParam(required = false) String remark,
             @RequestParam(required = false) String businessType,
             @RequestParam(required = false) String clientKind,
             @RequestParam(required = false) Boolean jobOwnYn,
@@ -91,6 +103,10 @@ public class CompanyPerformanceController {
         Page<CompanyPerformance> result = companyPerformanceAdminUseCase.findAll(
                 new CompanyPerformanceSearchCondition(
                         keyword,
+                        jobName,
+                        orderClient,
+                        summary,
+                        remark,
                         businessType,
                         clientKind,
                         jobOwnYn,

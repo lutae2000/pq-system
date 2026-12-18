@@ -115,6 +115,14 @@ const yesNoOptions = [
   { label: "타사", value: "N" },
 ] as const;
 
+const textSearchFields = [
+  { field: "jobName", label: "용역명" },
+  { field: "orderClient", label: "발주처" },
+  { field: "summary", label: "개요" },
+  { field: "remark", label: "비고" },
+] as const;
+const emptyTextSearch = { jobName: "", orderClient: "", summary: "", remark: "" };
+
 const emptyPage = (page: number, size: number): CompanyPerformancePageResponse => ({
   content: EMPTY_ROWS,
   page,
@@ -170,8 +178,8 @@ export function CompanyPerformanceManagementPage() {
   const { canCreate, canDelete, canRead, canUpdate } = useCurrentMenuPermission();
   const tabQueryEnabled = useTabQueryEnabled(canRead);
 
-  const [keyword, setKeyword] = useState("");
-  const [appliedKeyword, setAppliedKeyword] = useState("");
+  const [textSearch, setTextSearch] = useState(emptyTextSearch);
+  const [appliedTextSearch, setAppliedTextSearch] = useState(emptyTextSearch);
   const [businessType, setBusinessType] = useState("");
   const [clientKind, setClientKind] = useState("");
   const [jobOwnFilter, setJobOwnFilter] = useState<"All" | "Y" | "N">("Y");
@@ -211,7 +219,7 @@ export function CompanyPerformanceManagementPage() {
 
   const searchParams = useMemo<CompanyPerformanceSearchParams>(
     () => ({
-      keyword: appliedKeyword,
+      ...appliedTextSearch,
       businessType,
       clientKind,
       jobOwnYn: jobOwnFilter,
@@ -221,7 +229,7 @@ export function CompanyPerformanceManagementPage() {
       page,
       size: pageSize,
     }),
-    [appliedKeyword, businessType, clientKind, contractFromDate, contractToDate, jobFinishFilter, jobOwnFilter, page, pageSize],
+    [appliedTextSearch, businessType, clientKind, contractFromDate, contractToDate, jobFinishFilter, jobOwnFilter, page, pageSize],
   );
 
   const { companyPerformancesQuery } = useCompanyPerformanceQueries({
@@ -355,12 +363,17 @@ export function CompanyPerformanceManagementPage() {
     onWarning: showWarning,
   });
 
-  const handleSearch = (nextKeyword: string) => {
-    const normalizedKeyword = nextKeyword.trim();
-    const shouldRefetch = page === 0 && appliedKeyword === normalizedKeyword;
+  const handleSearch = () => {
+    const nextTextSearch = {
+      jobName: textSearch.jobName.trim(),
+      orderClient: textSearch.orderClient.trim(),
+      summary: textSearch.summary.trim(),
+      remark: textSearch.remark.trim(),
+    };
+    const shouldRefetch = page === 0 &&
+      textSearchFields.every(({ field }) => appliedTextSearch[field] === nextTextSearch[field]);
 
-    setKeyword(nextKeyword);
-    setAppliedKeyword(normalizedKeyword);
+    setAppliedTextSearch(nextTextSearch);
     setPage(0);
 
     if (shouldRefetch) {
@@ -370,8 +383,7 @@ export function CompanyPerformanceManagementPage() {
 
   const handleReset = () => {
     const shouldRefetch =
-      keyword === "" &&
-      appliedKeyword === "" &&
+      textSearchFields.every(({ field }) => appliedTextSearch[field] === "") &&
       businessType === "" &&
       clientKind === "" &&
       jobOwnFilter === "Y" &&
@@ -381,8 +393,8 @@ export function CompanyPerformanceManagementPage() {
       page === 0 &&
       pageSize === COMPANY_PERFORMANCE_PAGE_SIZE;
 
-    setKeyword("");
-    setAppliedKeyword("");
+    setTextSearch(emptyTextSearch);
+    setAppliedTextSearch(emptyTextSearch);
     setBusinessType("");
     setClientKind("");
     setJobOwnFilter("Y");
@@ -430,20 +442,25 @@ export function CompanyPerformanceManagementPage() {
       </Suspense>
 
       <SearchPanel
-        keyword={keyword}
-        keywordLabel="통합검색"
-        keywordPlaceholder="용역명, 발주처, 개요, 비고"
-        onKeywordChange={setKeyword}
         onReset={handleReset}
         onSearch={handleSearch}
         searchDisabled={!canRead}
-        keywordSx={{ flex: "1 1 360px", maxWidth: 520, minWidth: 450 }}
         actions={
           <Button disabled={!canCreate} onClick={handleNew} startIcon={<AddOutlinedIcon />} variant="outlined">
             신규
           </Button>
         }
       >
+        {textSearchFields.map(({ field, label }) => (
+          <TextField
+            key={field}
+            label={label}
+            onChange={(event) => setTextSearch({ ...textSearch, [field]: event.target.value })}
+            size="small"
+            sx={standardFieldSx}
+            value={textSearch[field]}
+          />
+        ))}
         <AutoCompleteField mode="select" label="사업 유형" onChange={setBusinessType} options={businessTypeOptions} placeholder="전체" placeholderDisabled={false} showCode sx={{ ...standardFieldSx, minWidth: 160 }} value={businessType} />
         <AutoCompleteField mode="select" label="발주처 구분" onChange={setClientKind} options={clientKindOptions} placeholder="전체" placeholderDisabled={false} showCode sx={{ ...standardFieldSx, minWidth: 180 }} value={clientKind} />
         <TextField label="자사 여부" onChange={(event) => setJobOwnFilter(event.target.value as "All" | "Y" | "N")} select size="small" sx={{ ...standardFieldSx, minWidth: 120 }} value={jobOwnFilter}>

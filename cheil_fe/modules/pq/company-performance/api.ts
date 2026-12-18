@@ -43,7 +43,11 @@ export type CompanyPerformancePageResponse = {
 };
 
 export type CompanyPerformanceSearchParams = {
-  keyword: string;
+  keyword?: string;
+  jobName?: string;
+  orderClient?: string;
+  summary?: string;
+  remark?: string;
   businessType: string;
   clientKind: string;
   jobOwnYn: "All" | "Y" | "N";
@@ -169,7 +173,11 @@ export async function listCompanyPerformances(params: CompanyPerformanceSearchPa
   return apiRequest(
     apiClient.get<CompanyPerformancePageResponse>(COMPANY_PERFORMANCES_API, {
       params: {
-        keyword: normalizeQueryValue(params.keyword.trim()),
+        keyword: normalizeQueryValue(params.keyword?.trim()),
+        jobName: normalizeQueryValue(params.jobName?.trim()),
+        orderClient: normalizeQueryValue(params.orderClient?.trim()),
+        summary: normalizeQueryValue(params.summary?.trim()),
+        remark: normalizeQueryValue(params.remark?.trim()),
         businessType: normalizeQueryValue(params.businessType.trim()),
         clientKind: normalizeQueryValue(params.clientKind.trim()),
         jobOwnYn: params.jobOwnYn === "All" ? undefined : params.jobOwnYn === "Y",
@@ -189,7 +197,11 @@ export async function listAllCompanyPerformances(params: CompanyPerformanceSearc
   return apiRequest(
     apiClient.get<CompanyPerformanceRecord[]>(`${COMPANY_PERFORMANCES_API}/all`, {
       params: {
-        keyword: normalizeQueryValue(params.keyword.trim()),
+        keyword: normalizeQueryValue(params.keyword?.trim()),
+        jobName: normalizeQueryValue(params.jobName?.trim()),
+        orderClient: normalizeQueryValue(params.orderClient?.trim()),
+        summary: normalizeQueryValue(params.summary?.trim()),
+        remark: normalizeQueryValue(params.remark?.trim()),
         businessType: normalizeQueryValue(params.businessType.trim()),
         clientKind: normalizeQueryValue(params.clientKind.trim()),
         jobOwnYn: params.jobOwnYn === "All" ? undefined : params.jobOwnYn === "Y",

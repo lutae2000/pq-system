@@ -12,13 +12,13 @@ export type SearchPanelProps = {
   children?: ReactNode;
   fieldGap?: number;
   fieldContainerSx?: SystemStyleObject<Theme>;
-  keyword: string;
+  keyword?: string;
   keywordLabel?: string;
   keywordPlaceholder?: string;
   keywordSx?: SxProps<Theme>;
   keywordIndex?: number;
   localKeyword?: boolean;
-  onKeywordChange: (keyword: string) => void;
+  onKeywordChange?: (keyword: string) => void;
   onSearch: (keyword: string) => void;
   onReset: () => void;
   resetLabel?: string;
@@ -44,9 +44,9 @@ export function SearchPanel({
   searchDisabled = false,
   searchLabel = "조회",
 }: SearchPanelProps) {
-  const [localKeywordValue, setLocalKeywordValue] = useState(keyword);
+  const [localKeywordValue, setLocalKeywordValue] = useState(keyword ?? "");
 
-  const keywordValue = localKeyword ? localKeywordValue : keyword;
+  const keywordValue = localKeyword ? localKeywordValue : keyword ?? "";
 
   return (
     <Card sx={{ mb: 2 }}>
@@ -60,7 +60,7 @@ export function SearchPanel({
             }
 
             const nextKeyword = keywordValue;
-            onKeywordChange(nextKeyword);
+            onKeywordChange?.(nextKeyword);
             onSearch(nextKeyword);
           }}
           sx={{
@@ -94,6 +94,8 @@ export function SearchPanel({
           >
             {(() => {
               const items = Children.toArray(children);
+              if (keyword === undefined) return items;
+
               const insertAt = Math.max(0, Math.min(keywordIndex, items.length));
               const keywordField = (
                 <TextField
@@ -105,7 +107,7 @@ export function SearchPanel({
                     if (localKeyword) {
                       setLocalKeywordValue(nextKeyword);
                     } else {
-                      onKeywordChange(nextKeyword);
+                      onKeywordChange?.(nextKeyword);
                     }
                   }}
                   placeholder={keywordPlaceholder}
@@ -158,7 +160,7 @@ export function SearchPanel({
                 if (localKeyword) {
                   setLocalKeywordValue("");
                 }
-                onKeywordChange("");
+                onKeywordChange?.("");
                 onReset();
               }}
               startIcon={<RestartAltOutlinedIcon />}

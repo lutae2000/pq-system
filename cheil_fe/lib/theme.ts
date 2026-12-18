@@ -1,6 +1,8 @@
 import { createTheme } from "@mui/material/styles";
 import type {} from "@mui/x-data-grid/themeAugmentation";
 
+const outlinedInputMinHeight = 34;
+
 export const appTheme = createTheme({
   cssVariables: true,
   palette: {
@@ -85,10 +87,26 @@ export const appTheme = createTheme({
         size: "small",
       },
     },
+    MuiInputLabel: {
+      styleOverrides: {
+        root: {
+          "&.MuiInputLabel-outlined.MuiInputLabel-sizeSmall.MuiInputLabel-formControl:has(~ .MuiOutlinedInput-root:not(.MuiInputBase-multiline))": {
+            transitionProperty: "color, top, transform, max-width",
+            "&:not(.MuiInputLabel-shrink)": {
+              top: "50%",
+              transform: "translate(14px, -50%)",
+              "&:has(~ .MuiFormHelperText-root)": {
+                top: outlinedInputMinHeight / 2,
+              },
+            },
+          },
+        },
+      },
+    },
     MuiOutlinedInput: {
       styleOverrides: {
         root: {
-          minHeight: 34,
+          minHeight: outlinedInputMinHeight,
           "& .MuiOutlinedInput-input": {
             paddingBottom: 6,
             paddingTop: 6,

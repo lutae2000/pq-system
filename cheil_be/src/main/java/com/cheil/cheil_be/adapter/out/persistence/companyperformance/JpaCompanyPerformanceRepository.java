@@ -15,7 +15,9 @@ import org.springframework.stereotype.Repository;
 import org.springframework.util.StringUtils;
 
 import com.querydsl.core.BooleanBuilder;
+import com.querydsl.core.types.dsl.BooleanExpression;
 import com.querydsl.core.types.dsl.Expressions;
+import com.querydsl.core.types.dsl.StringExpression;
 import com.querydsl.jpa.impl.JPAQueryFactory;
 
 import com.cheil.cheil_be.application.companyperformance.port.in.CompanyPerformanceSearchCondition;
@@ -39,16 +41,23 @@ public class JpaCompanyPerformanceRepository implements CompanyPerformanceReposi
         BooleanBuilder where = new BooleanBuilder();
 
         if (condition != null) {
+            var compactJobName = Expressions.stringTemplate("replace({0}, ' ', '')", companyPerformanceEntity.jobName);
             if (StringUtils.hasText(condition.keyword())) {
                 String keyword = "%" + condition.keyword().trim().toLowerCase(Locale.ROOT) + "%";
                 String compactKeyword = "%" + condition.keyword().trim().replaceAll("\\s+", "").toLowerCase(Locale.ROOT) + "%";
                 where.and(
-                        Expressions.stringTemplate("replace({0}, ' ', '')", companyPerformanceEntity.jobName).lower().like(compactKeyword)
+                        compactJobName.lower().like(compactKeyword)
                                 .or(companyPerformanceEntity.orderClient.lower().like(keyword))
                                 .or(companyPerformanceEntity.summary.lower().like(keyword))
                                 .or(companyPerformanceEntity.remark.lower().like(keyword))
                 );
             }
+            if (StringUtils.hasText(condition.jobName())) {
+                where.and(compactJobName.containsIgnoreCase(condition.jobName().replaceAll("\\s+", "")));
+            }
+            where.and(containsText(companyPerformanceEntity.orderClient, condition.orderClient()));
+            where.and(containsText(companyPerformanceEntity.summary, condition.summary()));
+            where.and(containsText(companyPerformanceEntity.remark, condition.remark()));
             if (StringUtils.hasText(condition.businessTypeCode())) {
                 where.and(companyPerformanceEntity.businessType.eq(condition.businessTypeCode().trim()));
             }
@@ -101,6 +110,10 @@ public class JpaCompanyPerformanceRepository implements CompanyPerformanceReposi
                         .where(where)
                         .fetchOne()
         );
+    }
+
+    private static BooleanExpression containsText(StringExpression field, String value) {
+        return StringUtils.hasText(value) ? field.containsIgnoreCase(value.trim()) : null;
     }
 
     @Override
