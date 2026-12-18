@@ -1,6 +1,6 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 
-import { createTechnologyNotice } from "@/modules/system/notices/api";
+import { createBusinessNotice } from "@/modules/system/notices/api";
 import {
   createNewTechnologyDevelopment,
   deleteNewTechnologyDevelopment,
@@ -68,13 +68,11 @@ export function useNewTechnologyDevelopmentMutations({
 
       if (created) {
         try {
-          await createTechnologyNotice({
+          await createBusinessNotice({
             title: "신기술 개발실적 신규 등록",
             content: `${saved.title} 개발실적이 등록되었습니다.`,
             targetPath: "/pq/new-technology-developments",
-            type: "ND",
           });
-          await queryClient.invalidateQueries({ queryKey: ["system-notices"] });
         } catch {
           onWarning("실적은 저장되었지만 알림 생성에 실패했습니다.");
         }

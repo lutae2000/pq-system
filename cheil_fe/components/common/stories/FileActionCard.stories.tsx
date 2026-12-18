@@ -31,7 +31,10 @@ export const WithFiles: Story = {
         checked
         files={files}
         onDeleteFile={(fileName) => setFiles((current) => current.filter((file) => (typeof file === "string" ? file : file.fileName) !== fileName))}
-        onUpload={() => undefined}
+        onFilesSelected={(selected) => setFiles((current) => [
+          ...current,
+          ...selected.map((file) => ({ fileName: file.name, size: file.size })),
+        ])}
         title="첨부 서류"
         uploadLabel="파일 선택"
       />

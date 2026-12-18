@@ -15,6 +15,7 @@ import lombok.NoArgsConstructor;
 import lombok.experimental.SuperBuilder;
 
 import com.cheil.cheil_be.domain.notice.Notice;
+import com.cheil.cheil_be.domain.notice.NoticeCategory;
 import com.cheil.cheil_be.adapter.out.persistence.common.AuditEntity;
 
 /**
@@ -67,7 +68,7 @@ class NoticeEntity extends AuditEntity {
                 .title(notice.getTitle())
                 .content(notice.getContent())
                 .targetPath(notice.getTargetPath())
-                .type(notice.getType() == null || notice.getType().isBlank() ? "system" : notice.getType())
+                .type(NoticeCategory.fromType(notice.getType()).name())
                 .exposureStartAt(parseDateTime(notice.getExposureStartAt()))
                 .exposureEndAt(parseDateTime(notice.getExposureEndAt()))
                 .publishAt(parseDateTime(notice.getPublishAt()))
@@ -80,7 +81,7 @@ class NoticeEntity extends AuditEntity {
         title = notice.getTitle();
         content = notice.getContent();
         targetPath = notice.getTargetPath();
-        type = notice.getType() == null || notice.getType().isBlank() ? "system" : notice.getType();
+        type = NoticeCategory.fromType(notice.getType()).name();
         exposureStartAt = parseDateTime(notice.getExposureStartAt());
         exposureEndAt = parseDateTime(notice.getExposureEndAt());
         publishAt = parseDateTime(notice.getPublishAt());

@@ -42,7 +42,7 @@ public final class WorkOverlapContractEligibilitySql {
             eligibility.remain_date,
             COALESCE(contract.public_contract_yn
                 AND contract.service_type = '설계'
-                AND eligibility.remain_date > :remainingDays, FALSE) AS check_yn
+                AND eligibility.remain_date >= :remainingDays, FALSE) AS check_yn
             """;
 
     private WorkOverlapContractEligibilitySql() {

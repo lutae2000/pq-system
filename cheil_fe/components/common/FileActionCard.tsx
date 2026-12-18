@@ -1,10 +1,11 @@
+import CloudUploadOutlinedIcon from "@mui/icons-material/CloudUploadOutlined";
 import DeleteOutlineOutlinedIcon from "@mui/icons-material/DeleteOutlineOutlined";
 import InsertDriveFileOutlinedIcon from "@mui/icons-material/InsertDriveFileOutlined";
 import PrintOutlinedIcon from "@mui/icons-material/PrintOutlined";
 import UploadFileOutlinedIcon from "@mui/icons-material/UploadFileOutlined";
 import { Box, Button, Checkbox, CircularProgress, IconButton, LinearProgress, Stack, TextField, Tooltip, Typography } from "@mui/material";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useEffect, useRef, useState, type ChangeEvent, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ChangeEvent, type DragEvent, type ReactNode } from "react";
 
 import { ConfirmDeleteDialog } from "@/components/common/ConfirmActionDialog";
 import { useTabQueryEnabled } from "@/components/layout/TabActivityContext";
@@ -70,6 +71,7 @@ export type FileActionCardProps = {
 };
 
 const DEFAULT_UPLOAD_ENDPOINT = "/files";
+const EMPTY_FILES: FileActionCardFile[] = [];
 
 function toFileItem(attachment: FileAttachmentRecord): FileActionCardFileItem {
   return {
@@ -90,7 +92,7 @@ export function FileActionCard({
   checked,
   deleteDisabled = false,
   description = "No attached files.",
-  files = [],
+  files = EMPTY_FILES,
   fileOrderByFileName,
   onFileOrderChange,
   showFileOrder = false,
@@ -104,7 +106,7 @@ export function FileActionCard({
   onUpload,
   onUploadComplete,
   title,
-  multiple = false,
+  multiple = true,
   showPdfPrintButton = false,
   uploadEndpoint = DEFAULT_UPLOAD_ENDPOINT,
   uploadDisabled = false,
@@ -112,12 +114,15 @@ export function FileActionCard({
 }: FileActionCardProps) {
   const tabQueryEnabled = useTabQueryEnabled(Boolean(attachmentTarget?.ownerType && attachmentTarget?.ownerId));
   const inputRef = useRef<HTMLInputElement | null>(null);
+  const dragDepth = useRef(0);
+  const uploadInFlight = useRef(false);
   const queryClient = useQueryClient();
   const { showError, showSuccess } = useAppSnackbar();
   const [localFiles, setLocalFiles] = useState<FileActionCardFile[]>(files);
   const [pendingDeleteFile, setPendingDeleteFile] = useState<FileActionCardFile | null>(null);
   const [localFileOrders, setLocalFileOrders] = useState<Record<string, number | null>>({});
   const [uploading, setUploading] = useState(false);
+  const [isDraggingFiles, setIsDraggingFiles] = useState(false);
   const [uploadError, setUploadError] = useState<string | null>(null);
   const accept = allowedExtensions.length > 0 ? allowedExtensions.map((extension) => `.${normalizeExtension(extension)}`).join(",") : undefined;
   const attachmentQueryKey = attachmentTarget
@@ -181,8 +186,13 @@ export function FileActionCard({
     },
   });
 
+  const isUploadUnavailable = uploadDisabled || uploading || attachmentsQuery.isFetching || attachmentCreateMutation.isPending;
+  const supportsFileDrop = !onUpload || Boolean(onFilesSelected);
+  const canDropFiles = supportsFileDrop && !isUploadUnavailable;
+  const isDropActive = canDropFiles && isDraggingFiles;
+
   const openFilePicker = () => {
-    if (uploadDisabled || uploading) {
+    if (isUploadUnavailable || uploadInFlight.current) {
       return;
     }
 
@@ -231,14 +241,22 @@ export function FileActionCard({
     onUploadComplete?.(nextFile);
   };
 
-  const handleUploadChange = async (event: ChangeEvent<HTMLInputElement>) => {
-    const selectedFiles = Array.from(event.target.files ?? []);
-    event.target.value = "";
+  const reportUploadError = (message: string) => {
+    setUploadError(message);
+    onUploadError?.(message);
+  };
 
-    if (selectedFiles.length === 0) {
+  const processSelectedFiles = async (selectedFiles: File[]) => {
+    if (isUploadUnavailable || uploadInFlight.current || selectedFiles.length === 0) {
       return;
     }
 
+    if (!multiple && selectedFiles.length > 1) {
+      reportUploadError("파일은 한 개만 선택해 주세요.");
+      return;
+    }
+
+    setUploadError(null);
     if (onFilesSelected) {
       const validationError = selectedFiles.map((file) =>
         validateSelectedFile(file, {
@@ -249,26 +267,60 @@ export function FileActionCard({
         }),
       ).find(Boolean);
       if (validationError) {
-        setUploadError(validationError);
-        onUploadError?.(validationError);
+        reportUploadError(validationError);
         return;
       }
       onFilesSelected(selectedFiles);
       return;
     }
 
+    uploadInFlight.current = true;
     setUploading(true);
-    setUploadError(null);
 
     try {
-      await Promise.all(selectedFiles.map((file) => uploadFile(file)));
-    } catch (error) {
-      const message = error instanceof Error ? error.message : "업로드에 실패했습니다.";
-      setUploadError(message);
-      onUploadError?.(message);
+      const results = await Promise.allSettled(selectedFiles.map((file) => uploadFile(file)));
+      const failure = results.find((result) => result.status === "rejected");
+      if (failure) {
+        reportUploadError(failure.reason instanceof Error ? failure.reason.message : "업로드에 실패했습니다.");
+      }
     } finally {
+      uploadInFlight.current = false;
       setUploading(false);
     }
+  };
+
+  const handleUploadChange = (event: ChangeEvent<HTMLInputElement>) => {
+    const selectedFiles = Array.from(event.target.files ?? []);
+    event.target.value = "";
+    void processSelectedFiles(selectedFiles);
+  };
+
+  const handleDragEnter = (event: DragEvent<HTMLDivElement>) => {
+    if (!event.dataTransfer.types.includes("Files")) return;
+    event.preventDefault();
+    dragDepth.current += 1;
+    setIsDraggingFiles(true);
+  };
+
+  const handleDragLeave = () => {
+    dragDepth.current = Math.max(0, dragDepth.current - 1);
+    if (dragDepth.current === 0) setIsDraggingFiles(false);
+  };
+
+  const handleDragOver = (event: DragEvent<HTMLDivElement>) => {
+    if (!event.dataTransfer.types.includes("Files")) return;
+    event.preventDefault();
+    event.dataTransfer.dropEffect = canDropFiles ? "copy" : "none";
+  };
+
+  const handleDrop = (event: DragEvent<HTMLDivElement>) => {
+    const { files: droppedFiles, types } = event.dataTransfer;
+    if (!types.includes("Files") && droppedFiles.length === 0) return;
+    event.preventDefault();
+    event.stopPropagation();
+    dragDepth.current = 0;
+    setIsDraggingFiles(false);
+    if (canDropFiles) void processSelectedFiles(Array.from(droppedFiles));
   };
 
   const resolveFileName = (file: FileActionCardFile) => (typeof file === "string" ? file : file.fileName);
@@ -460,7 +512,7 @@ export function FileActionCard({
           </Box>
 
           <Button
-            disabled={uploading || uploadDisabled || attachmentsQuery.isFetching || attachmentCreateMutation.isPending}
+            disabled={isUploadUnavailable}
             onClick={openFilePicker}
             size="small"
             startIcon={uploading ? <CircularProgress color="inherit" size={14} /> : <UploadFileOutlinedIcon />}
@@ -482,11 +534,15 @@ export function FileActionCard({
         ) : null}
 
         <Box
+          onDragEnter={handleDragEnter}
+          onDragLeave={handleDragLeave}
+          onDragOver={handleDragOver}
+          onDrop={handleDrop}
           sx={{
             border: "1px dashed",
-            borderColor: "divider",
+            borderColor: isDropActive ? "primary.main" : "divider",
             borderRadius: 1.25,
-            bgcolor: "background.default",
+            bgcolor: isDropActive ? "action.hover" : "background.default",
             minHeight: 74,
             p: 1,
           }}
@@ -614,6 +670,12 @@ export function FileActionCard({
                 {description}
               </Typography>
             )}
+            {displayedFiles.length === 0 && supportsFileDrop && !uploadDisabled ? (
+              <CloudUploadOutlinedIcon
+                sx={{ alignSelf: "center", color: isDropActive ? "primary.main" : "text.secondary" }}
+                titleAccess="파일 드롭 업로드"
+              />
+            ) : null}
           </Stack>
 
           {uploadError ? (

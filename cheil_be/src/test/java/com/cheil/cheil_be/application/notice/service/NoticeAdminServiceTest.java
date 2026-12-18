@@ -6,7 +6,9 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
+import java.time.LocalDateTime;
 import java.time.ZoneOffset;
+import java.time.format.DateTimeFormatter;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -17,6 +19,7 @@ import com.cheil.cheil_be.application.common.exception.ApplicationException;
 import com.cheil.cheil_be.application.notice.port.out.NoticeRepository;
 import com.cheil.cheil_be.application.notice.port.in.NoticeAdminUseCase.NoticeListScope;
 import com.cheil.cheil_be.domain.notice.Notice;
+import com.cheil.cheil_be.domain.notice.NoticeCategory;
 
 class NoticeAdminServiceTest {
 
@@ -35,6 +38,9 @@ class NoticeAdminServiceTest {
             assertThat(notice.getExposureEndAt()).isEqualTo("2026-07-02 12:00");
         });
         assertThat(service.findAll(NoticeListScope.ADMIN)).isEmpty();
+        assertThat(service.findDashboard(NoticeCategory.SY).notices()).isEmpty();
+        assertThat(service.findDashboard(NoticeCategory.BUSINESS).notices())
+                .extracting(Notice::getType).containsExactly("BUSINESS");
 
         var later = new NoticeAdminService(repository, Clock.offset(clock, Duration.ofDays(15)));
         assertThat(later.findAll(NoticeListScope.DASHBOARD)).isEmpty();
@@ -101,16 +107,16 @@ class NoticeAdminServiceTest {
         repository.put(new Notice(true, "scheduled", "2026-06-18 12:25", "2026-06-18 12:15", "N1", false,
                 "2026-06-18 12:10", "예약 공지", null, "SY"));
 
-        var beforeStart = service.findDashboard();
+        var beforeStart = service.findDashboard(NoticeCategory.SY);
         assertThat(beforeStart.notices()).isEmpty();
         assertThat(beforeStart.refreshAfterMillis()).isEqualTo(Duration.ofMinutes(15).toMillis() + 1);
 
-        var atEnd = new NoticeAdminService(repository, Clock.offset(clock, Duration.ofMinutes(25))).findDashboard();
+        var atEnd = new NoticeAdminService(repository, Clock.offset(clock, Duration.ofMinutes(25))).findDashboard(NoticeCategory.SY);
         assertThat(atEnd.notices()).extracting(Notice::getId).containsExactly("N1");
         assertThat(atEnd.refreshAfterMillis()).isEqualTo(1L);
 
         var afterEnd = new NoticeAdminService(repository, Clock.offset(clock, Duration.ofMinutes(25).plusMillis(1)))
-                .findDashboard();
+                .findDashboard(NoticeCategory.SY);
         assertThat(afterEnd.notices()).isEmpty();
         assertThat(afterEnd.refreshAfterMillis()).isNull();
     }
@@ -226,11 +232,16 @@ class NoticeAdminServiceTest {
 
     private static final class InMemoryNoticeRepository implements NoticeRepository {
 
+        private static final DateTimeFormatter NOTICE_TIME_FORMAT = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm");
         private final Map<String, Notice> notices = new HashMap<>();
 
         @Override
-        public List<Notice> findAll() {
-            return notices.values().stream().toList();
+        public List<Notice> findActiveNoticesEndingAtOrAfter(LocalDateTime cutoff, NoticeCategory category) {
+            return notices.values().stream()
+                    .filter(Notice::isActive)
+                    .filter(notice -> category == null || NoticeCategory.fromType(notice.getType()) == category)
+                    .filter(notice -> !LocalDateTime.parse(notice.getExposureEndAt(), NOTICE_TIME_FORMAT).isBefore(cutoff))
+                    .toList();
         }
 
         @Override

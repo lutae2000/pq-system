@@ -399,33 +399,21 @@ export function HeadquartersManagementPage() {
                     <DateInput required disabled={uploadDisabled} error={invalidDateRange} helperText={invalidDateRange ? "만료일은 발급일보다 빠를 수 없습니다." : undefined} label="만료일" size="small" value={attachmentDraft.validUntil ?? ""} onChange={(value) => setAttachmentDraft((current) => ({ ...current, validUntil: value }))} />
                   </Box>
                 )}
-                <Box
-                  onDragOver={(event) => {
-                    event.preventDefault();
-                    event.dataTransfer.dropEffect = uploadDisabled ? "none" : "copy";
+                <FileActionCard
+                  title="첨부파일 *"
+                  description="선택한 파일이 없습니다."
+                  files={attachmentFileLabels}
+                  multiple={!isFinancial}
+                  uploadDisabled={uploadDisabled}
+                  uploadLabel="파일 선택"
+                  deleteDisabled={uploadDisabled}
+                  onFilesSelected={selectAttachmentFiles}
+                  onDeleteFile={(fileName) => {
+                    const index = attachmentFileLabels.indexOf(fileName);
+                    const target = attachmentFiles[index];
+                    setAttachmentFiles((current) => current.filter((file) => file !== target));
                   }}
-                  onDrop={(event) => {
-                    event.preventDefault();
-                    selectAttachmentFiles(Array.from(event.dataTransfer.files));
-                  }}
-                  sx={{ border: "1px dashed", borderColor: "divider", borderRadius: 1, p: 1 }}
-                >
-                  <FileActionCard
-                    title="첨부파일 *"
-                    description={isFinancial ? "파일 한 개를 선택하거나 여기에 놓으세요." : "여러 파일을 선택하거나 여기에 놓으세요."}
-                    files={attachmentFileLabels}
-                    multiple={!isFinancial}
-                    uploadDisabled={uploadDisabled}
-                    uploadLabel="파일 선택"
-                    deleteDisabled={uploadDisabled}
-                    onFilesSelected={selectAttachmentFiles}
-                    onDeleteFile={(fileName) => {
-                      const index = attachmentFileLabels.indexOf(fileName);
-                      const target = attachmentFiles[index];
-                      setAttachmentFiles((current) => current.filter((file) => file !== target));
-                    }}
-                  />
-                </Box>
+                />
               </Stack>
             </DialogContent>
             <DialogActions>

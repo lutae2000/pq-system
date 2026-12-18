@@ -7,6 +7,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
+import com.cheil.cheil_be.domain.notice.NoticeCategory;
 import org.junit.jupiter.api.Test;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
@@ -23,11 +24,13 @@ class NoticeEventStreamControllerTest {
                 .andExpect(request().asyncStarted())
                 .andReturn().getResponse();
 
-        streams.notifyChanged();
+        streams.notifyChanged(NoticeCategory.SY);
+        streams.notifyChanged(NoticeCategory.BUSINESS);
         streams.heartbeat();
 
         assertThat(response.getContentAsString().replace("data: \n", "data:\n")).containsSequence(
-                "event:ready\ndata:\n\n", "event:notices-changed\ndata:\n\n", ":heartbeat\n\n");
+                "event:ready\ndata:\n\n", "event:notices-changed\ndata: SY\n\n",
+                "event:notices-changed\ndata: BUSINESS\n\n", ":heartbeat\n\n");
     }
 
     @Test

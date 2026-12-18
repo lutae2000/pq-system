@@ -3,6 +3,7 @@ package com.cheil.cheil_be.application.notice.port.in;
 import java.util.List;
 
 import com.cheil.cheil_be.domain.notice.Notice;
+import com.cheil.cheil_be.domain.notice.NoticeCategory;
 import com.cheil.cheil_be.application.notice.model.NoticeDashboard;
 
 /**
@@ -14,7 +15,7 @@ public interface NoticeAdminUseCase {
 
     List<Notice> findAll(NoticeListScope scope);
 
-    NoticeDashboard findDashboard();
+    NoticeDashboard findDashboard(NoticeCategory category);
 
     Notice findById(String noticeId);
 

@@ -1,6 +1,5 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 
-import { noticeQueryKeys } from "@/modules/system/notices/application/queryKeys";
 import {
   createWorkOverlapContractEngineer,
   deleteWorkOverlapContractEngineer,
@@ -45,7 +44,6 @@ export function useWorkOverlapContractDetailMutations({
       queryKey: workOverlapContractQueryKeys.all,
       predicate: (query) => query.queryKey[1] !== "detail",
     }),
-    queryClient.invalidateQueries({ queryKey: noticeQueryKeys.dashboard() }),
     invalidateOverlapEligibility(queryClient),
   ]);
   const invalidateEngineerData = () =>

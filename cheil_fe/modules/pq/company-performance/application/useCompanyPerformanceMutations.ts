@@ -11,8 +11,7 @@ import {
 } from "@/modules/pq/company-performance/api";
 import { companyPerformanceQueryKeys } from "@/modules/pq/company-performance/application/queryKeys";
 import { COMPANY_PERFORMANCE_DETAIL_PARAM, COMPANY_PERFORMANCE_PATH } from "@/modules/pq/company-performance/navigation";
-import { createTechnologyNotice } from "@/modules/system/notices/api";
-import { noticeQueryKeys } from "@/modules/system/notices/application/queryKeys";
+import { createBusinessNotice } from "@/modules/system/notices/api";
 
 export function useInvalidateCompanyPerformanceConstructionKinds(seq: number) {
   const queryClient = useQueryClient();
@@ -79,13 +78,11 @@ export function useCompanyPerformanceMutations({
 
       if (created) {
         try {
-          await createTechnologyNotice({
+          await createBusinessNotice({
             title: "회사 실적 신규 등록",
             content: `${saved.jobName} 회사 실적이 등록되었습니다.`,
             targetPath: `${COMPANY_PERFORMANCE_PATH}?${COMPANY_PERFORMANCE_DETAIL_PARAM}=${saved.seq}`,
-            type: "CP",
           });
-          await queryClient.invalidateQueries({ queryKey: noticeQueryKeys.all });
         } catch {
           onWarning("회사 실적은 저장되었지만 알림 생성에 실패했습니다.");
         }

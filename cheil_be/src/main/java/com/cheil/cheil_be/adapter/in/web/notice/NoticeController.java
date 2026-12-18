@@ -15,11 +15,11 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
 import com.cheil.cheil_be.application.notice.port.in.NoticeAdminUseCase;
-import com.cheil.cheil_be.application.notice.port.in.BusinessNotificationUseCase;
 import com.cheil.cheil_be.application.notice.port.in.NoticeAdminUseCase.NoticeListScope;
 import com.cheil.cheil_be.common.security.MenuPermissionAction;
 import com.cheil.cheil_be.common.security.MenuPermissionGuard;
 import com.cheil.cheil_be.domain.notice.Notice;
+import com.cheil.cheil_be.domain.notice.NoticeCategory;
 
 /** 시스템 공지사항을 조회하고 관리하는 API다. */
 @RestController
@@ -31,11 +31,12 @@ public class NoticeController {
     private final MenuPermissionGuard permissions;
 
     @GetMapping
-    public ResponseEntity<List<NoticeResponse>> list(@RequestParam(defaultValue = "DASHBOARD") NoticeListScope scope) {
+    public ResponseEntity<List<NoticeResponse>> list(@RequestParam(defaultValue = "DASHBOARD") NoticeListScope scope,
+                                                     @RequestParam(required = false) NoticeCategory type) {
         if (scope == NoticeListScope.ADMIN) {
             return ResponseEntity.ok(toVisibleResponses(noticeAdminService.findAll(scope)));
         }
-        var dashboard = noticeAdminService.findDashboard();
+        var dashboard = noticeAdminService.findDashboard(type);
         var response = ResponseEntity.ok();
         if (dashboard.refreshAfterMillis() != null) {
             response.header("X-Notice-Refresh-After-Ms", dashboard.refreshAfterMillis().toString());
@@ -45,7 +46,7 @@ public class NoticeController {
 
     private List<NoticeResponse> toVisibleResponses(List<Notice> notices) {
         return notices.stream()
-                .filter(notice -> !BusinessNotificationUseCase.NOTICE_TYPE.equals(notice.getType())
+                .filter(notice -> NoticeCategory.fromType(notice.getType()) != NoticeCategory.BUSINESS
                         || permissions.hasForPath(menuPath(notice), MenuPermissionAction.READ))
                 .map(NoticeResponse::from)
                 .toList();
@@ -54,7 +55,7 @@ public class NoticeController {
     @GetMapping("/{noticeId}")
     public ResponseEntity<NoticeResponse> get(@PathVariable String noticeId) {
         Notice notice = noticeAdminService.findById(noticeId);
-        if (BusinessNotificationUseCase.NOTICE_TYPE.equals(notice.getType())) {
+        if (NoticeCategory.fromType(notice.getType()) == NoticeCategory.BUSINESS) {
             permissions.requireForPath(menuPath(notice), MenuPermissionAction.READ);
         }
         return ResponseEntity.ok(NoticeResponse.from(notice));

@@ -5,6 +5,7 @@ import com.cheil.batch.g2bbidnotice.domain.G2bBidNotice;
 import com.cheil.batch.g2bbidnotice.domain.G2bBidNoticeSpecFile;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Repository;
 
 import java.time.Instant;
@@ -31,6 +32,7 @@ import java.util.stream.IntStream;
 public class G2bBidNoticeCandidatePersistenceAdapter implements SaveG2bBidNoticeCandidatesPort {
 
     private final G2bBidNoticeCandidateMapper mapper;
+    private final ApplicationEventPublisher events;
 
     /**
      * API 응답을 동기화 테이블과 후보 테이블에 반영합니다.
@@ -68,6 +70,9 @@ public class G2bBidNoticeCandidatePersistenceAdapter implements SaveG2bBidNotice
 
         int linkedCount = mapper.linkImportedNotices();
         int changeNoticeCount = mapper.createChangeNotices();
+        if (changeNoticeCount > 0) {
+            events.publishEvent(new BusinessNoticeStreamPublisher.BusinessNoticesChanged());
+        }
         log.info(
                 "나라장터 후보 반영 완료: API 조회={}, 신규 후보={}, 기존 동기화={}, 업무공고 연계={}, 변경 알림={}",
                 fetchedNotices.size(),

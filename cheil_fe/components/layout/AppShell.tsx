@@ -97,7 +97,10 @@ export function AppShell({ children }: { children: ReactNode }) {
     (_state: "checking" | "allowed" | "blocked", nextState: "checking" | "allowed" | "blocked") => nextState,
     ROUTE_GUARD_ENABLED && !isPublicRoute ? "checking" : "allowed",
   );
-  const { notices, noticesLoaded } = useDashboardNotices(shouldLoadNotices && authState === "allowed", currentSession);
+  const { businessNotices, systemNotices, noticesLoaded } = useDashboardNotices(
+    shouldLoadNotices && authState === "allowed",
+    currentSession,
+  );
   const notificationPreferencesQuery = useQuery({
     queryKey: ["notification-preferences"],
     queryFn: getNotificationPreferences,
@@ -131,17 +134,16 @@ export function AppShell({ children }: { children: ReactNode }) {
     }
 
     const preferences = notificationPreferencesQuery.data ?? {};
-    return (notices ?? []).filter((notice) => {
+    return (businessNotices ?? []).filter((notice) => {
       if (!notice.active || !hasTargetPath(notice) || preferences[getNotificationMenuPath(notice.targetPath!.trim())] !== true) {
         return false;
       }
       const publishedAt = new Date(notice.publishAt.replace(" ", "T")).getTime();
       return !Number.isNaN(publishedAt) && publishedAt >= notificationRetentionStart;
     });
-  }, [notificationPreferencesQuery.data, notices, notificationRetentionStart, shouldLoadNotices]);
+  }, [businessNotices, notificationPreferencesQuery.data, notificationRetentionStart, shouldLoadNotices]);
 
-  const systemNotices = useMemo(() => (notices ?? []).filter((notice) => notice.active && !hasTargetPath(notice)), [notices]);
-  const notificationNotices = useMemo(() => [...businessNotifications, ...systemNotices], [businessNotifications, systemNotices]);
+  const notificationNotices = useMemo(() => [...businessNotifications, ...(systemNotices ?? [])], [businessNotifications, systemNotices]);
   const unreadNoticeIds = useMemo(
     () => notificationNotices
       .filter((notice) => !readNoticeIds.has(notice.id) && !hiddenNoticeIds.has(notice.id))
@@ -175,12 +177,12 @@ export function AppShell({ children }: { children: ReactNode }) {
     const userKey = readAuthSession()?.employeeNo ?? readAuthSession()?.userName ?? "anonymous";
     const retentionStart = Date.now() - notificationRetentionMs;
     const activeNoticeIds = new Set(
-      (notices ?? [])
+      [...(businessNotices ?? []), ...(systemNotices ?? [])]
         .filter((notice) => new Date(notice.publishAt.replace(" ", "T")).getTime() >= retentionStart)
         .map((notice) => notice.id),
     );
     const activeSystemNoticeIds = new Set(
-      (notices ?? []).filter((notice) => notice.active && !hasTargetPath(notice)).map((notice) => notice.id),
+      (systemNotices ?? []).map((notice) => notice.id),
     );
     for (const storageKey of [noticeReadKey, noticeHiddenKey]) {
       const key = `${storageKey}:${userKey}`;
@@ -192,7 +194,7 @@ export function AppShell({ children }: { children: ReactNode }) {
         window.localStorage.setItem(key, JSON.stringify([...retainedIds]));
       }
     }
-  }, [notices, noticesLoaded]);
+  }, [businessNotices, noticesLoaded, systemNotices]);
 
   useEffect(() => {
     if (!ROUTE_GUARD_ENABLED || isPublicRoute) {
@@ -223,7 +225,7 @@ export function AppShell({ children }: { children: ReactNode }) {
       return;
     }
 
-    if (systemNotices.length === 0) {
+    if (!systemNotices?.length) {
       return;
     }
 
@@ -237,7 +239,7 @@ export function AppShell({ children }: { children: ReactNode }) {
     }, 0);
 
     return () => window.clearTimeout(timer);
-  }, [authState, isPublicRoute, shouldLoadNotices, systemNotices.length]);
+  }, [authState, isPublicRoute, shouldLoadNotices, systemNotices?.length]);
 
   const handleDismissToday = () => {
     window.localStorage.setItem(noticeDismissKey, getSeoulDateKey());
@@ -330,7 +332,7 @@ export function AppShell({ children }: { children: ReactNode }) {
       ) : null}
       {shouldLoadNotices ? (
         <NoticeLayerDialog
-          notices={systemNotices}
+          notices={systemNotices ?? []}
           onClose={() => setSystemNoticeOpen(false)}
           onDismissToday={handleDismissToday}
           open={systemNoticeOpen}

@@ -3,6 +3,7 @@ package com.cheil.cheil_be.config.notice;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.after;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.timeout;
 import static org.mockito.Mockito.verify;
@@ -10,6 +11,7 @@ import static org.mockito.Mockito.when;
 
 import com.cheil.cheil_be.adapter.in.web.notice.NoticeEventStream;
 import com.cheil.cheil_be.application.notice.model.NoticeChanged;
+import com.cheil.cheil_be.domain.notice.NoticeCategory;
 import java.sql.Connection;
 import javax.sql.DataSource;
 import org.junit.jupiter.api.Test;
@@ -51,21 +53,22 @@ class NoticeStreamConfigurationTest {
                 var transaction = new TransactionTemplate(new DataSourceTransactionManager(dataSource));
 
                 transaction.executeWithoutResult(status -> {
-                    context.publishEvent(new NoticeChanged());
+                    context.publishEvent(new NoticeChanged(NoticeCategory.BUSINESS));
                     status.setRollbackOnly();
                 });
-                verify(first, after(200).never()).notifyChanged();
-                verify(second, after(200).never()).notifyChanged();
+                verify(first, after(200).never()).notifyChanged(NoticeCategory.BUSINESS);
+                verify(second, after(200).never()).notifyChanged(NoticeCategory.BUSINESS);
 
-                transaction.executeWithoutResult(status -> context.publishEvent(new NoticeChanged()));
-                verify(first, timeout(3_000)).notifyChanged();
-                verify(second, timeout(3_000)).notifyChanged();
+                transaction.executeWithoutResult(status -> context.publishEvent(new NoticeChanged(NoticeCategory.BUSINESS)));
+                verify(first, timeout(3_000)).notifyChanged(NoticeCategory.BUSINESS);
+                verify(second, timeout(3_000)).notifyChanged(NoticeCategory.BUSINESS);
+                verify(second, never()).notifyChanged(NoticeCategory.SY);
 
                 // 변경 버전은 저장됐지만 이 인스턴스가 Pub/Sub 신호를 놓친 상황이다.
-                valkey.opsForValue().increment("cheileng:system-notices:revision");
+                valkey.opsForValue().increment("cheileng:system-notices:revision:BUSINESS");
                 otherConfiguration.reconcileNoticeChanges();
                 otherConfiguration.reconcileNoticeChanges();
-                verify(second, times(2)).notifyChanged();
+                verify(second, times(2)).notifyChanged(NoticeCategory.BUSINESS);
             } finally {
                 otherInstance.destroy();
             }
@@ -79,15 +82,16 @@ class NoticeStreamConfigurationTest {
         var stream = mock(NoticeEventStream.class);
         when(valkey.opsForValue()).thenReturn(versions);
         when(versions.increment(anyString())).thenThrow(new RedisConnectionFailureException("offline")).thenReturn(1L);
-        when(versions.get(anyString())).thenReturn("1");
+        when(versions.get("cheileng:system-notices:revision:BUSINESS")).thenReturn("1");
         var configuration = new NoticeStreamConfiguration(valkey, stream);
 
-        configuration.afterNoticeChange(new NoticeChanged());
-        verify(stream).notifyChanged();
+        configuration.afterNoticeChange(new NoticeChanged(NoticeCategory.BUSINESS));
+        verify(stream).notifyChanged(NoticeCategory.BUSINESS);
 
         configuration.reconcileNoticeChanges();
         configuration.reconcileNoticeChanges();
-        verify(valkey).convertAndSend("cheileng:system-notices:changed", "1");
+        verify(valkey).convertAndSend("cheileng:system-notices:changed", "BUSINESS");
+        verify(stream, never()).notifyChanged(NoticeCategory.SY);
         verify(versions, times(2)).increment(anyString());
     }
 }

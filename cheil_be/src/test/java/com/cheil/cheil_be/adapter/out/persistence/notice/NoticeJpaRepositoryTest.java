@@ -8,6 +8,8 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import java.time.Clock;
+import java.time.LocalDateTime;
+import java.time.ZoneId;
 import java.util.List;
 import java.util.Optional;
 
@@ -30,6 +32,7 @@ import com.cheil.cheil_be.application.workoverlap.contract.model.WorkOverlapCont
 import com.cheil.cheil_be.application.workoverlap.contract.port.out.WorkOverlapContractEngineerRepository;
 import com.cheil.cheil_be.application.workoverlap.contract.port.out.WorkOverlapContractRepository;
 import com.cheil.cheil_be.domain.notice.Notice;
+import com.cheil.cheil_be.domain.notice.NoticeCategory;
 
 @ExtendWith(MockitoExtension.class)
 class NoticeJpaRepositoryTest {
@@ -41,19 +44,20 @@ class NoticeJpaRepositoryTest {
     private ApplicationEventPublisher events;
 
     @Test
-    void findAllLoadsNoticesFromDatabase() {
+    void loadsActiveNoticesWithAnInclusiveEndDateCutoff() {
+        var cutoff = LocalDateTime.of(2026, 6, 30, 18, 0);
         NoticeEntity entity = NoticeEntity.from(
                 new Notice(true, "content", "2026-06-30 18:00", "2026-06-30 09:00", "N002", true, "2026-06-30 09:00", "title", null, "system")
         );
-        when(jpaNoticeRepository.findAll()).thenReturn(List.of(entity));
+        when(jpaNoticeRepository.findDashboardNotices(cutoff, true)).thenReturn(List.of(entity));
 
         NoticeJpaRepository repository = new NoticeJpaRepository(jpaNoticeRepository, events);
 
-        List<Notice> result = repository.findAll();
+        List<Notice> result = repository.findActiveNoticesEndingAtOrAfter(cutoff, NoticeCategory.SY);
 
         assertThat(result).hasSize(1);
         assertThat(result.get(0).getId()).isEqualTo("N002");
-        verify(jpaNoticeRepository).findAll();
+        verify(jpaNoticeRepository).findDashboardNotices(cutoff, true);
     }
 
     @Test
@@ -68,7 +72,22 @@ class NoticeJpaRepositoryTest {
         repository.save(notice);
         repository.deleteById("N002");
 
-        verify(events, times(2)).publishEvent(new NoticeChanged());
+        verify(events, times(2)).publishEvent(new NoticeChanged(NoticeCategory.SY));
+    }
+
+    @Test
+    void changingCategoriesRefreshesTheOldAndNewLists() {
+        var system = new Notice(true, "content", "2026-06-30 18:00", "2026-06-30 09:00", "N002", true,
+                "2026-06-30 09:00", "title", null, "SY");
+        var business = new Notice(true, "content", "2026-06-30 18:00", "2026-06-30 09:00", "N002", false,
+                "2026-06-30 09:00", "title", "/pq/company-performance", "BUSINESS");
+        when(jpaNoticeRepository.findById("N002")).thenReturn(Optional.of(NoticeEntity.from(system)));
+        when(jpaNoticeRepository.save(any(NoticeEntity.class))).thenAnswer(invocation -> invocation.getArgument(0));
+
+        new NoticeJpaRepository(jpaNoticeRepository, events).save(business);
+
+        verify(events).publishEvent(new NoticeChanged(NoticeCategory.SY));
+        verify(events).publishEvent(new NoticeChanged(NoticeCategory.BUSINESS));
     }
 
     @Test
@@ -100,6 +119,10 @@ class NoticeJpaRepositoryTest {
                         .getResultList()).containsExactly("/work-overlap/contracts?contractNo=C0000002");
                 assertThat(session.createNativeQuery("SELECT char_length(content) FROM system_notices WHERE title = '계약 수정'", Integer.class)
                         .getSingleResult()).isEqualTo(255);
+                var cutoff = LocalDateTime.now(ZoneId.of("Asia/Seoul"));
+                assertThat(repository.findActiveNoticesEndingAtOrAfter(cutoff, NoticeCategory.BUSINESS))
+                        .extracting(Notice::getTargetPath).containsExactly("/work-overlap/contracts?contractNo=C0000002");
+                assertThat(repository.findActiveNoticesEndingAtOrAfter(cutoff, NoticeCategory.SY)).isEmpty();
             } finally {
                 transaction.rollback();
             }

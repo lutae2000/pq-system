@@ -29,7 +29,7 @@ export function useNoticeMutations({ canCreate, canDelete, canUpdate, onDeleted,
       return { created: !existing, saved };
     },
     onSuccess: async ({ created, saved }) => {
-      await queryClient.invalidateQueries({ queryKey: noticeQueryKeys.all });
+      await queryClient.invalidateQueries({ queryKey: noticeQueryKeys.list() });
       onSaved(saved, created);
     },
     onError: (error) => onError(error, "공지사항 저장에 실패했습니다."),
@@ -41,7 +41,7 @@ export function useNoticeMutations({ canCreate, canDelete, canUpdate, onDeleted,
       return deleteNotice(id);
     },
     onSuccess: async (_, id) => {
-      await queryClient.invalidateQueries({ queryKey: noticeQueryKeys.all });
+      await queryClient.invalidateQueries({ queryKey: noticeQueryKeys.list() });
       onDeleted(id);
     },
     onError: (error) => onError(error, "공지사항 삭제에 실패했습니다."),

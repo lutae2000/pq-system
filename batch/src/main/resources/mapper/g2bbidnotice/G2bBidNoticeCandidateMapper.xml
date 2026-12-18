@@ -154,7 +154,7 @@
             CURRENT_TIMESTAMP,
             FALSE,
             TRUE,
-            'BC',
+            'BUSINESS',
             CURRENT_TIMESTAMP,
             'g2b-bid-notice-batch',
             CURRENT_TIMESTAMP,

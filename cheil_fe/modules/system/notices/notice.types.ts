@@ -1,5 +1,7 @@
+export type NoticeCategory = "SY" | "BUSINESS";
+
 export type NoticeRecord = {
-  type: "system" | "bid_notice_changed" | string;
+  type: string;
   active: boolean;
   content: string;
   exposureEndAt: string;

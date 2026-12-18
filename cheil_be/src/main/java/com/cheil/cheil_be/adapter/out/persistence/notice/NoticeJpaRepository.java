@@ -1,5 +1,6 @@
 package com.cheil.cheil_be.adapter.out.persistence.notice;
 
+import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Optional;
 
@@ -12,6 +13,7 @@ import org.springframework.transaction.annotation.Transactional;
 import com.cheil.cheil_be.application.notice.model.NoticeChanged;
 import com.cheil.cheil_be.application.notice.port.out.NoticeRepository;
 import com.cheil.cheil_be.domain.notice.Notice;
+import com.cheil.cheil_be.domain.notice.NoticeCategory;
 
 @Repository
 @RequiredArgsConstructor
@@ -21,8 +23,11 @@ public class NoticeJpaRepository implements NoticeRepository {
     private final ApplicationEventPublisher events;
 
     @Override
-    public List<Notice> findAll() {
-        return jpaNoticeRepository.findAll().stream()
+    public List<Notice> findActiveNoticesEndingAtOrAfter(LocalDateTime cutoff, NoticeCategory category) {
+        var rows = category == null
+                ? jpaNoticeRepository.findByActiveTrueAndExposureEndAtGreaterThanEqual(cutoff)
+                : jpaNoticeRepository.findDashboardNotices(cutoff, category == NoticeCategory.SY);
+        return rows.stream()
                 .map(NoticeEntity::toDomain)
                 .toList();
     }
@@ -51,13 +56,18 @@ public class NoticeJpaRepository implements NoticeRepository {
             key = "T(com.cheil.cheil_be.common.cache.CacheKeys).systemNotices()"
     )
     public Notice save(Notice notice) {
-        Notice saved = jpaNoticeRepository.findById(notice.getId())
-                .map(existing -> {
-                    existing.updateFrom(notice);
-                    return jpaNoticeRepository.save(existing).toDomain();
-                })
-                .orElseGet(() -> jpaNoticeRepository.save(NoticeEntity.from(notice)).toDomain());
-        events.publishEvent(new NoticeChanged());
+        var existing = jpaNoticeRepository.findById(notice.getId());
+        var oldCategory = existing.map(row -> NoticeCategory.fromType(row.getType())).orElse(null);
+        var entity = existing.map(row -> {
+            row.updateFrom(notice);
+            return row;
+        }).orElseGet(() -> NoticeEntity.from(notice));
+        Notice saved = jpaNoticeRepository.save(entity).toDomain();
+        var category = NoticeCategory.fromType(saved.getType());
+        events.publishEvent(new NoticeChanged(category));
+        if (oldCategory != null && oldCategory != category) {
+            events.publishEvent(new NoticeChanged(oldCategory));
+        }
         return saved;
     }
 
@@ -68,7 +78,9 @@ public class NoticeJpaRepository implements NoticeRepository {
             key = "T(com.cheil.cheil_be.common.cache.CacheKeys).systemNotices()"
     )
     public void deleteById(String noticeId) {
-        jpaNoticeRepository.deleteById(noticeId);
-        events.publishEvent(new NoticeChanged());
+        jpaNoticeRepository.findById(noticeId).ifPresent(entity -> {
+            jpaNoticeRepository.delete(entity);
+            events.publishEvent(new NoticeChanged(NoticeCategory.fromType(entity.getType())));
+        });
     }
 }

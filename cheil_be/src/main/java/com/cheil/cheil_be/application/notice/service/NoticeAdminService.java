@@ -23,6 +23,7 @@ import com.cheil.cheil_be.application.notice.port.out.NoticeRepository;
 import com.cheil.cheil_be.application.notice.port.in.NoticeAdminUseCase;
 import com.cheil.cheil_be.common.text.StringValues;
 import com.cheil.cheil_be.domain.notice.Notice;
+import com.cheil.cheil_be.domain.notice.NoticeCategory;
 
 @Service
 @RequiredArgsConstructor
@@ -41,14 +42,14 @@ public class NoticeAdminService implements NoticeAdminUseCase {
     public List<Notice> findAll(NoticeListScope scope) {
         return scope == NoticeListScope.ADMIN
                 ? sortedNotices(noticeRepository.findSystemNotices())
-                : findDashboard().notices();
+                : findDashboard(null).notices();
     }
 
     @Override
     @Transactional(readOnly = true)
-    public NoticeDashboard findDashboard() {
-        var notices = sortedNotices();
+    public NoticeDashboard findDashboard(NoticeCategory category) {
         LocalDateTime now = LocalDateTime.ofInstant(clock.instant(), SEOUL_ZONE);
+        var notices = sortedNotices(noticeRepository.findActiveNoticesEndingAtOrAfter(now, category));
         List<Notice> visible = new ArrayList<>();
         LocalDateTime nextChange = null;
         for (Notice notice : notices) {
@@ -65,10 +66,6 @@ public class NoticeAdminService implements NoticeAdminUseCase {
         // 종료 시각까지 노출하므로 경계가 지난 뒤에 다시 조회한다.
         Long refreshAfter = nextChange == null ? null : Duration.between(now, nextChange).toMillis() + 1;
         return new NoticeDashboard(List.copyOf(visible), refreshAfter);
-    }
-
-    private List<Notice> sortedNotices() {
-        return sortedNotices(noticeRepository.findAll());
     }
 
     private List<Notice> sortedNotices(List<Notice> notices) {
@@ -138,7 +135,8 @@ public class NoticeAdminService implements NoticeAdminUseCase {
         normalized.setPublishAt(normalizeDateTime(request.getPublishAt(), fallback == null ? null : fallback.getPublishAt(), "publishAt"));
         normalized.setTitle(InputValues.requiredText(request.getTitle(), "title"));
         normalized.setTargetPath(StringValues.normalize(request.getTargetPath()));
-        normalized.setType(StringValues.optional(request.getType(), fallback == null ? "system" : fallback.getType()));
+        String type = StringValues.optional(request.getType(), fallback == null ? null : fallback.getType());
+        normalized.setType(NoticeCategory.fromType(type).name());
         InputValues.validateMaxLength(normalized.getId(), NOTICE_ID_MAX_LENGTH, "id");
         InputValues.validateMaxLength(normalized.getTitle(), NOTICE_TITLE_MAX_LENGTH, "title");
         InputValues.validateMaxLength(normalized.getTargetPath(), NOTICE_TARGET_PATH_MAX_LENGTH, "targetPath");

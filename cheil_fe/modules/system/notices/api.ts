@@ -2,7 +2,7 @@ import { apiClient } from "@/lib/http/apiClient";
 import { apiRequest } from "@/lib/http/apiRequest";
 import { localDateTimeText } from "@/modules/common/formatters";
 
-import type { NoticeRecord } from "./notice.types";
+import type { NoticeCategory, NoticeRecord } from "./notice.types";
 
 export type NotificationPreferenceOption = {
   notificationCode: string;
@@ -24,7 +24,7 @@ export async function saveNotificationPreference(menuPath: string, receiveYn: bo
   await apiRequest(apiClient.put("/system/notification-preferences", { menuPath, receiveYn }), "알림 설정을 저장하지 못했습니다.");
 }
 
-export async function createTechnologyNotice(params: { title: string; content: string; targetPath: string; type: string }): Promise<NoticeRecord> {
+export async function createBusinessNotice(params: { title: string; content: string; targetPath: string }): Promise<NoticeRecord> {
   const now = new Date();
   const end = new Date(now);
   end.setFullYear(end.getFullYear() + 1);
@@ -38,7 +38,7 @@ export async function createTechnologyNotice(params: { title: string; content: s
     publishAt: localDateTimeText(now),
     targetPath: params.targetPath,
     title: params.title,
-    type: params.type,
+    type: "BUSINESS",
   });
 }
 
@@ -47,14 +47,20 @@ export async function listNoticesAdmin(): Promise<NoticeRecord[]> {
   return apiRequest(apiClient.get("/system/notices?scope=ADMIN"), "공지사항 목록을 불러오지 못했습니다.");
 }
 
-export async function listNoticesDashboard(signal: AbortSignal) {
-  const response = apiClient.get<NoticeRecord[]>("/system/notices?scope=DASHBOARD", { signal });
+export async function listNoticesDashboard(type: NoticeCategory, signal: AbortSignal) {
+  const response = apiClient.get<NoticeRecord[]>("/system/notices", { params: { scope: "DASHBOARD", type }, signal });
   return apiRequest(response.then(({ data, headers }) => ({
-    data: { notices: data, refreshAfterMillis: Number(headers["x-notice-refresh-after-ms"] ?? 0) },
+    data: {
+      notices: data.filter((notice) => {
+        const code = notice.type?.trim().toUpperCase();
+        return (!code || code === "SY" || code === "SYSTEM" ? "SY" : "BUSINESS") === type;
+      }),
+      refreshAfterMillis: Number(headers["x-notice-refresh-after-ms"] ?? 0),
+    },
   })), "공지사항 목록을 불러오지 못했습니다.");
 }
 
-export async function readNoticeEvents(signal: AbortSignal, onActivity: () => void, onChange: () => void) {
+export async function readNoticeEvents(signal: AbortSignal, onActivity: () => void, onChange: (type?: NoticeCategory) => void) {
   const response = await apiClient.get<ReadableStream<Uint8Array>>("/system/notices/events", {
     adapter: "fetch",
     headers: { Accept: "text/event-stream" },
@@ -78,7 +84,14 @@ export async function readNoticeEvents(signal: AbortSignal, onActivity: () => vo
       // 한 이벤트가 여러 네트워크 청크로 나뉠 수 있어 미완성 이벤트는 남겨 둔다.
       const frames = (pending + decoder.decode(value, { stream: true })).split(/\r?\n\r?\n/);
       pending = frames.pop() ?? "";
-      if (frames.some((frame) => /^event: ?(?:ready|notices-changed)\r?$/m.test(frame))) onChange();
+      for (const frame of frames) {
+        if (/^event: ?ready\r?$/m.test(frame)) {
+          onChange();
+        } else if (/^event: ?notices-changed\r?$/m.test(frame)) {
+          const type = /^data: ?(SY|BUSINESS)\r?$/m.exec(frame)?.[1];
+          onChange(type === "SY" || type === "BUSINESS" ? type : undefined);
+        }
+      }
     }
   } finally {
     reader.releaseLock();
