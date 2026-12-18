@@ -1,6 +1,7 @@
 "use client";
 
 import DeleteOutlineOutlinedIcon from "@mui/icons-material/DeleteOutlineOutlined";
+import OpenInNewOutlinedIcon from "@mui/icons-material/OpenInNewOutlined";
 import { Alert, Box, Button, Card, CardContent, Stack, Typography } from "@mui/material";
 import type { GridPaginationModel, GridRowSelectionModel } from "@mui/x-data-grid";
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -408,6 +409,16 @@ export function G2bBidNoticeCandidatePage() {
                     ))}
                   </Box>
                   <Button
+                    component="a"
+                    href="https://www.g2b.go.kr/"
+                    rel="noreferrer"
+                    startIcon={<OpenInNewOutlinedIcon />}
+                    target="_blank"
+                    variant="outlined"
+                  >
+                    나라장터 바로가기
+                  </Button>
+                  <Button
                     disabled={!canRead || syncMutation.isPending}
                     onClick={() => syncMutation.mutate()}
                     variant="outlined"
@@ -425,6 +436,15 @@ export function G2bBidNoticeCandidatePage() {
                   </Button>
                 </Box>
               </Box>
+              <Alert severity="info" sx={{ mb: 1.5 }}>
+                <Typography variant="body2">
+                  방위사업청, 한국전력공사, 한국수자원공사 등 자체 입찰시스템을 통해 나라장터에 연계하여 운영하는 기관의 경우
+                  &quot;나라장터 용역 Open API&quot;에서 제공하지 않고 있습니다
+                </Typography>
+                <Typography variant="body2" sx={{ mt: 0.5 }}>
+                  입찰공고번호가 <strong>R</strong>로 시작하지 않거나 목록에서 찾을 수 없는 공고는 나라장터에서 직접 확인해 주세요
+                </Typography>
+              </Alert>
               <G2bBidNoticeCandidateGrid
                 loading={candidatesQuery.isLoading || candidatesQuery.isFetching}
                 onPaginationModelChange={(model) => setPaginationModel(model)}
