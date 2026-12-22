@@ -79,7 +79,6 @@ export function NoticeLayerDialog({
           </Box>
           <Box sx={{ minWidth: 0 }}>
             <Typography noWrap sx={{ fontWeight: 800, lineHeight: 1.2 }} variant="h6">{title}</Typography>
-            <Typography sx={{ color: "rgba(255,255,255,0.75)", fontSize: 12 }}>서비스 운영과 관련된 주요 안내를 확인하세요.</Typography>
           </Box>
           {visibleNotices.length > 0 ? <Chip label={`${visibleNotices.length}건`} size="small" sx={{ bgcolor: "rgba(255,255,255,0.17)", color: "inherit", fontWeight: 700 }} /> : null}
         </Box>

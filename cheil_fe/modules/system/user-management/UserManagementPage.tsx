@@ -745,7 +745,7 @@ export function UserManagementPage() {
                         <Typography sx={{ fontWeight: 700, mb: 1 }} variant="subtitle1">
                           보안
                         </Typography>
-                        <Box sx={{ display: "grid", gridTemplateColumns: { xs: "1fr", sm: "repeat(2, minmax(0, 1fr))" }, gap: 1.5 }}>
+                        <Box sx={{ display: "grid", alignItems: "start", gridTemplateColumns: { xs: "1fr", sm: "repeat(2, minmax(0, 1fr))" }, gap: 1.5 }}>
                           <TextField
                             fullWidth
                             label="비밀번호"
