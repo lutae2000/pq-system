@@ -70,8 +70,6 @@ export function NewTechnologyDevelopmentManagementPage() {
   const [technologyType, setTechnologyType] = useState("");
   const [previousHasDesignGroup, setPreviousHasDesignGroup] = useState(hasDesignGroup);
   const [workCategory, setWorkCategory] = useState(hasDesignGroup ? "설계" : "");
-  const [useYn, setUseYn] = useState(true);
-  const [validOnly, setValidOnly] = useState("");
   const [targetField, setTargetField] = useState("");
   const [applicationDateFrom, setApplicationDateFrom] = useState("");
   const [applicationDateTo, setApplicationDateTo] = useState("");
@@ -104,10 +102,8 @@ export function NewTechnologyDevelopmentManagementPage() {
       targetField,
       technologyType,
       workCategory,
-      useYn,
-      validOnly: validOnly === "Y" ? true : validOnly === "N" ? false : null,
     }),
-    [applicationDateFrom, applicationDateTo, appliedKeyword, page, pageSize, scoreReferenceDate, targetField, technologyType, useYn, validOnly, workCategory],
+    [applicationDateFrom, applicationDateTo, appliedKeyword, page, pageSize, scoreReferenceDate, targetField, technologyType, workCategory],
   );
 
   const selectedDevelopmentId = draft.id;
@@ -241,8 +237,6 @@ export function NewTechnologyDevelopmentManagementPage() {
       appliedKeyword === "" &&
       technologyType === "" &&
       workCategory === "" &&
-      useYn &&
-      validOnly === "" &&
       targetField === "" &&
       applicationDateFrom === "" &&
       applicationDateTo === "" &&
@@ -253,8 +247,6 @@ export function NewTechnologyDevelopmentManagementPage() {
     setAppliedKeyword("");
     setTechnologyType("");
     setWorkCategory("");
-    setUseYn(true);
-    setValidOnly("");
     setTargetField("");
     setApplicationDateFrom("");
     setApplicationDateTo("");
@@ -327,14 +319,6 @@ export function NewTechnologyDevelopmentManagementPage() {
         <TextField label="업무 구분" onChange={(event) => setWorkCategory(event.target.value)} select size="small" sx={standardFieldSx} value={workCategory}>
           <MenuItem value="">전체</MenuItem>
           {WORK_CATEGORIES.map((category) => <MenuItem key={category} value={category}>{category}</MenuItem>)}
-        </TextField>
-        <TextField label="사용여부" onChange={(event) => setUseYn(event.target.value === "Y")} select size="small" sx={standardFieldSx} value={useYn ? "Y" : "N"}>
-          <MenuItem value="Y">사용</MenuItem>
-          <MenuItem value="N">미사용</MenuItem>
-        </TextField>
-        <TextField label="유효 여부" onChange={(event) => setValidOnly(event.target.value)} select size="small" sx={standardFieldSx} value={validOnly}>
-          <MenuItem value="">전체</MenuItem>
-          <MenuItem value="Y">유효</MenuItem>
         </TextField>
         <DateInput fullWidth={false}
           label="공고일"

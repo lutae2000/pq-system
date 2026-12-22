@@ -65,10 +65,12 @@ public class NewTechnologyDevelopmentRepositoryAdapter implements NewTechnologyD
 
         where.append("AND use_yn = :useYn\n");
         params.put("useYn", search.useYn() == null || search.useYn());
-        if (Boolean.TRUE.equals(search.validOnly()) && text(search.scoreReferenceDate())) {
+        if (Boolean.TRUE.equals(search.validOnly())) {
             where.append("AND valid_until >= :validUntilDate\n");
-            params.put("validUntilDate", search.scoreReferenceDate());
+        } else {
+            where.append("AND (NULLIF(BTRIM(valid_until), '') IS NULL OR valid_until >= :validUntilDate)\n");
         }
+        params.put("validUntilDate", search.scoreReferenceDate());
 
         Map<String, Object> listParams = new LinkedHashMap<>(params);
         listParams.put("limit", pageable.getPageSize());

@@ -1,6 +1,8 @@
 "use client";
 
+import { AutoCompleteField } from "@/components/common/AutoCompleteField";
 import { DateInput } from "@/components/common/DateTimeInput";
+import { todayLocalDate } from "@/modules/common/formatters";
 import AddOutlinedIcon from "@mui/icons-material/AddOutlined";
 import KeyboardDoubleArrowLeftOutlinedIcon from "@mui/icons-material/KeyboardDoubleArrowLeftOutlined";
 import KeyboardDoubleArrowRightOutlinedIcon from "@mui/icons-material/KeyboardDoubleArrowRightOutlined";
@@ -134,8 +136,6 @@ export function NewTechnologyUsageManagementPage() {
   const tabQueryEnabled = useTabQueryEnabled(canRead);
   const [keyword, setKeyword] = useState("");
   const [appliedKeyword, setAppliedKeyword] = useState("");
-  const [designationNo, setDesignationNo] = useState("");
-  const [appliedDesignationNo, setAppliedDesignationNo] = useState("");
   const [client, setClient] = useState("");
   const [appliedClient, setAppliedClient] = useState("");
   const [previousHasDesignGroup, setPreviousHasDesignGroup] = useState(hasDesignGroup);
@@ -143,6 +143,8 @@ export function NewTechnologyUsageManagementPage() {
   const [appliedWorkCategory, setAppliedWorkCategory] = useState("");
   const [technologyType, setTechnologyType] = useState("");
   const [appliedTechnologyType, setAppliedTechnologyType] = useState("");
+  const [referenceNoticeDate, setReferenceNoticeDate] = useState(() => todayLocalDate());
+  const [appliedReferenceNoticeDate, setAppliedReferenceNoticeDate] = useState(referenceNoticeDate);
   const [detailsVisible, setDetailsVisible] = useState(true);
   const [page, setPage] = useState(0);
   const [pageSize, setPageSize] = useState(100);
@@ -163,8 +165,8 @@ export function NewTechnologyUsageManagementPage() {
   const { showSnackbar } = useAppSnackbar();
 
   const searchParams = useMemo<NewTechnologyUsageSearchParams>(
-    () => ({ client: appliedClient, designationNo: appliedDesignationNo, keyword: appliedKeyword, noticeDateFrom: "", noticeDateTo: "", page, size: pageSize, workCategory: appliedWorkCategory, technologyType: appliedTechnologyType }),
-    [appliedClient, appliedDesignationNo, appliedKeyword, appliedTechnologyType, appliedWorkCategory, page, pageSize],
+    () => ({ client: appliedClient, keyword: appliedKeyword, noticeDateFrom: "", noticeDateTo: "", referenceNoticeDate: appliedReferenceNoticeDate, page, size: pageSize, workCategory: appliedWorkCategory, technologyType: appliedTechnologyType }),
+    [appliedClient, appliedKeyword, appliedReferenceNoticeDate, appliedTechnologyType, appliedWorkCategory, page, pageSize],
   );
 
   const selectedUsageId = draft.id;
@@ -173,8 +175,6 @@ export function NewTechnologyUsageManagementPage() {
   const pageData = usagesQuery.data ?? emptyPage(page, pageSize);
   const selectedRecord = detailQuery.data ?? draft;
   const paginationModel = useMemo(() => ({ page, pageSize }), [page, pageSize]);
-  const currentPageScoreTotal = pageData.content.reduce((sum, row) => sum + Number(calculateEvaluationScore(row.workCategory, row.score, row.weight) ?? 0), 0);
-  const currentPageAmountTotal = pageData.content.reduce((sum, row) => sum + Number(row.amountThousand ?? 0), 0);
   const fileOwnerId = selectedUsageId > 0 ? selectedUsageId : "";
 
   const { deleteMutation, saveMutation } = useNewTechnologyUsageMutations({
@@ -208,7 +208,7 @@ export function NewTechnologyUsageManagementPage() {
       { field: "usageExpirationDate", headerName: "사용 만료일", width: 120, align: "center", headerAlign: "center", valueGetter: (_value, row) => formatCompactDate(row.usageExpirationDate) },
       { field: "usageCount", headerName: "건수", type: "number", width: 80, align: "right", headerAlign: "center", valueFormatter: (value) =>
         value == null ? "-" : Number(value).toLocaleString("ko-KR", { maximumFractionDigits: 1 }) },
-      { field: "amountThousand", headerName: "금액", width: 120, align: "right", headerAlign: "center", valueFormatter: (value) => formatInteger(value as number | null) },
+      { field: "amountThousand", headerName: "금액(천원)", width: 120, align: "right", headerAlign: "center", valueFormatter: (value) => formatInteger(value as number | null) },
       { field: "score", headerName: "기준점수", width: 90, align: "right", headerAlign: "center", valueFormatter: (value) => formatNumber(value as number | null, 2) },
       { field: "weight", headerName: "가중치", width: 95, align: "right", headerAlign: "center", valueFormatter: (value) => formatNumber(value as number | null, 2) },
       {
@@ -240,22 +240,21 @@ export function NewTechnologyUsageManagementPage() {
 
   const handleSearch = (nextKeyword: string) => {
     const normalizedKeyword = nextKeyword.trim();
-    const normalizedDesignationNo = designationNo.trim();
     const normalizedClient = client.trim();
     const shouldRefetch =
       page === 0 &&
       appliedKeyword === normalizedKeyword &&
-      appliedDesignationNo === normalizedDesignationNo &&
       appliedClient === normalizedClient &&
       appliedWorkCategory === workCategory &&
-      appliedTechnologyType === technologyType;
+      appliedTechnologyType === technologyType &&
+      appliedReferenceNoticeDate === referenceNoticeDate;
 
     setPage(0);
     setAppliedKeyword(normalizedKeyword);
-    setAppliedDesignationNo(normalizedDesignationNo);
     setAppliedClient(normalizedClient);
     setAppliedWorkCategory(workCategory);
     setAppliedTechnologyType(technologyType);
+    setAppliedReferenceNoticeDate(referenceNoticeDate);
 
     if (shouldRefetch) {
       void usagesQuery.refetch();
@@ -263,29 +262,30 @@ export function NewTechnologyUsageManagementPage() {
   };
 
   const handleReset = () => {
+    const nextReferenceNoticeDate = todayLocalDate();
     const shouldRefetch =
       keyword === "" &&
       appliedKeyword === "" &&
-      designationNo === "" &&
-      appliedDesignationNo === "" &&
       client === "" &&
       appliedClient === "" &&
       workCategory === "" &&
       appliedWorkCategory === "" &&
       technologyType === "" &&
       appliedTechnologyType === "" &&
+      referenceNoticeDate === nextReferenceNoticeDate &&
+      appliedReferenceNoticeDate === nextReferenceNoticeDate &&
       page === 0;
 
     setKeyword("");
     setAppliedKeyword("");
-    setDesignationNo("");
-    setAppliedDesignationNo("");
     setClient("");
     setAppliedClient("");
     setWorkCategory("");
     setAppliedWorkCategory("");
     setTechnologyType("");
     setAppliedTechnologyType("");
+    setReferenceNoticeDate(nextReferenceNoticeDate);
+    setAppliedReferenceNoticeDate(nextReferenceNoticeDate);
     setPage(0);
 
     if (shouldRefetch) {
@@ -355,28 +355,43 @@ export function NewTechnologyUsageManagementPage() {
         onSearch={handleSearch}
         searchDisabled={!canRead}
       >
-        <TextField label="지정번호" onChange={(event) => setDesignationNo(event.target.value)} size="small" sx={standardFieldSx} value={designationNo} />
         <TextField label="발주처" onChange={(event) => setClient(event.target.value)} size="small" sx={standardFieldSx} value={client} />
-        <TextField label="업무 구분" onChange={(event) => setWorkCategory(event.target.value)} select size="small" sx={standardFieldSx} value={workCategory}>
-          <MenuItem value="">전체</MenuItem>
-          {WORK_CATEGORIES.map((category) => <MenuItem key={category} value={category}>{category}</MenuItem>)}
-        </TextField>
-        <TextField label="구분" onChange={(event) => setTechnologyType(event.target.value)} select size="small" sx={standardFieldSx} value={technologyType}>
-          <MenuItem value="">전체</MenuItem>
-          {TECHNOLOGY_TYPES.map((type) => <MenuItem key={type} value={type}>{type}</MenuItem>)}
-        </TextField>
+        <AutoCompleteField
+          includeAll
+          items={WORK_CATEGORIES}
+          label="업무 구분"
+          mapOption={(option) => ({ label: option, value: option })}
+          mode="autocomplete"
+          onChange={setWorkCategory}
+          size="small"
+          sx={{ ...standardFieldSx, width: 132, maxWidth: "100%" }}
+          value={workCategory}
+        />
+        <AutoCompleteField
+          includeAll
+          items={TECHNOLOGY_TYPES}
+          label="구분"
+          mapOption={(option) => ({ label: option, value: option })}
+          mode="autocomplete"
+          onChange={setTechnologyType}
+          size="small"
+          sx={{ ...standardFieldSx, width: 132, maxWidth: "100%" }}
+          value={technologyType}
+        />
+        <DateInput
+          fullWidth={false}
+          label="공고일"
+          onChange={(value) => setReferenceNoticeDate(formatCompactDate(value))}
+          size="small"
+          sx={standardFieldSx}
+          value={referenceNoticeDate}
+        />
       </SearchPanel>
 
       {!canRead ? (
         <Alert severity="warning">신인도 사용실적 조회 권한이 없습니다.</Alert>
       ) : (
         <Stack spacing={2}>
-          <Box sx={{ display: "grid", gap: 1.5, gridTemplateColumns: { xs: "1fr", md: "repeat(3, minmax(0, 1fr))" } }}>
-            <SummaryBox label="전체 건수" value={`${pageData.totalElements.toLocaleString("ko-KR")}건`} />
-            <SummaryBox label="현재 페이지 금액" value={`${formatInteger(currentPageAmountTotal)}천원`} />
-            <SummaryBox label="현재 페이지 평가점수" value={formatNumber(currentPageScoreTotal, 2)} />
-          </Box>
-
           <Box
             sx={{
               alignItems: "stretch",
@@ -452,7 +467,7 @@ export function NewTechnologyUsageManagementPage() {
                     error={invalidUsageCount}
                     helperText={invalidUsageCount ? "소수점 한 자리까지 입력 가능합니다." : undefined}
                   />
-                  <TextField label="금액" onChange={(event) => updateNumberDraft("amountThousand", event.target.value)} size="small" sx={standardFieldSx} type="number" value={numberValue(draft.amountThousand)} />
+                  <TextField label="금액(천원)" onChange={(event) => updateNumberDraft("amountThousand", event.target.value)} size="small" sx={standardFieldSx} type="number" value={numberValue(draft.amountThousand)} />
                   <TextField label="기준점수" onChange={(event) => updateNumberDraft("score", event.target.value)} size="small" sx={standardFieldSx} type="number" value={numberValue(draft.score)} />
                   <TextField label="가중치" onChange={(event) => updateNumberDraft("weight", event.target.value)} size="small" sx={standardFieldSx} type="number" value={numberValue(draft.weight)} />
                   <TextField
@@ -508,19 +523,6 @@ export function NewTechnologyUsageManagementPage() {
         open={Boolean(deleteTarget)}
         targetLabel={deleteTarget?.title}
       />
-    </Box>
-  );
-}
-
-function SummaryBox({ label, value }: { label: string; value: string }) {
-  return (
-    <Box sx={{ bgcolor: "background.paper", border: "1px solid", borderColor: "divider", borderRadius: 1, px: 2, py: 1.25 }}>
-      <Typography color="text.secondary" variant="body2">
-        {label}
-      </Typography>
-      <Typography sx={{ fontWeight: 800, mt: 0.25 }} variant="h6">
-        {value}
-      </Typography>
     </Box>
   );
 }

@@ -65,6 +65,8 @@ public class NewTechnologyUsageRepositoryAdapter implements NewTechnologyUsageRe
       where.append("AND notice_date <= :noticeDateTo\n");
       params.put("noticeDateTo", search.noticeDateTo());
     }
+    where.append("AND (usage_expiration_date IS NULL OR usage_expiration_date >= :referenceNoticeDate)\n");
+    params.put("referenceNoticeDate", search.referenceNoticeDate());
     String sql =
         "SELECT "
             + COLUMNS

@@ -38,6 +38,7 @@ public class NewTechnologyUsageController {
             @RequestParam(required = false) String technologyType,
             @RequestParam(required = false) String noticeDateFrom,
             @RequestParam(required = false) String noticeDateTo,
+            @RequestParam(required = false) String referenceNoticeDate,
             @PageableDefault(size = 20) Pageable pageable
     ) {
         var safePageable = PageRequests.of(pageable);
@@ -48,7 +49,8 @@ public class NewTechnologyUsageController {
                 workCategory,
                 technologyType,
                 noticeDateFrom,
-                noticeDateTo
+                noticeDateTo,
+                referenceNoticeDate
         ), safePageable);
         return ResponseEntity.ok(PageResponse.from(result, NewTechnologyUsageResponse::from));
     }

@@ -45,8 +45,6 @@ export type NewTechnologyDevelopmentSearchParams = {
   applicationDateTo: string;
   keyword: string;
   page: number;
-  useYn: boolean;
-  validOnly: boolean | null;
   scoreReferenceDate: string;
   size: number;
   targetField: string;
@@ -92,8 +90,6 @@ export async function listNewTechnologyDevelopments(
         targetField: normalizeQueryValue(params.targetField.trim()),
         technologyType: normalizeQueryValue(params.technologyType),
         workCategory: normalizeQueryValue(params.workCategory),
-        useYn: params.useYn,
-        validOnly: params.validOnly ?? undefined,
       },
     }),
     "신기술 개발실적 목록을 불러오지 못했습니다.",

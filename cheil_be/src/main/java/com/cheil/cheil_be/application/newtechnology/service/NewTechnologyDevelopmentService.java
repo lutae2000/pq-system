@@ -44,7 +44,7 @@ public class NewTechnologyDevelopmentService implements NewTechnologyDevelopment
       throw ApplicationException.badRequest("페이지 정보는 필수입니다.");
     }
     NewTechnologyDevelopmentSearch normalized = normalize(search);
-    LocalDate reference = referenceDate(normalized.scoreReferenceDate());
+    LocalDate reference = LocalDate.parse(normalized.scoreReferenceDate(), DATE_FORMATTER);
     return repository.findAll(normalized, pageable).map(row -> response(row, reference));
   }
 
@@ -183,7 +183,7 @@ public class NewTechnologyDevelopmentService implements NewTechnologyDevelopment
         basicDate(search.applicationDateTo(), "applicationDateTo", false),
         search.useYn(),
         search.validOnly(),
-        basicDate(search.scoreReferenceDate(), "scoreReferenceDate", false));
+        referenceDate(search.scoreReferenceDate()).format(DATE_FORMATTER));
   }
 
   private LocalDate referenceDate(String value) {

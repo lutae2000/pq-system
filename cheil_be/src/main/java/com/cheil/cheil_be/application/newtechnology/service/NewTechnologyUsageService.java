@@ -5,6 +5,8 @@ import static com.cheil.cheil_be.application.common.validation.InputValues.nonNe
 import static com.cheil.cheil_be.common.text.StringValues.trimToNull;
 
 import java.math.BigDecimal;
+import java.time.LocalDate;
+import java.time.format.DateTimeFormatter;
 
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
@@ -43,6 +45,10 @@ public class NewTechnologyUsageService implements NewTechnologyUsageUseCase {
         if (search == null || pageable == null) {
             throw ApplicationException.badRequest("검색 조건과 페이지 정보는 필수입니다.");
         }
+        String referenceNoticeDate = basicDate(search.referenceNoticeDate(), "referenceNoticeDate", false);
+        if (referenceNoticeDate == null) {
+            referenceNoticeDate = LocalDate.now().format(DateTimeFormatter.BASIC_ISO_DATE);
+        }
         return repository.findAll(new NewTechnologyUsageSearch(
                 trimToNull(search.keyword()),
                 trimToNull(search.designationNo()),
@@ -50,7 +56,8 @@ public class NewTechnologyUsageService implements NewTechnologyUsageUseCase {
                 trimToNull(search.workCategory()),
                 trimToNull(search.technologyType()),
                 basicDate(search.noticeDateFrom(), "noticeDateFrom", false),
-                basicDate(search.noticeDateTo(), "noticeDateTo", false)
+                basicDate(search.noticeDateTo(), "noticeDateTo", false),
+                referenceNoticeDate
         ), pageable);
     }
 

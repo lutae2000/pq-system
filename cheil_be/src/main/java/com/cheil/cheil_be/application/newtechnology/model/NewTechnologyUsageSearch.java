@@ -7,6 +7,7 @@ public record NewTechnologyUsageSearch(
         String workCategory,
         String technologyType,
         String noticeDateFrom,
-        String noticeDateTo
+        String noticeDateTo,
+        String referenceNoticeDate
 ) {
 }

@@ -42,12 +42,12 @@ export type NewTechnologyUsagePageResponse = {
 
 export type NewTechnologyUsageSearchParams = {
   keyword: string;
-  designationNo: string;
   client: string;
   workCategory: string;
   technologyType: string;
   noticeDateFrom: string;
   noticeDateTo: string;
+  referenceNoticeDate: string;
   page: number;
   size: number;
 };
@@ -76,12 +76,12 @@ export async function listNewTechnologyUsages(
     apiClient.get<NewTechnologyUsagePageResponse>(NEW_TECHNOLOGY_USAGES_API, {
       params: {
         keyword: normalizeQueryValue(params.keyword.trim()),
-        designationNo: normalizeQueryValue(params.designationNo.trim()),
         client: normalizeQueryValue(params.client.trim()),
         workCategory: normalizeQueryValue(params.workCategory),
         technologyType: normalizeQueryValue(params.technologyType),
         noticeDateFrom: normalizeDateQueryValue(params.noticeDateFrom),
         noticeDateTo: normalizeDateQueryValue(params.noticeDateTo),
+        referenceNoticeDate: normalizeDateQueryValue(params.referenceNoticeDate),
         page: Math.max(0, Math.trunc(params.page)),
         size: Math.max(1, Math.trunc(params.size)),
       },
