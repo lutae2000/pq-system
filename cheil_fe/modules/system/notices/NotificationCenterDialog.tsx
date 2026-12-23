@@ -2,7 +2,7 @@ import CloseRoundedIcon from "@mui/icons-material/CloseRounded";
 import DeleteOutlineRoundedIcon from "@mui/icons-material/DeleteOutlineRounded";
 import InfoOutlinedIcon from "@mui/icons-material/InfoOutlined";
 import NotificationsActiveRoundedIcon from "@mui/icons-material/NotificationsActiveRounded";
-import { Box, Button, Dialog, DialogActions, DialogContent, DialogContentText, DialogTitle, IconButton, Stack, Tooltip, Typography } from "@mui/material";
+import { Box, Button, Chip, Dialog, DialogActions, DialogContent, DialogContentText, DialogTitle, IconButton, Stack, Tooltip, Typography } from "@mui/material";
 import { useState } from "react";
 
 import type { NoticeRecord } from "./notice.types";
@@ -26,7 +26,7 @@ export function NotificationCenterDialog({ notices, onClose, onMarkAllRead, onNo
   const [confirmAllRead, setConfirmAllRead] = useState(false);
   const sortedNotices = notices
     .filter((notice) => !hiddenNoticeIds.has(notice.id))
-    .sort((left, right) => right.publishAt.localeCompare(left.publishAt));
+    .sort((left, right) => Number(right.important) - Number(left.important) || right.publishAt.localeCompare(left.publishAt));
 
   return (
     <Dialog fullWidth maxWidth="sm" onClose={onClose} open={open} slotProps={{ paper: { sx: { borderRadius: 2.5, overflow: "hidden" } } }}>
@@ -85,6 +85,7 @@ export function NotificationCenterDialog({ notices, onClose, onMarkAllRead, onNo
                 <Box onClick={() => onNoticeClick(notice)} onKeyDown={(event) => { if (event.key === "Enter" || event.key === " ") onNoticeClick(notice); }} role="button" tabIndex={0} sx={{ cursor: "pointer", flex: 1, minWidth: 0 }}>
                   <Stack direction="row" spacing={0.6} sx={{ alignItems: "center", minWidth: 0 }}>
                     {readNoticeIds.has(notice.id) ? null : <Box aria-label="읽지 않은 알림" sx={{ bgcolor: "primary.main", borderRadius: "50%", flex: "0 0 auto", height: 6, width: 6 }} />}
+                    {notice.important ? <Chip color="warning" label="중요" size="small" sx={{ flexShrink: 0, fontSize: 11, fontWeight: 800, height: 20 }} /> : null}
                     <Typography noWrap sx={{ flex: 1, fontSize: 13, fontWeight: readNoticeIds.has(notice.id) ? 400 : 800, color: readNoticeIds.has(notice.id) ? "text.secondary" : "text.primary" }} variant="subtitle2">{notice.title}</Typography>
                     <Typography color="text.disabled" sx={{ flex: "0 0 auto", fontSize: 10.5 }} variant="caption">{formatDateTime(notice.publishAt)}</Typography>
                   </Stack>

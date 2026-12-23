@@ -15,6 +15,7 @@ import { NoticeLayerDialog } from "@/modules/system/notices/NoticeLayerDialog";
 import { NotificationCenterDialog } from "@/modules/system/notices/NotificationCenterDialog";
 import { getNotificationPreferences } from "@/modules/system/notices/api";
 import { useDashboardNotices } from "@/modules/system/notices/application/useNoticeQueries";
+import type { NoticeRecord } from "@/modules/system/notices/notice.types";
 import { findMenuPermissionByPath, getReadableMenuPermissions } from "@/shared/navigation/menuPermissionUtils";
 import { useMounted } from "@/hooks/useMounted";
 import { useLayoutStore } from "@/store/layoutStore";
@@ -90,6 +91,7 @@ export function AppShell({ children }: { children: ReactNode }) {
   const toggleSidebar = useLayoutStore((state) => state.toggleSidebar);
   const [notificationOpen, setNotificationOpen] = useState(false);
   const [systemNoticeOpen, setSystemNoticeOpen] = useState(false);
+  const [selectedSystemNotice, setSelectedSystemNotice] = useState<NoticeRecord | null>(null);
   const [notificationRetentionStart] = useState(() => Date.now() - notificationRetentionMs);
   const [readNoticeVersion, setReadNoticeVersion] = useState(0);
   const currentSession = useAuthSession();
@@ -318,6 +320,10 @@ export function AppShell({ children }: { children: ReactNode }) {
           onNoticeDismiss={(notice) => hideNotice(notice.id)}
           onNoticeClick={(notice) => {
             markNoticesRead([notice.id]);
+            if (systemNotices?.some(({ id }) => id === notice.id)) {
+              setSelectedSystemNotice(notice);
+              return;
+            }
             setNotificationOpen(false);
             if (notice.targetPath) {
               router.push(resolveNoticeTargetPath(notice));
@@ -328,6 +334,18 @@ export function AppShell({ children }: { children: ReactNode }) {
           retentionDays={notificationRetentionDays}
           unreadCount={unreadNoticeIds.length}
           hiddenNoticeIds={hiddenNoticeIds}
+        />
+      ) : null}
+      {shouldLoadNotices && selectedSystemNotice ? (
+        <NoticeLayerDialog
+          notices={[selectedSystemNotice]}
+          onClose={() => setSelectedSystemNotice(null)}
+          onNoticeClick={(notice) => {
+            setSelectedSystemNotice(null);
+            setNotificationOpen(false);
+            router.push(resolveNoticeTargetPath(notice));
+          }}
+          open
         />
       ) : null}
       {shouldLoadNotices ? (

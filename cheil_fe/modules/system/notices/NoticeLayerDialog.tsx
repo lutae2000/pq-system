@@ -126,7 +126,7 @@ export function NoticeLayerDialog({
                       <Box sx={{ alignItems: "center", bgcolor: notice.important ? "rgba(237, 108, 2, 0.10)" : "rgba(25, 118, 210, 0.08)", borderRadius: 1.5, color: notice.important ? "warning.main" : "primary.main", display: "flex", flex: "0 0 auto", height: 34, justifyContent: "center", width: 34 }}>
                         {notice.important ? <PriorityHighRoundedIcon fontSize="small" /> : <CampaignRoundedIcon fontSize="small" />}
                       </Box>
-                      <Typography sx={{ fontSize: 16, fontWeight: 800 }} variant="subtitle1">
+                      <Typography sx={{ fontSize: 16, fontWeight: 800, minWidth: 0, overflowWrap: "anywhere" }} variant="subtitle1">
                         {notice.title}
                       </Typography>
                       {notice.important ? <Chip color="warning" label="중요 공지" size="small" /> : null}
@@ -137,7 +137,7 @@ export function NoticeLayerDialog({
                     </Stack>
                   </Box>
 
-                  <Typography color="text.secondary" variant="body2" sx={{ pl: { sm: 5.75 }, whiteSpace: "pre-wrap", lineHeight: 1.75 }}>
+                  <Typography color="text.secondary" variant="body2" sx={{ lineHeight: 1.75, overflowWrap: "anywhere", pl: { sm: 5.75 }, whiteSpace: "pre-wrap" }}>
                     {notice.content}
                   </Typography>
 

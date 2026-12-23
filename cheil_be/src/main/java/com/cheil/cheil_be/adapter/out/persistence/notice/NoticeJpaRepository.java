@@ -25,7 +25,7 @@ public class NoticeJpaRepository implements NoticeRepository {
     @Override
     public List<Notice> findActiveNoticesEndingAtOrAfter(LocalDateTime cutoff, NoticeCategory category) {
         var rows = category == null
-                ? jpaNoticeRepository.findByActiveTrueAndExposureEndAtGreaterThanEqual(cutoff)
+                ? jpaNoticeRepository.findDashboardNotices(cutoff)
                 : jpaNoticeRepository.findDashboardNotices(cutoff, category == NoticeCategory.SY);
         return rows.stream()
                 .map(NoticeEntity::toDomain)

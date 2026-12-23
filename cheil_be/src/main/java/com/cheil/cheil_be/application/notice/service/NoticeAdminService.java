@@ -49,7 +49,7 @@ public class NoticeAdminService implements NoticeAdminUseCase {
     @Transactional(readOnly = true)
     public NoticeDashboard findDashboard(NoticeCategory category) {
         LocalDateTime now = LocalDateTime.ofInstant(clock.instant(), SEOUL_ZONE);
-        var notices = sortedNotices(noticeRepository.findActiveNoticesEndingAtOrAfter(now, category));
+        var notices = noticeRepository.findActiveNoticesEndingAtOrAfter(now, category);
         List<Notice> visible = new ArrayList<>();
         LocalDateTime nextChange = null;
         for (Notice notice : notices) {
