@@ -2,12 +2,11 @@
 
 import { DateInput } from "@/components/common/DateTimeInput";
 import BadgeOutlinedIcon from "@mui/icons-material/BadgeOutlined";
-import FileDownloadOutlinedIcon from "@mui/icons-material/FileDownloadOutlined";
 import EngineeringOutlinedIcon from "@mui/icons-material/EngineeringOutlined";
 import KeyboardDoubleArrowLeftOutlinedIcon from "@mui/icons-material/KeyboardDoubleArrowLeftOutlined";
 import KeyboardDoubleArrowRightOutlinedIcon from "@mui/icons-material/KeyboardDoubleArrowRightOutlined";
 import WorkOutlineOutlinedIcon from "@mui/icons-material/WorkOutlineOutlined";
-import { Alert, Box, Button, Card, CardContent, Chip, FormControlLabel, IconButton, MenuItem, Stack, Switch, TextField, Tooltip, Typography } from "@mui/material";
+import { Alert, Box, Card, CardContent, Chip, FormControlLabel, IconButton, MenuItem, Stack, Switch, TextField, Tooltip, Typography } from "@mui/material";
 import type {
   GridColDef,
   GridPaginationModel,
@@ -977,15 +976,6 @@ export function WorkOverlapEngineerListPage() {
                     참여 계약 현황
                   </Typography>
                   <Stack direction="row" spacing={1} sx={{ alignItems: "center" }}>
-                    <Button
-                      disabled={!canRead || !isQueryValid || remainingDaysValue < 1 || contractExport.isPending || selectedContractsRowCount === 0}
-                      onClick={handleExportSelectedContracts}
-                      size="small"
-                      startIcon={<FileDownloadOutlinedIcon />}
-                      variant="outlined"
-                    >
-                      체크 항목 엑셀
-                    </Button>
                     <Tooltip title={engineerListCollapsed ? "기술인 목록 펼치기" : "기술인 목록 접기"}>
                       <IconButton
                         color="primary"
@@ -1073,6 +1063,7 @@ export function WorkOverlapEngineerListPage() {
                       getRowClassName={(params) => (params.row.engineerHistoryYn ? "engineer-history-row" : "")}
                       keepNonExistentRowsSelected
                       loading={contractsQuery.isLoading || contractsQuery.isFetching}
+                      onExportSelectedRowsXlsx={handleExportSelectedContracts}
                       onPaginationModelChange={(model) => setContractPaginationModel(model)}
                       onRowDoubleClick={handleOpenContractDetail}
                       paginationMode="server"
@@ -1085,6 +1076,7 @@ export function WorkOverlapEngineerListPage() {
                       rows={selectedContractsUnique}
                       onRowSelectionModelChange={handleContractSelectionModelChange}
                       showPageNumbers
+                      showSelectedRowsXlsxExportButton
                       showXlsxExportButton
                       xlsxExportDisabled={!canRead || !isQueryValid || remainingDaysValue < 1 || contractExport.isPending || selectedContractsRowCount === 0}
                       wrapperMinHeight="100%"

@@ -145,6 +145,7 @@ export function CompanyPerformanceDocumentsPage() {
   const [companyPerformanceGridHeight, setCompanyPerformanceGridHeight] = useViewportGridHeight(documentGridViewportHeight);
   const [matchedPerformanceGridHeight, setMatchedPerformanceGridHeight] = useViewportGridHeight(documentGridViewportHeight);
   const targetGridApiRef = useGridApiRef();
+  const [targetToolbarContainer, setTargetToolbarContainer] = useState<HTMLDivElement | null>(null);
   const [detailSeq, setDetailSeq] = useState<number | null>(null);
   const searchParams = useMemo<CompanyPerformanceSearchParams>(() => ({
     keyword: appliedKeyword,
@@ -311,7 +312,16 @@ export function CompanyPerformanceDocumentsPage() {
           sx={{ width: "100%" }}
           variant="outlined"
         ><CardContent sx={{ "&:last-child": { pb: 0 } }}>
-          <Box sx={{ alignItems: "center", display: "flex", justifyContent: "space-between", mb: 1, gap: 1, flexWrap: "wrap" }}><Box><Typography sx={{ fontWeight: 800 }} variant="subtitle1">조건 적용 회사실적</Typography></Box><Box sx={{ alignItems: "center", display: "flex", gap: 1, flexWrap: "wrap" }}><RelatedProjectHistoryConditionsPanel disabled={!canUpdate || replaceTargetsByConditionsMutation.isPending} onSaved={handleConditionsSaved} settings={conditionSettings} /><Chip color={conditionSettings.conditions.length > 0 ? "primary" : "default"} label={`${matchedRows.length}건`} size="small" variant="outlined" /><Button disabled={!canUpdate || matchedRows.length === 0 || renumberTargetMutation.isPending} onClick={() => setRenumberDialogOpen(true)} size="small" startIcon={<FormatListNumberedOutlinedIcon />} variant="outlined">현재 정렬로 순번 저장</Button><Button color="error" disabled={!canDelete || selectedTargetIds.length === 0 || deleteTargetMutation.isPending} onClick={() => setDeleteTargetIds(selectedTargetIds)} size="small" startIcon={<DeleteOutlineOutlinedIcon />} variant="outlined">삭제</Button></Box></Box>
+          <Box sx={{ alignItems: "center", display: "flex", justifyContent: "space-between", mb: 1, gap: 1, flexWrap: "wrap" }}>
+            <Typography sx={{ fontWeight: 800 }} variant="subtitle1">조건 적용 회사실적</Typography>
+            <Box sx={{ alignItems: "center", display: "flex", gap: 1, flexWrap: "wrap" }}>
+              <RelatedProjectHistoryConditionsPanel disabled={!canUpdate || replaceTargetsByConditionsMutation.isPending} onSaved={handleConditionsSaved} settings={conditionSettings} />
+              <Chip color={conditionSettings.conditions.length > 0 ? "primary" : "default"} label={`${matchedRows.length}건`} size="small" variant="outlined" />
+              <Button disabled={!canUpdate || matchedRows.length === 0 || renumberTargetMutation.isPending} onClick={() => setRenumberDialogOpen(true)} size="small" startIcon={<FormatListNumberedOutlinedIcon />} variant="outlined">현재 정렬로 순번 저장</Button>
+              <Button color="error" disabled={!canDelete || selectedTargetIds.length === 0 || deleteTargetMutation.isPending} onClick={() => setDeleteTargetIds(selectedTargetIds)} size="small" startIcon={<DeleteOutlineOutlinedIcon />} variant="outlined">삭제</Button>
+              <Box ref={setTargetToolbarContainer} />
+            </Box>
+          </Box>
           <EnterpriseDataGrid<CompanyPerformanceTargetRow>
             checkboxSelection
             columns={targetColumns}
@@ -347,8 +357,10 @@ export function CompanyPerformanceDocumentsPage() {
             processRowUpdate={canUpdate ? processTargetRowUpdate : undefined}
             exportFileNamePrefix="조건 적용 회사실적"
             showPageNumbers
+            showSelectedRowsXlsxExportButton
             showXlsxExportButton
-            showToolbar
+            showToolbar={Boolean(targetToolbarContainer)}
+            toolbarContainer={targetToolbarContainer}
             stateCacheKey={false}
             wrapperMinHeight={matchedPerformanceGridHeight}
             sx={{ border: 0, height: matchedPerformanceGridHeight }}

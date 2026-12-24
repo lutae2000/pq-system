@@ -1,5 +1,6 @@
 "use client";
 
+import CheckRoundedIcon from "@mui/icons-material/CheckRounded";
 import FileDownloadOutlinedIcon from "@mui/icons-material/FileDownloadOutlined";
 import PrintOutlinedIcon from "@mui/icons-material/PrintOutlined";
 import { Box, IconButton, MenuItem, Pagination, TextField, Tooltip } from "@mui/material";
@@ -16,6 +17,7 @@ import {
   GridRowEditStopReasons,
   gridPageCountSelector,
   gridPaginationModelSelector,
+  gridRowSelectionCountSelector,
   useGridApiContext,
   useGridApiRef,
   useGridSelector,
@@ -28,6 +30,7 @@ import {
   type GridToolbarProps,
   type GridValidRowModel,
 } from "@mui/x-data-grid";
+import { createPortal } from "react-dom";
 import type { GridPrintExportOptions } from "@mui/x-data-grid/models";
 import { useCallback, useEffect, useMemo, useRef, useState, type ClipboardEvent, type DragEvent, type KeyboardEvent, type MouseEvent } from "react";
 
@@ -57,13 +60,16 @@ export type EnterpriseDataGridProps<Row extends GridValidRowModel> = DataGridPro
     details: Parameters<NonNullable<DataGridProps<Row>["onRowEditStop"]>>[2],
   ) => boolean | void;
   onExportPrint?: () => void;
+  onExportSelectedRowsXlsx?: () => void;
   onExportXlsx?: () => void;
   xlsxExportDisabled?: boolean;
   readOnly?: boolean;
   showPageInfo?: boolean;
   showPageNumbers?: boolean;
   showPrintButton?: boolean;
+  showSelectedRowsXlsxExportButton?: boolean;
   showXlsxExportButton?: boolean;
+  toolbarContainer?: HTMLElement | null;
   stateCacheKey?: string | false;
   wrapperMinHeight?: EnterpriseDataGridHeight;
   viewportHeight?: { min: number; offset: number; max: number };
@@ -85,6 +91,9 @@ export type EnterpriseRowActionConfirm = {
 };
 
 type EnterpriseToolbarProps = GridToolbarProps & {
+  resolveSelectedRowsForExport?: boolean;
+  container?: HTMLElement | null;
+  onExportSelectedRowsXlsx?: () => void;
   onExportPrint?: () => void;
   onExportXlsx?: () => void;
   xlsxExportDisabled?: boolean;
@@ -440,6 +449,9 @@ const copyToClipboard = (payload: ClipboardPayload) => {
 };
 
 function EnterpriseToolbar({
+  resolveSelectedRowsForExport,
+  container,
+  onExportSelectedRowsXlsx,
   onExportPrint,
   onExportXlsx,
   xlsxExportDisabled,
@@ -448,8 +460,11 @@ function EnterpriseToolbar({
   showQuickFilter,
   quickFilterProps,
 }: EnterpriseToolbarProps) {
-  return (
-    <GridToolbarContainer sx={{ display: "flex", justifyContent: "space-between", gap: 1, px: 1, py: 0.75 }}>
+  const apiRef = useGridApiContext();
+  const selectedRowCount = useGridSelector(apiRef, gridRowSelectionCountSelector);
+
+  const toolbar = (
+    <GridToolbarContainer sx={container ? { display: "flex", p: 0 } : { display: "flex", justifyContent: "space-between", gap: 1, px: 1, py: 0.75 }}>
       <Box sx={{ display: "flex", flexWrap: "wrap", gap: 1, alignItems: "center" }}>
         {showQuickFilter ? <GridToolbarQuickFilter {...quickFilterProps} /> : null}
       </Box>
@@ -459,6 +474,23 @@ function EnterpriseToolbar({
             <span>
               <IconButton aria-label="엑셀로 내보내기" disabled={xlsxExportDisabled} onClick={onExportXlsx} size="small">
                 <FileDownloadOutlinedIcon fontSize="small" />
+              </IconButton>
+            </span>
+          </Tooltip>
+        ) : null}
+        {onExportSelectedRowsXlsx ? (
+          <Tooltip title="선택한 행만 엑셀로 다운로드">
+            <span>
+              <IconButton
+                aria-label="선택한 행만 엑셀로 다운로드"
+                disabled={xlsxExportDisabled || (!resolveSelectedRowsForExport && selectedRowCount === 0)}
+                onClick={onExportSelectedRowsXlsx}
+                size="small"
+              >
+                <Box component="span" sx={{ display: "inline-flex", position: "relative" }}>
+                  <FileDownloadOutlinedIcon fontSize="small" />
+                  <CheckRoundedIcon sx={{ bgcolor: "background.paper", borderRadius: "50%", fontSize: 12, position: "absolute", right: -4, top: -2 }} />
+                </Box>
               </IconButton>
             </span>
           </Tooltip>
@@ -473,6 +505,8 @@ function EnterpriseToolbar({
       </Box>
     </GridToolbarContainer>
   );
+
+  return container ? createPortal(toolbar, container) : toolbar;
 }
 
 function EnterpriseFooter({ pageSizeOptions = [], showPageInfo = false, showPageNumbers = false }: EnterpriseFooterProps) {
@@ -673,7 +707,11 @@ function buildCellKeySet(apiRef: ReturnType<typeof useGridApiRef>, range: CellRa
   return keys;
 }
 
-function buildXlsxWorkbook(apiRef: ReturnType<typeof useGridApiRef>, workbook: ExcelWorkbook) {
+function buildXlsxWorkbook(
+  apiRef: ReturnType<typeof useGridApiRef>,
+  workbook: ExcelWorkbook,
+  selectedRowIds?: ReadonlySet<GridRowId>,
+) {
   const gridApi = apiRef.current;
   if (!gridApi) {
     workbook.addWorksheet("Sheet1").addRows([[""]]);
@@ -689,6 +727,9 @@ function buildXlsxWorkbook(apiRef: ReturnType<typeof useGridApiRef>, workbook: E
   rows.push(visibleColumns.map((column) => column.headerName?.trim() || column.field));
 
   rowIds.forEach((rowId) => {
+    if (selectedRowIds && !selectedRowIds.has(rowId)) {
+      return;
+    }
     const row = gridApi.getRow(rowId);
     if (!row) {
       return;
@@ -765,7 +806,10 @@ export function EnterpriseDataGrid<Row extends GridValidRowModel>(props: Enterpr
     showPageNumbers = true,
     showToolbar,
     showPrintButton = false,
+    showSelectedRowsXlsxExportButton = false,
+    onExportSelectedRowsXlsx,
     showXlsxExportButton = false,
+    toolbarContainer,
     stateCacheKey,
     wrapperMinHeight = 440,
     viewportHeight,
@@ -1236,9 +1280,9 @@ export function EnterpriseDataGrid<Row extends GridValidRowModel>(props: Enterpr
     applyRowSelectionRef.current = applyRowSelection;
   });
 
-  const exportAsXlsx = async () => {
+  const exportAsXlsx = async (selectedRowIds?: ReadonlySet<GridRowId>) => {
     const { Workbook } = await import("exceljs-community/dist/exceljs.min.js");
-    const workbook = buildXlsxWorkbook(apiRef, new Workbook());
+    const workbook = buildXlsxWorkbook(apiRef, new Workbook(), selectedRowIds);
     const fileData = await workbook.xlsx.writeBuffer();
     const blob = new Blob([fileData], {
       type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
@@ -1246,9 +1290,16 @@ export function EnterpriseDataGrid<Row extends GridValidRowModel>(props: Enterpr
     const objectUrl = URL.createObjectURL(blob);
     const anchor = document.createElement("a");
     anchor.href = objectUrl;
-    anchor.download = `${exportFileName}.xlsx`;
+    anchor.download = `${exportFileName}${selectedRowIds ? "_선택" : ""}.xlsx`;
     anchor.click();
     window.setTimeout(() => URL.revokeObjectURL(objectUrl), 0);
+  };
+
+  const exportSelectedRowsAsXlsx = () => {
+    const selectedRowIds = new Set(apiRef.current?.getSelectedRows().keys());
+    if (selectedRowIds.size > 0) {
+      void exportAsXlsx(selectedRowIds);
+    }
   };
 
   const FooterSlot = useCallback(
@@ -1639,7 +1690,12 @@ export function EnterpriseDataGrid<Row extends GridValidRowModel>(props: Enterpr
             showPrintButton,
             showXlsxExportButton,
             onExportPrint: onExportPrint ?? (() => apiRef.current?.exportDataAsPrint(printOptions)),
-            onExportXlsx: onExportXlsx ?? exportAsXlsx,
+            container: toolbarContainer,
+            onExportXlsx: onExportXlsx ?? (() => void exportAsXlsx()),
+            onExportSelectedRowsXlsx: showSelectedRowsXlsxExportButton
+              ? onExportSelectedRowsXlsx ?? exportSelectedRowsAsXlsx
+              : undefined,
+            resolveSelectedRowsForExport: Boolean(onExportSelectedRowsXlsx),
             xlsxExportDisabled,
           } as EnterpriseToolbarProps,
         }}
