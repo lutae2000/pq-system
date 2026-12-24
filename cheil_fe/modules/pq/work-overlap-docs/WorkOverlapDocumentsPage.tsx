@@ -748,8 +748,20 @@ export function WorkOverlapDocumentsPage() {
               gridTemplateColumns: { xs: "1fr", lg: selectorPanelCollapsed ? "minmax(0, 1fr)" : `${selectorPanelWidth}px minmax(0, 1fr)` },
             }}
           >
-            {!selectorPanelCollapsed ? <Card sx={{ display: "flex", flexDirection: "column", height: { xs: "auto", lg: "100%" }, minWidth: 0, position: "relative", width: selectorPanelWidth }} variant="outlined">
-              <CardContent sx={{ display: "flex", flex: 1, flexDirection: "column", minHeight: 0 }}>
+            {!selectorPanelCollapsed ? <Card
+              sx={{
+                alignSelf: { xs: "start", lg: "stretch" },
+                // The two contract cards determine the desktop row height.
+                contain: { lg: "size" },
+                display: "flex",
+                flexDirection: "column",
+                minWidth: 0,
+                position: "relative",
+                width: selectorPanelWidth,
+              }}
+              variant="outlined"
+            >
+              <CardContent sx={{ display: "flex", flex: 1, flexDirection: "column", minHeight: 0, pb: { lg: 0.75 } }}>
                   <Box sx={{ alignItems: "center", display: "flex", justifyContent: "space-between", gap: 1, mb: 1.5 }}>
                   <Typography sx={{ fontWeight: 800 }} variant="h6">선택 기술인 목록</Typography>
                   <Box sx={{ alignItems: "center", display: "flex", gap: 0.5 }}>
@@ -786,7 +798,7 @@ export function WorkOverlapDocumentsPage() {
                     </IconButton>
                   </Box>
                 </Box>
-                <Box sx={{ flex: { xs: "0 0 auto", lg: 1 }, minHeight: 0 }}>
+                <Box sx={{ flex: { lg: 1 }, height: { ...selectorGridHeight, lg: "auto" }, minHeight: 0 }}>
                   <EnterpriseDataGrid<EngineerRow>
                   apiRef={engineerGridApiRef}
                   columns={engineerColumns}
@@ -814,8 +826,8 @@ export function WorkOverlapDocumentsPage() {
                   rowHeight={30}
                   showPageNumbers
                     hideFooterSelectedRowCount
-                    wrapperMinHeight={{ ...selectorGridHeight, lg: "100%" }}
-                    sx={{ border: 0, height: { ...selectorGridHeight, lg: "100%" }, "& .MuiDataGrid-row:hover": { cursor: "pointer" } }}
+                    wrapperMinHeight="100%"
+                    sx={{ border: 0, "& .MuiDataGrid-row:hover": { cursor: "pointer" } }}
                   />
                 </Box>
               </CardContent>
