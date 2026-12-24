@@ -199,6 +199,7 @@ export function EngineerPerformanceDocumentsPage() {
   const [selectorPanelCollapsed, setSelectorPanelCollapsed] = useState(false);
   const historyGridApiRef = useGridApiRef();
   const reviewGridApiRef = useGridApiRef();
+  const [reviewToolbarContainer, setReviewToolbarContainer] = useState<HTMLDivElement | null>(null);
   const [historyCardHeight, setHistoryCardHeight] = useViewportGridHeight({
     initial: DEFAULT_HISTORY_CARD_HEIGHT,
     min: HISTORY_CARD_MIN_HEIGHT,
@@ -1088,15 +1089,16 @@ export function EngineerPerformanceDocumentsPage() {
                         현재 정렬로 순번 저장
                       </Button>
                       <Button
-                        color="error"
-                        disabled={!canDelete || selectedReviewIds.length === 0}
-                        onClick={openBulkDeleteConfirm}
-                        startIcon={<DeleteOutlineOutlinedIcon />}
-                        size="small"
-                        variant="outlined"
+                          color="error"
+                          disabled={!canDelete || selectedReviewIds.length === 0}
+                          onClick={openBulkDeleteConfirm}
+                          startIcon={<DeleteOutlineOutlinedIcon />}
+                          size="small"
+                          variant="outlined"
                       >
                         체크 항목 삭제
                       </Button>
+                      <Box ref={setReviewToolbarContainer} />
                     </Box>
                   </Box>
                   <EnterpriseDataGrid<ReviewGridRow>
@@ -1153,8 +1155,10 @@ export function EngineerPerformanceDocumentsPage() {
                     showPageNumbers
                     exportFileNamePrefix="관련공사 참여이력 검토결과"
                     showPrintButton={false}
-                    showToolbar
+                    showSelectedRowsXlsxExportButton
+                    showToolbar={Boolean(reviewToolbarContainer)}
                     showXlsxExportButton
+                    toolbarContainer={reviewToolbarContainer}
                     wrapperMinHeight={reviewGridHeight}
                     sx={{
                       ...participationRatioHighlightSx,
