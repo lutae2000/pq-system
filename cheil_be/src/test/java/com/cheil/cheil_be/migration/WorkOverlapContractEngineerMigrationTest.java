@@ -6,6 +6,7 @@ import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.StandardCopyOption;
 import java.sql.Connection;
 import java.sql.DriverManager;
 import java.sql.SQLException;
@@ -27,6 +28,7 @@ import org.apache.poi.ss.usermodel.WorkbookFactory;
 import org.apache.poi.xssf.usermodel.XSSFWorkbook;
 import org.junit.jupiter.api.Assumptions;
 import org.junit.jupiter.api.Test;
+import org.postgresql.PGConnection;
 import org.springframework.boot.context.config.ConfigDataEnvironmentPostProcessor;
 import org.springframework.core.env.MapPropertySource;
 import org.springframework.core.env.StandardEnvironment;
@@ -34,7 +36,7 @@ import org.springframework.core.env.StandardEnvironment;
 class WorkOverlapContractEngineerMigrationTest {
     private static final Path INPUT_DIRECTORY = Path.of("C:/Users/cheil/마이그레이션");
     private static final Pattern SOURCE_WORKBOOK =
-            Pattern.compile("복사본 업무중복도_자동화_[0-9]{8}_쓰기\\.xlsx", Pattern.CASE_INSENSITIVE);
+            Pattern.compile("(?:복사본 )?업무중복도_자동화_[0-9]{8}_쓰기\\.xlsx", Pattern.CASE_INSENSITIVE);
     private static final Pattern NAME_BIRTH_YEAR =
             Pattern.compile("[（(]\\s*((?:19|20)\\d{2}|\\d{2})\\s*[）)]\\s*$");
     private static final String RESOLUTION = """
@@ -146,6 +148,11 @@ class WorkOverlapContractEngineerMigrationTest {
                     WHERE e.contract_no = r.contract_no AND e.engr_id = r.engr_id)
             )
             """;
+    private static final String SELECT_UPLOAD_ROWS = """
+            SELECT contract_no, engr_id, sequence_no, field, participation_type, remark, created_id, last_changed_id
+            FROM upload_rows
+            ORDER BY contract_no, engr_id, sequence_no NULLS FIRST
+            """;
     private static final String LOCK_TARGET = "LOCK TABLE work_overlap_contract_engineers IN SHARE ROW EXCLUSIVE MODE";
     private static final String INSERT_ASSIGNMENTS = """
             INSERT INTO work_overlap_contract_engineers
@@ -165,6 +172,7 @@ class WorkOverlapContractEngineerMigrationTest {
         var formatter = new DataFormatter(Locale.ROOT);
         formatter.setUseCachedValuesForFormulaCells(true);
         String query;
+        int participantCount;
         try (var stream = Files.newInputStream(input); var workbook = WorkbookFactory.create(stream)) {
             var roster = readRows(findSheet(workbook, "기술자명단"), formatter,
                     List.of("성명", "직무분야", "전문분야", "재직상태", "퇴사일"));
@@ -173,6 +181,7 @@ class WorkOverlapContractEngineerMigrationTest {
             assertThat(roster).isNotEmpty();
             assertThat(participants).isNotEmpty();
             query = sourceQuery(roster, participants);
+            participantCount = participants.size();
             System.out.printf("Roster: %d, participation rows: %d%n", roster.size(), participants.size());
         }
 
@@ -185,19 +194,22 @@ class WorkOverlapContractEngineerMigrationTest {
                 ? input.toAbsolutePath().getParent() : Path.of(configuredOutputDirectory);
         Files.createDirectories(outputDirectory);
         Path reviewPath = outputDirectory.resolve(prefix + "_참여인력_업로드검토.xlsx");
+        Path csvPath = outputDirectory.resolve(prefix + "_work_overlap_contract_engineers.csv");
         try (Connection connection = openConnection(environment, true)) {
             connection.setAutoCommit(false);
             connection.setTransactionIsolation(Connection.TRANSACTION_REPEATABLE_READ);
             try (var statement = connection.createStatement()) {
                 statement.execute("SET LOCAL standard_conforming_strings = on");
             }
-            exportReview(connection, query, reviewPath);
             validateUploadRows(connection, query);
-            writeSummary(connection, query);
+            long uploadCount = writeSummary(connection, query, participantCount);
+            exportReview(connection, query, reviewPath);
+            exportCsv(connection, query, csvPath, uploadCount);
             connection.rollback();
         }
 
         System.out.println(reviewPath);
+        System.out.println(csvPath);
         if (exportSql) {
             Path sqlPath = outputDirectory.resolve(prefix + "_work_overlap_contract_engineers.sql");
             Files.writeString(sqlPath, """
@@ -336,7 +348,8 @@ class WorkOverlapContractEngineerMigrationTest {
         }
     }
 
-    private static void writeSummary(Connection connection, String query) throws SQLException {
+    private static long writeSummary(Connection connection, String query, int participantCount) throws SQLException {
+        long reviewedCount = 0;
         try (var statement = connection.createStatement()) {
             try (var target = statement.executeQuery("""
                     SELECT current_database(), current_schema(),
@@ -354,10 +367,35 @@ class WorkOverlapContractEngineerMigrationTest {
                     FROM reviewed GROUP BY review_status ORDER BY review_status
                     """)) {
                 while (result.next()) {
+                    reviewedCount += result.getLong(2);
                     System.out.printf("%s: %d source rows, %d contract/engineer pairs%n",
                             result.getString(1), result.getLong(2), result.getLong(3));
                 }
             }
+            assertThat(reviewedCount).as("source participation rows accounted for in review").isEqualTo(participantCount);
+            try (var result = statement.executeQuery(query + "SELECT count(*) FROM upload_rows")) {
+                result.next();
+                return result.getLong(1);
+            }
+        }
+    }
+
+    private static void exportCsv(Connection connection, String query, Path output, long expectedRows)
+            throws SQLException, IOException {
+        // PostgreSQL COPY preserves the distinction between a NULL and an empty string.
+        String sql = "COPY (" + query + SELECT_UPLOAD_ROWS + ") TO STDOUT WITH (FORMAT CSV, HEADER, ENCODING 'UTF8')";
+        Path temporary = Files.createTempFile(output.getParent(), ".work-overlap-contract-engineers-", ".tmp");
+        try {
+            try (var stream = Files.newOutputStream(temporary)) {
+                // Excel uses the BOM to detect UTF-8 when opening a CSV directly.
+                stream.write("\uFEFF".getBytes(StandardCharsets.UTF_8));
+                long rows = connection.unwrap(PGConnection.class).getCopyAPI().copyOut(sql, stream);
+                assertThat(rows).as("CSV data rows").isEqualTo(expectedRows);
+            }
+            Files.move(temporary, output, StandardCopyOption.REPLACE_EXISTING);
+            System.out.printf("CSV data rows: %d%n", expectedRows);
+        } finally {
+            Files.deleteIfExists(temporary);
         }
     }
 
@@ -400,11 +438,7 @@ class WorkOverlapContractEngineerMigrationTest {
                            count(*)
                     FROM reviewed WHERE review_status = '등록 가능' GROUP BY participation_status
                     """);
-            writeSheet(connection, workbook, "업로드 대상", query + """
-                    SELECT contract_no, engr_id, sequence_no, field, participation_type, remark, created_id, last_changed_id
-                    FROM upload_rows
-                    ORDER BY contract_no, engr_id, sequence_no NULLS FIRST
-                    """);
+            writeSheet(connection, workbook, "업로드 대상", query + SELECT_UPLOAD_ROWS);
             writeSheet(connection, workbook, "미등록 후보", query + """
                     SELECT p.source_name AS "원본 성명", p.lookup_name AS "등록할 성명",
                            r.duty AS "직무분야", r.specialty AS "전문분야",

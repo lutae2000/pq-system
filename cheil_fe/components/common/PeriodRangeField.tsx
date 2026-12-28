@@ -43,7 +43,7 @@ export function PeriodRangeField<TValue extends string>({
           alignItems: "center",
           display: "grid",
           gap: 1,
-          gridTemplateColumns: "minmax(96px, 116px) minmax(0, 1.15fr) auto minmax(0, 1.15fr)",
+          gridTemplateColumns: "minmax(112px, 132px) minmax(0, 1.15fr) auto minmax(0, 1.15fr)",
         }}
       >
         <TextField

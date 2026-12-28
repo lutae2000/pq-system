@@ -93,10 +93,12 @@ class PqImageInfoAttachmentCsvMigrationTest {
         Path input = directory.resolve("PQ_IMAGE_INFO_sample.csv");
         Path output = directory.resolve("PQ_IMAGE_INFO_sample_app_file_attachments.csv");
         Files.writeString(input, """
-                "KEYCODE3","CATEGORY2","IMAGE_NAME","IMAGE_PATH","IMAGE_REALNAME","SORT_NO"
-                "123","실적증명서","파일, ""설명""
+                "KEYCODE3","CATEGORY1","CATEGORY2","IMAGE_NAME","IMAGE_PATH","IMAGE_REALNAME","SORT_NO"
+                "123","회사","실적증명서","파일, ""설명""
                 두 번째 줄.pdf","/자료/실적/","저장.pdf","2"
-                "%","참여자명단","제외.pdf","/자료/","제외.pdf","3"
+                "%","회사","참여자명단","제외.pdf","/자료/","제외.pdf","3"
+                "123","개인","교육","개인.pdf","/자료/","개인.pdf","1"
+                "123","신기술","개발실적","신기술.pdf","/자료/","신기술.pdf","1"
                 """, ORACLE_CSV_CHARSET);
 
         convert(input, output);
@@ -106,7 +108,7 @@ class PqImageInfoAttachmentCsvMigrationTest {
                 .contains("\"COMPANY_PERFORMANCE\",\"123\",\"PERFORMANCE\"",
                         "\"파일, \"\"설명\"\"\n두 번째 줄.pdf\",\"자료/실적\",\"저장.pdf\",\"application/pdf\",,",
                         "\",2,\"")
-                .doesNotContain("제외.pdf");
+                .doesNotContain("제외.pdf", "개인.pdf", "신기술.pdf");
     }
 
     private static void convert(Path input, Path output) throws IOException {
@@ -140,7 +142,7 @@ class PqImageInfoAttachmentCsvMigrationTest {
              var parser = format.parse(reader)) {
             validateColumns(parser.getHeaderMap());
             for (var row : parser.getRecords()) {
-                writeAttachment(writer, column -> row.get(column).trim());
+                writeAttachment(writer, column -> row.isMapped(column) ? row.get(column).trim() : "");
             }
         }
     }
@@ -169,6 +171,11 @@ class PqImageInfoAttachmentCsvMigrationTest {
     }
 
     private static void writeAttachment(BufferedWriter writer, Function<String, String> value) throws IOException {
+        String categoryGroup = value.apply("CATEGORY1");
+        if ("개인".equals(categoryGroup) || "신기술".equals(categoryGroup)) {
+            return;
+        }
+
         String ownerId = value.apply("KEYCODE3");
         String category = value.apply("CATEGORY2");
         String storedFilename = value.apply("IMAGE_REALNAME");

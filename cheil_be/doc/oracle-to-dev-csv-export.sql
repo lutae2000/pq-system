@@ -138,3 +138,7 @@ end;
 update bid_notices
 set scope_of_work_code ='T2A'
 where scope_of_work_code ='T2I'
+
+UPDATE company_performances
+SET summary = REPLACE(summary, CHR(127), CHR(10))
+WHERE summary LIKE '%' || CHR(127) || '%';

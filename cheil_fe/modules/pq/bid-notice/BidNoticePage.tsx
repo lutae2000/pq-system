@@ -17,6 +17,7 @@ import { useTabQueryEnabled } from "@/components/layout/TabActivityContext";
 import { PageHeader } from "@/components/common/PageHeader";
 import { compactFieldSx } from "@/components/common/FormControls";
 import { PeriodRangeField } from "@/components/common/PeriodRangeField";
+import { toCompactDate, todayLocalDate } from "@/modules/common/formatters";
 import { openBidNoticePrintWindow } from "@/modules/pq/bid-notice/bidNoticePrint";
 import { buildBidNoticeGridColumns } from "@/modules/pq/bid-notice/presentation/bidNoticeGridColumns";
 import { useCurrentMenuPermission } from "@/lib/permissions/useCurrentMenuPermission";
@@ -356,7 +357,14 @@ export function BidNoticePage() {
                 label="조회기간"
                 options={periodOptions}
                 onEndChange={(value) => setSearchDraft((current) => ({ ...current, periodEndDate: value }))}
-                onPeriodChange={(value) => setSearchDraft((current) => ({ ...current, periodType: value }))}
+                onPeriodChange={(periodType) => {
+                  const startDate = periodType === "PQ" ? toCompactDate(todayLocalDate()) : undefined;
+                  setSearchDraft((current) => ({
+                    ...current,
+                    periodType,
+                    periodStartDate: startDate ?? current.periodStartDate,
+                  }));
+                }}
                 onStartChange={(value) => setSearchDraft((current) => ({ ...current, periodStartDate: value }))}
                 periodValue={searchDraft.periodType}
                 startValue={searchDraft.periodStartDate}

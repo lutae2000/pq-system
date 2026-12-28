@@ -8,7 +8,7 @@ import { useEffect, useMemo, useState, type FormEvent } from "react";
 
 import { DEFAULT_GRID_PAGE_SIZE, EnterpriseDataGrid } from "@/components/common/EnterpriseDataGrid";
 import { compactFieldSx } from "@/components/common/FormControls";
-import { dateOnly, dateTimeText, formatMoney, text } from "@/modules/common/formatters";
+import { dateOnly, dateTimeText, formatMoney, text, todayLocalDate } from "@/modules/common/formatters";
 import { useCommonCodeLevel2Options, useDepartmentOptions } from "@/modules/common/reference/useReferenceOptions";
 import type { BidNoticeRecord, BidNoticeSearchParams } from "@/modules/pq/bid-notice/bidNoticeApi";
 import { useBidNoticeList } from "@/modules/pq/bid-notice/application/useBidNoticeQueries";
@@ -231,7 +231,15 @@ export function BidNoticeSelectDialog({ open, onClose, onSelect, stateCacheKey, 
               />
               <TextField
                 label="조회기간"
-                onChange={(event) => setDraft((current) => ({ ...current, periodType: event.target.value as PeriodType }))}
+                onChange={(event) => {
+                  const periodType = event.target.value as PeriodType;
+                  const startDate = periodType === "PQ" ? todayLocalDate() : undefined;
+                  setDraft((current) => ({
+                    ...current,
+                    periodType,
+                    periodStartDate: startDate ?? current.periodStartDate,
+                  }));
+                }}
                 select
                 size="small"
                 sx={{ ...compactFieldSx, minWidth: 120 }}
