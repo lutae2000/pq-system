@@ -7,6 +7,7 @@ import { useState } from "react";
 import { dateTimeText, formatMoney } from "@/modules/common/formatters";
 import { standardFieldSx } from "@/components/common/FormControls";
 import { DetailSectionCard } from "@/components/common/DetailSectionCard";
+import { FileAttachmentEmptyState } from "@/components/common/FileAttachmentEmptyState";
 import { listG2bBidNoticeCandidates } from "@/modules/pq/g2b-bid-notice-candidates/api";
 import type { G2bBidNoticeCandidateRow } from "@/modules/pq/g2b-bid-notice-candidates/domain/models";
 import { toG2bBidNoticeCandidateRow } from "@/modules/pq/g2b-bid-notice-candidates/domain/models";
@@ -380,7 +381,9 @@ export function G2bBidNoticeCandidateDetailDialog({ comparisonRecord = null, ope
               </Stack>
             </DetailSectionCard>
             <DetailSectionCard title="첨부 자료" action={<Chip label={`${record.attachments.length}개`} size="small" />}>
-              {record.attachments.length === 0 ? <Typography color="text.secondary" variant="body2">등록된 첨부파일이 없습니다.</Typography> : (
+              {record.attachments.length === 0 ? (
+                <FileAttachmentEmptyState description="등록된 첨부파일이 없습니다." disabled />
+              ) : (
                 <Stack spacing={1}>
                   {record.attachments.map((attachment, index) => (
                     <Box

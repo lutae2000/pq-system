@@ -1,4 +1,3 @@
-import CloudUploadOutlinedIcon from "@mui/icons-material/CloudUploadOutlined";
 import DeleteOutlineOutlinedIcon from "@mui/icons-material/DeleteOutlineOutlined";
 import InsertDriveFileOutlinedIcon from "@mui/icons-material/InsertDriveFileOutlined";
 import PrintOutlinedIcon from "@mui/icons-material/PrintOutlined";
@@ -8,6 +7,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useRef, useState, type ChangeEvent, type DragEvent, type ReactNode } from "react";
 
 import { ConfirmDeleteDialog } from "@/components/common/ConfirmActionDialog";
+import { FileAttachmentEmptyState } from "@/components/common/FileAttachmentEmptyState";
 import { useTabQueryEnabled } from "@/components/layout/TabActivityContext";
 import { fileUploadConfig } from "@/lib/config/fileUpload";
 import { apiClient } from "@/lib/http/apiClient";
@@ -186,7 +186,8 @@ export function FileActionCard({
     },
   });
 
-  const isUploadUnavailable = uploadDisabled || uploading || attachmentsQuery.isFetching || attachmentCreateMutation.isPending;
+  const isUploading = uploading || attachmentCreateMutation.isPending;
+  const isUploadUnavailable = uploadDisabled || isUploading || attachmentsQuery.isFetching;
   const supportsFileDrop = !onUpload || Boolean(onFilesSelected);
   const canDropFiles = supportsFileDrop && !isUploadUnavailable;
   const isDropActive = canDropFiles && isDraggingFiles;
@@ -204,13 +205,15 @@ export function FileActionCard({
     inputRef.current?.click();
   };
 
+  const validateFile = (file: File) => validateSelectedFile(file, {
+    allowedExtensions,
+    blockedExtensions,
+    maxFilenameLength,
+    maxSizeBytes,
+  });
+
   const uploadFile = async (file: File) => {
-    const validationError = validateSelectedFile(file, {
-      allowedExtensions,
-      blockedExtensions,
-      maxFilenameLength,
-      maxSizeBytes,
-    });
+    const validationError = validateFile(file);
     if (validationError) {
       throw new Error(validationError);
     }
@@ -241,7 +244,7 @@ export function FileActionCard({
     onUploadComplete?.(nextFile);
   };
 
-  const reportUploadError = (message: string) => {
+  const reportFileError = (message: string) => {
     setUploadError(message);
     onUploadError?.(message);
   };
@@ -252,22 +255,15 @@ export function FileActionCard({
     }
 
     if (!multiple && selectedFiles.length > 1) {
-      reportUploadError("파일은 한 개만 선택해 주세요.");
+      reportFileError("파일은 한 개만 선택해 주세요.");
       return;
     }
 
     setUploadError(null);
     if (onFilesSelected) {
-      const validationError = selectedFiles.map((file) =>
-        validateSelectedFile(file, {
-          allowedExtensions,
-          blockedExtensions,
-          maxFilenameLength,
-          maxSizeBytes,
-        }),
-      ).find(Boolean);
+      const validationError = selectedFiles.map(validateFile).find(Boolean);
       if (validationError) {
-        reportUploadError(validationError);
+        reportFileError(validationError);
         return;
       }
       onFilesSelected(selectedFiles);
@@ -281,7 +277,7 @@ export function FileActionCard({
       const results = await Promise.allSettled(selectedFiles.map((file) => uploadFile(file)));
       const failure = results.find((result) => result.status === "rejected");
       if (failure) {
-        reportUploadError(failure.reason instanceof Error ? failure.reason.message : "업로드에 실패했습니다.");
+        reportFileError(failure.reason instanceof Error ? failure.reason.message : "업로드에 실패했습니다.");
       }
     } finally {
       uploadInFlight.current = false;
@@ -370,8 +366,7 @@ export function FileActionCard({
       await downloadFromUrl(downloadUrl, fileName);
     } catch (error) {
       const message = error instanceof Error ? error.message : "파일을 다운로드하지 못했습니다.";
-      setUploadError(message);
-      onUploadError?.(message);
+      reportFileError(message);
     }
   };
 
@@ -395,8 +390,7 @@ export function FileActionCard({
     const printWindow = window.open("", "_blank");
     if (!printWindow) {
       const message = "브라우저 팝업 차단으로 PDF 인쇄창을 열지 못했습니다.";
-      setUploadError(message);
-      onUploadError?.(message);
+      reportFileError(message);
       return;
     }
 
@@ -428,16 +422,17 @@ export function FileActionCard({
     } catch (error) {
       printWindow.close();
       const message = error instanceof Error ? error.message : "PDF 파일을 인쇄하지 못했습니다.";
-      setUploadError(message);
-      onUploadError?.(message);
+      reportFileError(message);
     }
   };
 
-  const getSavedFileOrder = (fileName: string, file: FileActionCardFile) => {
+  const getFileOrder = (fileName: string, file: FileActionCardFile, includeDraft = true) => {
     if (fileOrderByFileName && Object.prototype.hasOwnProperty.call(fileOrderByFileName, fileName)) {
       return fileOrderByFileName[fileName] ?? null;
     }
-
+    if (includeDraft && Object.prototype.hasOwnProperty.call(localFileOrders, fileName)) {
+      return localFileOrders[fileName] ?? null;
+    }
     return typeof file !== "string" ? file.displayOrder ?? null : null;
   };
 
@@ -476,9 +471,6 @@ export function FileActionCard({
     const fileName = resolveFileName(file);
     if (attachmentTarget && typeof file !== "string" && file.attachmentId) {
       await attachmentDeleteMutation.mutateAsync(file.attachmentId);
-      onDeleteFile?.(fileName);
-      setPendingDeleteFile(null);
-      return;
     }
     onDeleteFile?.(fileName);
     setPendingDeleteFile(null);
@@ -519,12 +511,12 @@ export function FileActionCard({
             sx={{ minWidth: 92, px: 1.25 }}
             variant="outlined"
           >
-            {uploading || attachmentCreateMutation.isPending ? "Uploading" : uploadLabel}
+            {isUploading ? "Uploading" : uploadLabel}
           </Button>
           <input accept={accept} ref={inputRef} hidden multiple={multiple} onChange={handleUploadChange} type="file" />
         </Box>
 
-        {uploading || attachmentCreateMutation.isPending ? (
+        {isUploading ? (
           <Box sx={{ display: "grid", gap: 0.5 }}>
             <LinearProgress />
             <Typography color="text.secondary" variant="caption">
@@ -547,10 +539,7 @@ export function FileActionCard({
             p: 1,
           }}
         >
-          <Stack
-            spacing={0.75}
-            sx={displayedFiles.length === 0 ? { minHeight: 56, justifyContent: "center" } : undefined}
-          >
+          <Stack spacing={0.75}>
             {displayedFiles.length > 0 ? (
               displayedFiles.map((file) => {
                 const fileName = resolveFileName(file);
@@ -585,7 +574,7 @@ export function FileActionCard({
                             event.stopPropagation();
                             setLocalFileOrders((current) => ({
                               ...current,
-                              [fileName]: getSavedFileOrder(fileName, file),
+                              [fileName]: getFileOrder(fileName, file, false),
                             }));
                             return;
                           }
@@ -605,15 +594,7 @@ export function FileActionCard({
                         onClick={(event) => event.stopPropagation()}
                         size="small"
                         sx={{ flex: "0 0 30px", "& .MuiInputBase-input": { px: 0.5, py: 0.5, textAlign: "center" } }}
-                        value={
-                          fileOrderByFileName && Object.prototype.hasOwnProperty.call(fileOrderByFileName, fileName)
-                            ? fileOrderByFileName[fileName] ?? ""
-                            : Object.prototype.hasOwnProperty.call(localFileOrders, fileName)
-                              ? localFileOrders[fileName] ?? ""
-                              : typeof file !== "string"
-                                ? file.displayOrder ?? ""
-                                : ""
-                        }
+                        value={getFileOrder(fileName, file) ?? ""}
                       />
                     ) : null}
                     <Button
@@ -669,13 +650,7 @@ export function FileActionCard({
                 );
               })
             ) : (
-              <CloudUploadOutlinedIcon
-                sx={{
-                  alignSelf: "center",
-                  color: isDropActive ? "primary.main" : uploadDisabled ? "text.disabled" : "text.secondary",
-                }}
-                titleAccess={description}
-              />
+              <FileAttachmentEmptyState description={description} disabled={uploadDisabled} dropActive={isDropActive} />
             )}
           </Stack>
 
@@ -702,10 +677,6 @@ export function FileActionCard({
 
 function normalizeDownloadUrl(value: string) {
   if (/^[a-z][a-z\d+.-]*:/i.test(value)) {
-    return value;
-  }
-
-  if (value.startsWith("http://") || value.startsWith("https://")) {
     return value;
   }
 
