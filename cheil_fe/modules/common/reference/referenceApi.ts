@@ -32,6 +32,7 @@ export type ReferenceQueryResult<TItem> = {
 };
 
 export type UserReferenceSearchParams = Partial<Omit<UserSearchParams, "deptCode" | "groupCode" | "keyword" | "page" | "useYn">> & {
+  allPages?: boolean;
   deptCode?: string;
   groupCode?: string;
   keyword?: string;
@@ -145,17 +146,25 @@ export async function getRoleReferences(params: SystemRoleSearchParams = { useYn
 }
 
 export async function getUserReferences(params: UserReferenceSearchParams = {}) {
-  const page = await getUsers({
+  const searchParams: UserSearchParams = {
     deptCode: params.deptCode ?? "All",
     groupCode: params.groupCode ?? "All",
     keyword: params.keyword ?? "",
-    page: params.page ?? 0,
+    page: params.allPages ? 0 : params.page ?? 0,
     size: params.size ?? DEFAULT_REFERENCE_USER_SIZE,
     useYn: params.useYn ?? "Y",
-  });
+  };
+  const firstPage = await getUsers(searchParams);
+  const remainingPages = params.allPages
+    ? await Promise.all(
+        Array.from({ length: firstPage.totalPages - 1 }, (_, index) =>
+          getUsers({ ...searchParams, page: index + 1 }),
+        ),
+      )
+    : [];
 
   return toResult<AuthUserAccount>(
-    page.content,
+    [firstPage, ...remainingPages].flatMap((page) => page.content),
     (user) => ({
       label: user.userName ? `${user.userName} (${user.loginId})` : user.loginId,
       value: user.employeeNo,

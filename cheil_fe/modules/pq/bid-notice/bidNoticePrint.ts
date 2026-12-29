@@ -60,11 +60,11 @@ export const buildBidNoticePrintHtml = (
           (record, index) => `
             <tr>
               <td class="center">${index + 1}</td>
-              <td class="center">${escapeHtml(dateOnly(record.noticeDate) || "-")}</td>
+              <td class="center date-cell">${escapeHtml(dateOnly(record.noticeDate) || "-")}</td>
               <td class="left project-cell">${escapeHtml(record.projectName || "-")}<br/><span class="sub client-name">${escapeHtml(record.orderClientName || record.client || "-")}</span></td>
               <td class="right">${escapeHtml(formatMoney(Number(record.designAmt ?? record.estimateAmount ?? 0)))}<br/><span class="sub business-type">${escapeHtml(resolveLabel(record.businessType, labelMaps.businessType) || record.businessTypeLabel || "-")}</span></td>
               <td class="center">${escapeHtml(resolveLabel(record.procurementMethod, labelMaps.orderMethod) || record.orderMethodLabel || "-")}<br/><span class="sub">${escapeHtml(resolveLabel(record.bidType, labelMaps.bidType) || record.bidTypeLabel || "-")}</span></td>
-              <td class="center">${escapeHtml(dateTimeText(record.pqRegistrationDate) || "-")}<br/><span class="sub">${escapeHtml(dateTimeText(record.pqSubmissionDate) || "-")}</span></td>
+              <td class="center date-cell">${escapeHtml(dateTimeText(record.pqRegistrationDate) || "-")}<br/><span class="sub">${escapeHtml(dateTimeText(record.pqSubmissionDate) || "-")}</span></td>
               <td class="center">${escapeHtml(resolveLabel(record.department, labelMaps.department) || record.departmentName || "-")}<br/><span class="sub">${escapeHtml(record.participationStatus || "-")} / ${escapeHtml(resolveLabel(record.writerName, labelMaps.registrant) || record.writerName || "-")}</span></td>
               <td class="center">${escapeHtml(record.bidSuccessYn === "Y" ? "낙찰" : "")}</td>
               <td class="left">${escapeHtml(record.draftNote || "-")}</td>
@@ -134,16 +134,17 @@ export const buildBidNoticePrintHtml = (
       td.center { text-align: center; }
       td.left { text-align: left; }
       td.right { text-align: right; }
+      .date-cell { white-space: nowrap; }
       .sub { display: inline-block; margin-top: 2px; font-size: 10px; }
       .project-cell .client-name { margin-top: 5px; }
       .business-type { display: block; text-align: center; }
       .empty { text-align: center; padding: 20px 0; }
       .col-no { width: 25px; }
-      .col-date { width: 60px; }
+      .col-date { width: 54px; }
       .col-name { width: 290px; }
       .col-amount { width: 78px; }
       .col-method { width: 100px; }
-      .col-pq { width: 80px; }
+      .col-pq { width: 86px; }
       .col-dept { width: 88px; }
       .col-success { width: 68px; }
       .col-note { width: 250px; }

@@ -130,10 +130,11 @@ export function BidNoticePage() {
   const businessTypeOptions = useCommonCodeLevel2Options("CA");
   const finalParticipationOptions = useCommonCodeLevel2Options("YA");
   const departmentOptions = useDepartmentOptions({ useYn: true });
-  const registrantOptions = useUserOptions({ useYn: "Y" });
+  const registrants = useUserOptions({ allPages: true, useYn: "All" });
+  const activeRegistrants = useMemo(() => registrants.items.filter((user) => user.useYn), [registrants.items]);
   const userNameByEmployeeNo = useMemo(
-    () => bidNoticeRegistrantNames(registrantOptions.items),
-    [registrantOptions.items],
+    () => bidNoticeRegistrantNames(registrants.items),
+    [registrants.items],
   );
 
   const records = useMemo(
@@ -363,6 +364,9 @@ export function BidNoticePage() {
                     ...current,
                     periodType,
                     periodStartDate: startDate ?? current.periodStartDate,
+                    periodEndDate: startDate
+                      ? dayjs(current.periodEndDate || startDate).add(1, "month").format("YYYYMMDD")
+                      : current.periodEndDate,
                   }));
                 }}
                 onStartChange={(value) => setSearchDraft((current) => ({ ...current, periodStartDate: value }))}
@@ -386,8 +390,8 @@ export function BidNoticePage() {
               <Box sx={{ display: "grid", gap: 0.75, alignSelf: "start" }}>
                 <Typography sx={{ color: "text.secondary", fontSize: 13, fontWeight: 700, lineHeight: 1.2 }}>작성자</Typography>
                 <AutoCompleteField
-                  loading={registrantOptions.isLoading}
-                  items={registrantOptions.items}
+                  loading={registrants.isLoading}
+                  items={activeRegistrants}
                   mapOption={(user) => ({ label: user.userName ? `${user.userName} (${user.loginId})` : user.loginId, value: user.employeeNo })}
                   sx={compactFieldSx}
                   value={searchDraft.superDecideEmpno}
