@@ -181,11 +181,12 @@ function AttachmentCard({
   ownerId?: number;
 }) {
   const label = attachmentLabels[keyName];
+  const uploadHint = ownerId ? "읽기 전용 첨부 자료" : "공고문 저장 후 파일을 업로드할 수 있습니다.";
 
   return (
     <FileActionCard
       attachmentTarget={ownerId ? { attachmentType: keyName, ownerId, ownerType: "BID_NOTICE" } : undefined}
-      description={disabled ? "공고문 저장 후 파일을 업로드할 수 있습니다." : `${label} 파일을 업로드하세요.`}
+      description={disabled ? uploadHint : `${label} 파일을 업로드하세요.`}
       files={files}
       multiple
       onDeleteFile={onDelete}

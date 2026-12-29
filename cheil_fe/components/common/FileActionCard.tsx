@@ -547,7 +547,10 @@ export function FileActionCard({
             p: 1,
           }}
         >
-          <Stack spacing={0.75}>
+          <Stack
+            spacing={0.75}
+            sx={displayedFiles.length === 0 ? { minHeight: 56, justifyContent: "center" } : undefined}
+          >
             {displayedFiles.length > 0 ? (
               displayedFiles.map((file) => {
                 const fileName = resolveFileName(file);
@@ -666,16 +669,14 @@ export function FileActionCard({
                 );
               })
             ) : (
-              <Typography color="text.secondary" sx={{ py: 0.5 }} variant="body2">
-                {description}
-              </Typography>
-            )}
-            {displayedFiles.length === 0 && supportsFileDrop && !uploadDisabled ? (
               <CloudUploadOutlinedIcon
-                sx={{ alignSelf: "center", color: isDropActive ? "primary.main" : "text.secondary" }}
-                titleAccess="파일 드롭 업로드"
+                sx={{
+                  alignSelf: "center",
+                  color: isDropActive ? "primary.main" : uploadDisabled ? "text.disabled" : "text.secondary",
+                }}
+                titleAccess={description}
               />
-            ) : null}
+            )}
           </Stack>
 
           {uploadError ? (
