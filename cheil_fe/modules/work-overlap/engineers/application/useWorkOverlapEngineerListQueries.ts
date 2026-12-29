@@ -16,6 +16,7 @@ type UseWorkOverlapEngineerListQueriesParams = {
   selectedEngineerId: string;
   referenceDate: string;
   remainingDays: number;
+  taskPeriodDays: number;
   excludeCompleted: boolean;
   contractPage: number;
   contractPageSize: number;
@@ -36,6 +37,7 @@ export function useWorkOverlapEngineerListQueries({
   selectedEngineerId,
   referenceDate,
   remainingDays,
+  taskPeriodDays,
   excludeCompleted,
   contractPage,
   contractPageSize,
@@ -71,6 +73,7 @@ export function useWorkOverlapEngineerListQueries({
       excludeCompleted,
       referenceDate,
       remainingDays,
+      taskPeriodDays,
       page: contractPage,
       size: contractPageSize,
     }),
@@ -81,13 +84,18 @@ export function useWorkOverlapEngineerListQueries({
             page: contractPage,
             referenceDate,
             remainingDays,
+            taskPeriodDays,
             size: contractPageSize,
           })
         : Promise.resolve(EMPTY_CONTRACTS),
     enabled: contractQueryEnabled,
     placeholderData: (previousData, previousQuery) => {
       const previousFilters = previousQuery?.queryKey[3];
-      return previousFilters?.engineerId === selectedEngineerId ? previousData : undefined;
+      return previousFilters?.engineerId === selectedEngineerId &&
+        previousFilters.referenceDate === referenceDate &&
+        previousFilters.taskPeriodDays === taskPeriodDays &&
+        previousFilters.remainingDays === remainingDays &&
+        previousFilters.excludeCompleted === excludeCompleted ? previousData : undefined;
     },
   });
 

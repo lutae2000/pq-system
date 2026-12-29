@@ -6,6 +6,7 @@ import static com.cheil.cheil_be.adapter.out.persistence.workoverlap.WorkOverlap
 
 import com.cheil.cheil_be.application.workoverlap.contract.model.WorkOverlapEngineerContract;
 import com.cheil.cheil_be.application.workoverlap.contract.port.out.WorkOverlapEngineerContractQueryRepository;
+import java.sql.Types;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageImpl;
@@ -51,7 +52,8 @@ public class JdbcWorkOverlapEngineerContractQueryRepository implements WorkOverl
 
     @Override
     public Page<WorkOverlapEngineerContract> findByEngineer(
-            String engineerId, String referenceDate, int remainingDays, boolean excludeCompleted, Pageable pageable
+            String engineerId, String referenceDate, int remainingDays, Integer taskPeriodDays,
+            boolean excludeCompleted, Pageable pageable
     ) {
         long total = bind("SELECT COUNT(*) " + SOURCE, engineerId, referenceDate, excludeCompleted)
                 .query(Long.class)
@@ -88,11 +90,15 @@ public class JdbcWorkOverlapEngineerContractQueryRepository implements WorkOverl
                     h.before_engr_id,
                     h.after_engr_id,
                     (h.id IS NOT NULL) AS engineer_history_yn,
+                    CASE WHEN dates.service_end IS NOT NULL AND :taskPeriodDays IS NOT NULL
+                         THEN LEAST(dates.service_end - CAST(:referenceDate AS date) + 1, :taskPeriodDays)
+                    END AS recognized_days,
                 """ + SELECTION_FIELDS + SOURCE + """
                 ORDER BY SERVICE_TYPE DESC, NULLIF(BTRIM(contract.construction_start_date), '') ASC NULLS LAST,
                          contract.contract_no ASC
                 LIMIT :limit OFFSET :offset
                 """, engineerId, referenceDate, excludeCompleted)
+                .param("taskPeriodDays", taskPeriodDays, Types.INTEGER)
                 .param("remainingDays", remainingDays)
                 .param("limit", pageable.getPageSize())
                 .param("offset", pageable.getOffset())
@@ -123,6 +129,7 @@ public class JdbcWorkOverlapEngineerContractQueryRepository implements WorkOverl
                         rs.getString("participation_type"),
                         rs.getObject("pq_target_yn", Boolean.class),
                         rs.getObject("remain_date", Integer.class),
+                        rs.getObject("recognized_days", Integer.class),
                         rs.getObject("check_yn", Boolean.class),
                         rs.getString("before_engr_id"),
                         rs.getString("after_engr_id"),

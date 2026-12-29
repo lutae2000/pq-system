@@ -39,7 +39,6 @@ import {
 } from "@/modules/work-overlap/engineers/api";
 import { useWorkOverlapEngineerListQueries } from "@/modules/work-overlap/engineers/application/useWorkOverlapEngineerListQueries";
 import { useWorkOverlapEngineerContractExport } from "./application/useWorkOverlapEngineerContractExport";
-import { getRecognizedDays } from "./domain/contractParticipation";
 import { getWorkOverlapContractStatus } from "./workOverlapContractColumns";
 
 const WorkOverlapContractDetailDialog = dynamic(
@@ -117,7 +116,6 @@ type WorkOverlapEngineerRow = {
 };
 
 type WorkOverlapEngineerContractRow = WorkOverlapEngineerContractRecord & {
-  recognizedDays: string;
   selectedEngineerId: string;
   selectedEngineerName: string;
 };
@@ -238,7 +236,6 @@ const buildEngineerColumns = (
 
 const buildContractColumns = (
   referenceDate: string,
-  taskPeriodDays: number,
   departmentLabels?: Readonly<Record<string, string>>,
 ): GridColDef<WorkOverlapEngineerContractRow>[] => [
   {
@@ -331,10 +328,8 @@ const buildContractColumns = (
     width: 80,
     align: "center",
     headerAlign: "center",
-    renderCell: ({ row }: GridRenderCellParams<WorkOverlapEngineerContractRow>) => {
-      const recognizedDays = getRecognizedDays(row.remainDate, taskPeriodDays);
-      return recognizedDays === null ? "" : recognizedDays.toLocaleString("ko-KR");
-    },
+    type: "number",
+    valueFormatter: (value: number | null | undefined) => value?.toLocaleString("ko-KR") ?? "",
   },
   {
     field: "participationType",
@@ -470,6 +465,11 @@ export function WorkOverlapEngineerListPage() {
   const appliedReferenceDate = appliedFilters.referenceDate || todayInputValue();
   const remainingDaysValue = Number(normalizePositiveInteger(appliedFilters.remainingDays)) || 0;
 
+  const taskPeriodDays = useMemo(() => getTaskPeriodDays(appliedFilters.taskPeriodValue, appliedFilters.taskPeriodUnit), [
+    appliedFilters.taskPeriodUnit,
+    appliedFilters.taskPeriodValue,
+  ]);
+
   const {
     engineerProfilesQuery,
     jobFieldReferencesQuery,
@@ -482,6 +482,7 @@ export function WorkOverlapEngineerListPage() {
     selectedEngineerId,
     referenceDate: appliedReferenceDate,
     remainingDays: remainingDaysValue,
+    taskPeriodDays,
     excludeCompleted: appliedFilters.excludeCompleted,
     contractPage: contractPaginationModel.page,
     contractPageSize: contractPaginationModel.pageSize,
@@ -574,7 +575,6 @@ export function WorkOverlapEngineerListPage() {
         (contract) =>
           ({
             ...contract,
-            recognizedDays: "",
             selectedEngineerId,
             selectedEngineerName: selectedEngineer?.name ?? "",
           }) satisfies WorkOverlapEngineerContractRow,
@@ -607,23 +607,14 @@ export function WorkOverlapEngineerListPage() {
 
   const selectedContractCount = selectedContractRows.length;
 
-  const taskPeriodDays = useMemo(() => getTaskPeriodDays(appliedFilters.taskPeriodValue, appliedFilters.taskPeriodUnit), [
-    appliedFilters.taskPeriodUnit,
-    appliedFilters.taskPeriodValue,
-  ]);
-
   const contractColumns = useMemo(
-    () => buildContractColumns(appliedReferenceDate, taskPeriodDays, departmentLabels),
-    [appliedReferenceDate, taskPeriodDays, departmentLabels],
+    () => buildContractColumns(appliedReferenceDate, departmentLabels),
+    [appliedReferenceDate, departmentLabels],
   );
 
   const recognizedDaysTotal = useMemo(
-    () =>
-      selectedContractRows.reduce((sum, row) => {
-        const recognizedDays = getRecognizedDays(row.remainDate, taskPeriodDays);
-        return sum + (recognizedDays ?? 0);
-      }, 0),
-    [selectedContractRows, taskPeriodDays],
+    () => selectedContractRows.reduce((sum, row) => sum + (row.recognizedDays ?? 0), 0),
+    [selectedContractRows],
   );
 
   const engineerColumns = useMemo(
@@ -1015,7 +1006,7 @@ export function WorkOverlapEngineerListPage() {
                       ].map(({ label, value }) => (
                         <Box key={label} sx={{ minWidth: 0 }}>
                           <Typography component="div" sx={{ fontSize: 11, fontWeight: 700, lineHeight: 1.2 }} variant="caption">{label}</Typography>
-                          <Typography noWrap title={value} sx={{ color: "text.primary", fontSize: 13, fontWeight: 700, lineHeight: 1.25, mt: 0.25 }}>
+                          <Typography noWrap title={value} sx={{ colr: "text.primary", fontSize: 13, fontWeight: 700, lineHeight: 1.25, mt: 0.25 }}>
                             {value || "-"}
                           </Typography>
                         </Box>

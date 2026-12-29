@@ -22,20 +22,22 @@ class WorkOverlapEngineerContractQueryServiceTest {
     void normalizesInputsAndUsesSeoulDateByDefault() {
         var pageable = PageRequest.of(0, 20);
 
-        service.findEngineerContracts(" ENG-01 ", null, "90", true, pageable);
-        service.findEngineerContracts("ENG-01", "2026-03-19", "12", false, pageable);
+        service.findEngineerContracts(" ENG-01 ", null, "90", 365, true, pageable);
+        service.findEngineerContracts("ENG-01", "2026-03-19", "12", null, false, pageable);
 
-        verify(repository).findByEngineer("ENG-01", "20261202", 90, true, pageable);
-        verify(repository).findByEngineer("ENG-01", "20260319", 12, false, pageable);
+        verify(repository).findByEngineer("ENG-01", "20261202", 90, 365, true, pageable);
+        verify(repository).findByEngineer("ENG-01", "20260319", 12, null, false, pageable);
     }
 
     @Test
     void rejectsInvalidDatesAndOutOfRangeThresholdsBeforeQuerying() {
         var pageable = PageRequest.of(0, 20);
 
-        assertThatThrownBy(() -> service.findEngineerContracts("ENG-01", "2026-02-30", "90", false, pageable))
+        assertThatThrownBy(() -> service.findEngineerContracts("ENG-01", "2026-02-30", "90", 365, false, pageable))
                 .isInstanceOf(ApplicationException.class);
-        assertThatThrownBy(() -> service.findEngineerContracts("ENG-01", "20261202", "2147483648", false, pageable))
+        assertThatThrownBy(() -> service.findEngineerContracts("ENG-01", "20261202", "2147483648", 365, false, pageable))
+                .isInstanceOf(ApplicationException.class);
+        assertThatThrownBy(() -> service.findEngineerContracts("ENG-01", "20261202", "90", -1, false, pageable))
                 .isInstanceOf(ApplicationException.class);
         verifyNoInteractions(repository);
     }

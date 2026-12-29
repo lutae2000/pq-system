@@ -29,6 +29,7 @@ public record WorkOverlapEngineerContract(
         String participationType,
         Boolean pqTargetYn,
         Integer remainDate,
+        Integer recognizedDays,
         Boolean checkYn,
         String beforeEngineerId,
         String afterEngineerId,

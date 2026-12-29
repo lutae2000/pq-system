@@ -9,6 +9,7 @@ export const workOverlapEngineerQueryKeys = {
     excludeCompleted: boolean;
     referenceDate: string;
     remainingDays: number;
+    taskPeriodDays: number;
     page: number;
     size: number;
   }) => [...workOverlapEngineerQueryKeys.contractsRoot(), params] as const,

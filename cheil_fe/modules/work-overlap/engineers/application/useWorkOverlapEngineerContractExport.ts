@@ -16,13 +16,13 @@ const EXPORT_PAGE_SIZE = 200;
 const MAX_PARALLEL_ENGINEERS = 4;
 
 async function loadEngineerContracts(engineer: ExportEngineer, options: ExportOptions) {
-  const { excludeCompleted, referenceDate, remainingDays } = options;
+  const { excludeCompleted, referenceDate, remainingDays, taskPeriodDays } = options;
   const contracts = new Map<string, WorkOverlapEngineerContractRecord>();
   let page = 0;
   let totalPages: number;
   do {
     const result = await listWorkOverlapEngineerContracts(engineer.engineerId, {
-      excludeCompleted, referenceDate, remainingDays, page, size: EXPORT_PAGE_SIZE,
+      excludeCompleted, referenceDate, remainingDays, taskPeriodDays, page, size: EXPORT_PAGE_SIZE,
     });
     for (const contract of result.content) {
       if (!contracts.has(contract.contractNo)) contracts.set(contract.contractNo, contract);
@@ -57,7 +57,7 @@ export function useWorkOverlapEngineerContractExport(canRead: boolean) {
       if (exportResults.every(({ contracts }) => contracts.length === 0)) return false;
 
       const { downloadEngineerContractsWorkbook } = await import("../presentation/engineerContractsExcel");
-      await downloadEngineerContractsWorkbook(exportResults, options.referenceDate, options.taskPeriodDays);
+      await downloadEngineerContractsWorkbook(exportResults, options.referenceDate);
       return true;
     },
   });

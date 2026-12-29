@@ -1,7 +1,6 @@
 import { toDateInputValueFromDigits as formatDate } from "@/modules/common/formatters";
 
 import type { WorkOverlapEngineerContractRecord } from "../api";
-import { getRecognizedDays } from "../domain/contractParticipation";
 import { getWorkOverlapContractStatus } from "../workOverlapContractColumns";
 
 type EngineerContracts = {
@@ -13,7 +12,6 @@ type EngineerContracts = {
 export async function downloadEngineerContractsWorkbook(
   engineers: readonly EngineerContracts[],
   referenceDate: string,
-  taskPeriodDays: number,
 ) {
   const { Workbook } = await import("exceljs-community/dist/exceljs.min.js");
   const workbook = new Workbook();
@@ -52,7 +50,7 @@ export async function downloadEngineerContractsWorkbook(
         formatDate(contract.constructionStartDate), formatDate(contract.constructionCompleteDate),
         formatDate(contract.managementServiceCompleteDate), formatDate(contract.constructionStopFromDate),
         formatDate(contract.constructionStopToDate), contract.remainDate,
-        getRecognizedDays(contract.remainDate, taskPeriodDays), contract.participationType,
+        contract.recognizedDays ?? null, contract.participationType,
         contract.pqTargetYn == null ? null : contract.pqTargetYn ? "대상" : "미대상", contract.remark,
       ]);
     }

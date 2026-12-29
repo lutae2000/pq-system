@@ -2,6 +2,7 @@ package com.cheil.cheil_be.application.workoverlap.contract;
 
 import static com.cheil.cheil_be.application.common.validation.InputValues.requiredText;
 
+import com.cheil.cheil_be.application.common.exception.ApplicationException;
 import com.cheil.cheil_be.application.workoverlap.contract.model.WorkOverlapEngineerContract;
 import com.cheil.cheil_be.application.workoverlap.contract.port.in.WorkOverlapEngineerContractQueryUseCase;
 import com.cheil.cheil_be.application.workoverlap.contract.port.out.WorkOverlapEngineerContractQueryRepository;
@@ -22,11 +23,15 @@ public class WorkOverlapEngineerContractQueryService implements WorkOverlapEngin
     @Override
     @Transactional(readOnly = true)
     public Page<WorkOverlapEngineerContract> findEngineerContracts(
-            String engineerId, String referenceDate, String remainingDays, boolean excludeCompleted, Pageable pageable
+            String engineerId, String referenceDate, String remainingDays, Integer taskPeriodDays,
+            boolean excludeCompleted, Pageable pageable
     ) {
         String normalizedEngineerId = requiredText(engineerId, "engineerId");
         var criteria = WorkOverlapContractSelectionCriteria.from(referenceDate, remainingDays, clock);
+        if (taskPeriodDays != null && taskPeriodDays < 0) {
+            throw ApplicationException.badRequest("taskPeriodDays must be nonnegative.");
+        }
         return repository.findByEngineer(normalizedEngineerId, criteria.referenceDate(),
-                criteria.remainingDays(), excludeCompleted, pageable);
+                criteria.remainingDays(), taskPeriodDays, excludeCompleted, pageable);
     }
 }

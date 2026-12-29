@@ -6,6 +6,7 @@ import org.springframework.data.domain.Pageable;
 
 public interface WorkOverlapEngineerContractQueryUseCase {
     Page<WorkOverlapEngineerContract> findEngineerContracts(
-            String engineerId, String referenceDate, String remainingDays, boolean excludeCompleted, Pageable pageable
+            String engineerId, String referenceDate, String remainingDays, Integer taskPeriodDays,
+            boolean excludeCompleted, Pageable pageable
     );
 }

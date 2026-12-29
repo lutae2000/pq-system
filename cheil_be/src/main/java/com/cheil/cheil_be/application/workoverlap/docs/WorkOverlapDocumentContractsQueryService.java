@@ -114,6 +114,7 @@ public class WorkOverlapDocumentContractsQueryService {
                 contract.participationType(),
                 contract.pqTargetYn(),
                 contract.remainDate(),
+                null,
                 contract.checkYn(),
                 null,
                 null,

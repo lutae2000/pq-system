@@ -9,6 +9,7 @@ export type WorkOverlapEngineerContractRecord = WorkOverlapContractRecord & {
   participationType: string | null;
   pqTargetYn: boolean | null;
   remainDate: number | null;
+  recognizedDays?: number | null;
   checkYn: boolean | null;
   beforeEngineerId: string | null;
   afterEngineerId: string | null;
@@ -65,6 +66,7 @@ export async function listWorkOverlapEngineerContracts(
     page: number;
     referenceDate: string;
     remainingDays: number;
+    taskPeriodDays?: number;
     size: number;
   },
 ): Promise<WorkOverlapEngineerContractPageResponse> {
@@ -74,6 +76,7 @@ export async function listWorkOverlapEngineerContracts(
       {
         params: {
           excludeCompleted: params.excludeCompleted ?? false,
+          taskPeriodDays: params.taskPeriodDays,
           page: Math.max(0, Math.trunc(params.page)),
           referenceDate: normalizeDateQueryValue(params.referenceDate),
           remainingDays: Math.max(1, Math.trunc(params.remainingDays)),

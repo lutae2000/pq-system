@@ -118,6 +118,7 @@ public class WorkOverlapContractController {
             @PathVariable String engineerId,
             @RequestParam(required = false) String referenceDate,
             @RequestParam(required = false) String remainingDays,
+            @RequestParam(required = false) Integer taskPeriodDays,
             @RequestParam(required = false, defaultValue = "false") boolean excludeCompleted,
             @PageableDefault(size = 20) Pageable pageable
     ) {
@@ -126,6 +127,7 @@ public class WorkOverlapContractController {
                 engineerId,
                 referenceDate,
                 remainingDays,
+                taskPeriodDays,
                 excludeCompleted,
                 PageRequests.of(pageable)
         );
