@@ -24,7 +24,7 @@ import { useCurrentMenuPermission } from "@/lib/permissions/useCurrentMenuPermis
 import { useAppSnackbar } from "@/lib/providers/AppSnackbarProvider";
 import { useCommonCodeLevel2Options, useDepartmentOptions, useUserOptions } from "@/modules/common/reference/useReferenceOptions";
 import { useBidNoticeCommands } from "@/modules/pq/bid-notice/application/useBidNoticeCommands";
-import { loadBidNoticesForPrint, useBidNoticeList, useImportedBidNoticeAttachments } from "@/modules/pq/bid-notice/application/useBidNoticeQueries";
+import { loadBidNoticesForPrint, useBidNoticeAwardCount, useBidNoticeList, useImportedBidNoticeAttachments } from "@/modules/pq/bid-notice/application/useBidNoticeQueries";
 import { bidNoticeRegistrantNames, toBidNoticeRecord, toSearchParams } from "@/modules/pq/bid-notice/application/mapper";
 import { emptyDraft } from "@/modules/pq/bid-notice/domain/rules";
 import type {
@@ -97,6 +97,8 @@ const BID_NOTICE_GRID_CARD_MIN_HEIGHT = 420;
 const BID_NOTICE_GRID_CARD_MAX_HEIGHT = 860;
 const BID_NOTICE_GRID_CARD_OFFSET = 32;
 
+const formatCount = (count: number | undefined) => count === undefined ? "—" : `${count.toLocaleString("ko-KR")}건`;
+
 export function BidNoticePage() {
   const { canCreate, canDelete, canRead, canUpdate } = useCurrentMenuPermission();
   const tabQueryEnabled = useTabQueryEnabled(canRead);
@@ -125,6 +127,8 @@ export function BidNoticePage() {
     };
   }, [filters, paginationModel, sortModel]);
   const bidNoticesQuery = useBidNoticeList(searchParams, searchRevision, tabQueryEnabled);
+  const totalCount = bidNoticesQuery.data?.totalElements;
+  const awardCount = useBidNoticeAwardCount(searchParams, searchRevision, totalCount, tabQueryEnabled);
   const orderMethodOptions = useCommonCodeLevel2Options("FA", { useYn: "Y" }, undefined, "level2Code");
   const bidTypeOptions = useCommonCodeLevel2Options("MB");
   const businessTypeOptions = useCommonCodeLevel2Options("CA");
@@ -529,11 +533,14 @@ export function BidNoticePage() {
             pageSizeOptions={[20, 40, 80, 100]}
             getRowId={(row) => row.id}
             onRowDoubleClick={(params: GridRowParams<BidNoticeRecord>) => openEditor(params.row)}
-            rowCount={bidNoticesQuery.data?.totalElements ?? 0}
+            rowCount={totalCount ?? 0}
             rows={records}
+            summaryItems={[
+              { field: "totalCount", label: "조회 건수", value: formatCount(totalCount) },
+              { field: "awardCount", label: "낙찰 건수", value: awardCount.isError ? "조회 실패" : formatCount(awardCount.count) },
+            ]}
             wrapperMinHeight={bidNoticeGridHeight}
             sx={{
-              height: bidNoticeGridHeight,
               "& .MuiDataGrid-row:hover": { cursor: "pointer" },
             }}
           />

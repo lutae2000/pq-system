@@ -13,6 +13,25 @@ export function useBidNoticeList(params: BidNoticeSearchParams, revision: number
   });
 }
 
+export function useBidNoticeAwardCount(
+  params: BidNoticeSearchParams,
+  revision: number,
+  totalCount: number | undefined,
+  enabled: boolean,
+) {
+  const hasBidSuccessFilter = params.bidSuccessYn === "Y" || params.bidSuccessYn === "N";
+  const awardsQuery = useBidNoticeList(
+    { ...params, bidSuccessYn: "Y", page: 0, size: 1, sort: ["bidSeq,desc"] },
+    revision,
+    enabled && totalCount !== 0 && !hasBidSuccessFilter,
+  );
+
+  if (totalCount === undefined) return { count: undefined, isError: false };
+  if (params.bidSuccessYn === "Y") return { count: totalCount, isError: false };
+  if (params.bidSuccessYn === "N" || totalCount === 0) return { count: 0, isError: false };
+  return { count: awardsQuery.data?.totalElements, isError: awardsQuery.isError };
+}
+
 export async function loadBidNoticesForPrint(params: BidNoticeSearchParams) {
   const printParams = { ...params, page: 0, size: BID_NOTICE_PAGE_SIZE };
   const firstPage = await listBidNotices(printParams);

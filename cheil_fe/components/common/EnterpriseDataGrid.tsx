@@ -42,6 +42,7 @@ type EnterpriseDataGridHeight = ResponsiveStyleValue<AllSystemCSSProperties["hei
 
 export type EnterpriseDataGridProps<Row extends GridValidRowModel> = DataGridProps<Row> & {
   summaryColumns?: EnterpriseDataGridSummaryColumn<Row>[];
+  summaryItems?: readonly { field: string; label: string; value: string }[];
   exportFileNamePrefix?: string;
   enableCellSelection?: boolean;
   autoCopyOnCellClick?: boolean;
@@ -775,6 +776,7 @@ export function EnterpriseDataGrid<Row extends GridValidRowModel>(props: Enterpr
     columns,
     rows: userRows,
     summaryColumns,
+    summaryItems,
     editMode: userEditMode,
     onCellKeyDown: userOnCellKeyDown,
     onCellClick: userOnCellClick,
@@ -910,7 +912,7 @@ export function EnterpriseDataGrid<Row extends GridValidRowModel>(props: Enterpr
     [columns, columnWidths, readOnly],
   );
   const summaryValues = useMemo(
-    () => (summaryColumns ?? []).map((summaryColumn) => {
+    () => summaryItems ?? (summaryColumns ?? []).map((summaryColumn) => {
       const total = (userRows ?? []).reduce((sum, row) => {
         const value = Number(row[summaryColumn.field]);
         return Number.isFinite(value) ? sum + value : sum;
@@ -922,7 +924,7 @@ export function EnterpriseDataGrid<Row extends GridValidRowModel>(props: Enterpr
         value: summaryColumn.format ? summaryColumn.format(total) : String(total),
       };
     }),
-    [resolvedColumns, summaryColumns, userRows],
+    [resolvedColumns, summaryColumns, summaryItems, userRows],
   );
   const handleColumnWidthChange = useCallback<NonNullable<DataGridProps<Row>["onColumnWidthChange"]>>(
     (params, event, details) => {
@@ -1776,6 +1778,7 @@ export function EnterpriseDataGrid<Row extends GridValidRowModel>(props: Enterpr
       />
       {summaryValues.length > 0 ? (
         <Box
+          role={summaryItems ? "status" : undefined}
           sx={{
             alignItems: "center",
             bgcolor: "#f8fafc",
