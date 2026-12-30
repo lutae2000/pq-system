@@ -130,6 +130,10 @@ export function BidNoticePage() {
   const businessTypeOptions = useCommonCodeLevel2Options("CA");
   const finalParticipationOptions = useCommonCodeLevel2Options("YA");
   const departmentOptions = useDepartmentOptions({});
+  const departmentSearchOptions = useMemo(
+    () => departmentOptions.options.map((option) => ({ ...option, label: `${option.label} (${option.value})` })),
+    [departmentOptions.options],
+  );
   const registrants = useUserOptions({ allPages: true, useYn: "All" });
   const activeRegistrants = useMemo(() => registrants.items.filter((user) => user.useYn), [registrants.items]);
   const userNameByEmployeeNo = useMemo(
@@ -240,8 +244,13 @@ export function BidNoticePage() {
     }
     const departmentInput = searchDraft.department.trim();
     const selectedDepartment = departmentOptions.options.find((option) => option.value === departmentInput)
+      ?? departmentSearchOptions.find((option) => option.label === departmentInput)
       ?? departmentOptions.options.find((option) => option.label === departmentInput);
-    setFilters({ ...searchDraft, department: selectedDepartment?.value ?? departmentInput });
+    if (departmentInput && !selectedDepartment) {
+      showError("업무부서의 이름이나 코드를 확인해 주세요.");
+      return;
+    }
+    setFilters({ ...searchDraft, department: selectedDepartment?.value ?? "" });
     setPaginationModel((current) => ({ ...current, page: 0 }));
     setSearchRevision((current) => current + 1);
   };
@@ -386,7 +395,7 @@ export function BidNoticePage() {
                 label="업무부서"
                 labelPlacement="top"
                 onChange={(value) => setSearchDraft((current) => ({ ...current, department: value }))}
-                options={departmentOptions.options}
+                options={departmentSearchOptions}
                 placeholder="전체"
                 sx={compactFieldSx}
                 value={searchDraft.department}
