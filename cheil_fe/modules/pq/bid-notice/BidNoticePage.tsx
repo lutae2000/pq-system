@@ -129,7 +129,7 @@ export function BidNoticePage() {
   const bidTypeOptions = useCommonCodeLevel2Options("MB");
   const businessTypeOptions = useCommonCodeLevel2Options("CA");
   const finalParticipationOptions = useCommonCodeLevel2Options("YA");
-  const departmentOptions = useDepartmentOptions({ useYn: true });
+  const departmentOptions = useDepartmentOptions({});
   const registrants = useUserOptions({ allPages: true, useYn: "All" });
   const activeRegistrants = useMemo(() => registrants.items.filter((user) => user.useYn), [registrants.items]);
   const userNameByEmployeeNo = useMemo(
@@ -238,7 +238,10 @@ export function BidNoticePage() {
       showError("조회 권한이 없습니다.");
       return;
     }
-    setFilters({ ...searchDraft });
+    const departmentInput = searchDraft.department.trim();
+    const selectedDepartment = departmentOptions.options.find((option) => option.value === departmentInput)
+      ?? departmentOptions.options.find((option) => option.label === departmentInput);
+    setFilters({ ...searchDraft, department: selectedDepartment?.value ?? departmentInput });
     setPaginationModel((current) => ({ ...current, page: 0 }));
     setSearchRevision((current) => current + 1);
   };
@@ -376,13 +379,15 @@ export function BidNoticePage() {
                 sx={[compactFieldSx, { gridColumn: { xs: "auto", xl: "span 2" } }]}
               />
 
-              <AutoCompleteField mode="select"
+              <AutoCompleteField
+                autoHighlight={false}
+                forcePopupIcon
+                freeSolo
                 label="업무부서"
                 labelPlacement="top"
-                onChange={(value) => setSearchDraft((current) => ({ ...current, department: value as BidNoticeFilters["department"] }))}
+                onChange={(value) => setSearchDraft((current) => ({ ...current, department: value }))}
                 options={departmentOptions.options}
                 placeholder="전체"
-                placeholderDisabled={false}
                 sx={compactFieldSx}
                 value={searchDraft.department}
               />
@@ -424,24 +429,22 @@ export function BidNoticePage() {
                 value={searchDraft.bidSuccessYn}
               />
 
-              <AutoCompleteField mode="select"
+              <AutoCompleteField
                 label="사업구분"
                 labelPlacement="top"
                 onChange={(value) => setSearchDraft((current) => ({ ...current, businessType: value }))}
                 options={businessTypeOptions.options}
                 placeholder="전체"
-                placeholderDisabled={false}
                 sx={compactFieldSx}
                 value={searchDraft.businessType}
               />
 
-              <AutoCompleteField mode="select"
+              <AutoCompleteField
                 label="발주방법"
                 labelPlacement="top"
                 onChange={(value) => setSearchDraft((current) => ({ ...current, orderMethod: value }))}
                 options={orderMethodOptions.options}
                 placeholder="전체"
-                placeholderDisabled={false}
                 sx={compactFieldSx}
                 value={searchDraft.orderMethod}
               />

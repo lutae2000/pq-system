@@ -332,6 +332,15 @@ const buildContractColumns = (
     valueFormatter: (value: number | null | undefined) => value?.toLocaleString("ko-KR") ?? "",
   },
   {
+    field: "assignedEngineer",
+    headerName: "참여 기술인 여부",
+    width: 115,
+    align: "center",
+    headerAlign: "center",
+    valueGetter: (_value, row) => row.assignedEngineer ? "참여" : "",
+    renderCell: ({ value }) => value ? <Chip color="success" label={value} size="small" /> : null,
+  },
+  {
     field: "participationType",
     headerName: "참여구분",
     minWidth: 80,

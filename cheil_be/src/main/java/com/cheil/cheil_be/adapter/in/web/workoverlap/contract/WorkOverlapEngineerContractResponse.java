@@ -34,7 +34,8 @@ public record WorkOverlapEngineerContractResponse(
         Boolean checkYn,
         String beforeEngineerId,
         String afterEngineerId,
-        Boolean engineerHistoryYn
+        Boolean engineerHistoryYn,
+        Boolean assignedEngineer
 ) {
     static WorkOverlapEngineerContractResponse from(WorkOverlapEngineerContract contract) {
         return new WorkOverlapEngineerContractResponse(
@@ -68,7 +69,8 @@ public record WorkOverlapEngineerContractResponse(
                 contract.checkYn(),
                 contract.beforeEngineerId(),
                 contract.afterEngineerId(),
-                contract.engineerHistoryYn()
+                contract.engineerHistoryYn(),
+                contract.assignedEngineer()
         );
     }
 }

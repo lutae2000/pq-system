@@ -54,6 +54,7 @@ export function useWorkOverlapContractDetailMutations({
       queryClient.invalidateQueries({
         queryKey: workOverlapContractQueryKeys.engineerHistories(contractNo),
       }),
+      invalidateOverlapEligibility(queryClient),
     ]);
 
   const createEngineerMutation = useMutation({

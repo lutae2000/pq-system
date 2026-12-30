@@ -14,6 +14,7 @@ export type WorkOverlapEngineerContractRecord = WorkOverlapContractRecord & {
   beforeEngineerId: string | null;
   afterEngineerId: string | null;
   engineerHistoryYn: boolean | null;
+  assignedEngineer?: boolean | null;
 };
 
 export type WorkOverlapEngineerContractPageResponse = {

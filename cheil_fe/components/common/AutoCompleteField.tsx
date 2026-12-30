@@ -31,7 +31,9 @@ export type AutoCompleteSource =
 
 type FieldProps = ReferenceControlProps & {
   allValue?: string;
+  autoHighlight?: boolean;
   clearOnEscape?: boolean;
+  forcePopupIcon?: boolean;
   freeSolo?: boolean;
   includeAll?: boolean;
   inputValue?: string;
@@ -163,9 +165,11 @@ function CommonCodeLevel3Field({ source, enabled = true, ...props }: FieldProps 
 
 function FieldControl({
   allValue = "",
+  autoHighlight = true,
   clearOnEscape,
   disabled,
   enabled,
+  forcePopupIcon,
   freeSolo = false,
   includeAll = false,
   inputValue,
@@ -232,11 +236,12 @@ function FieldControl({
 
   const autocomplete = (
     <Autocomplete
-      autoHighlight
+      autoHighlight={autoHighlight}
       autoSelect={freeSolo}
       clearOnEscape={clearOnEscape ?? labelPlacement === "top"}
       disabled={disabled || (labelPlacement === "top" && readOnly) || (loading && !onSearchChange && !onInputValueChange)}
       filterOptions={onSearchChange ? (items) => items : undefined}
+      forcePopupIcon={forcePopupIcon}
       freeSolo={freeSolo}
       fullWidth
       inputValue={inputValue}

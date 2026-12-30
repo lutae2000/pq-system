@@ -58,7 +58,7 @@ class WorkOverlapContractEngineerServiceTest {
     void createReturnsTheRowWithTheGeneratedId() {
         when(repository.create(any())).thenReturn(102L);
         when(repository.findById("C0001", 102L)).thenReturn(Optional.of(
-                new WorkOverlapContractEngineer(102L, 2, "E1", null, null, null, "2026-12-01", "2026-12-31", null, false, null)
+                new WorkOverlapContractEngineer(102L, 2, "E1", null, null, null, "2026-12-01", "2026-12-31", null, false, null, null)
         ));
 
         var result = useCase.create("C0001", new WorkOverlapContractEngineerCreateCommand(
@@ -76,7 +76,7 @@ class WorkOverlapContractEngineerServiceTest {
     void createWithoutSequenceKeepsItEmpty() {
         when(repository.create(any())).thenReturn(103L);
         when(repository.findById("C0001", 103L)).thenReturn(Optional.of(
-                new WorkOverlapContractEngineer(103L, null, "E1", null, null, null, null, null, null, false, null)
+                new WorkOverlapContractEngineer(103L, null, "E1", null, null, null, null, null, null, false, null, null)
         ));
 
         var result = useCase.create("C0001", new WorkOverlapContractEngineerCreateCommand(
@@ -119,7 +119,7 @@ class WorkOverlapContractEngineerServiceTest {
     void updateStoresBothSetsOfParticipationDetailsInHistory() {
         when(repository.update(eq(101L), eq("E1"), any())).thenReturn(true);
         when(repository.findById("C0001", 101L)).thenReturn(Optional.of(engineer("2026-11-27")), Optional.of(
-                new WorkOverlapContractEngineer(101L, 1, "E2", null, null, null, "2026-11-28", "2026-12-31", null, false, null)
+                new WorkOverlapContractEngineer(101L, 1, "E2", null, null, null, "2026-11-28", "2026-12-31", null, false, null, null)
         ));
 
         useCase.update("C0001", 101L, new WorkOverlapContractEngineerChangeCommand(
@@ -152,6 +152,6 @@ class WorkOverlapContractEngineerServiceTest {
     }
 
     private WorkOverlapContractEngineer engineer(String endDate) {
-        return new WorkOverlapContractEngineer(101L, 1, "E1", null, null, null, "2026-11-01", endDate, null, false, null);
+        return new WorkOverlapContractEngineer(101L, 1, "E1", null, null, null, "2026-11-01", endDate, null, false, null, null);
     }
 }

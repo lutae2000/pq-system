@@ -13,7 +13,8 @@ public record WorkOverlapContractEngineerResponse(
         String participationEndDate,
         String participationType,
         Boolean pqTargetYn,
-        String remark
+        String remark,
+        Boolean retired
 ) {
     public static WorkOverlapContractEngineerResponse from(WorkOverlapContractEngineer engineer) {
         return new WorkOverlapContractEngineerResponse(
@@ -27,7 +28,8 @@ public record WorkOverlapContractEngineerResponse(
                 engineer.participationEndDate(),
                 engineer.participationType(),
                 engineer.pqTargetYn(),
-                engineer.remark()
+                engineer.remark(),
+                engineer.retired()
         );
     }
 }

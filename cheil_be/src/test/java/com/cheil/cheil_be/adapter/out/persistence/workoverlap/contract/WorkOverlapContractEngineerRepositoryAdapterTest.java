@@ -39,7 +39,8 @@ class WorkOverlapContractEngineerRepositoryAdapterTest {
                     last_changed_id varchar(100)
                 )
                 """);
-        jdbc.execute("CREATE TABLE cheileng.pq_engineer_master (engr_id text PRIMARY KEY, namekor text, birthday text, propart text)");
+        jdbc.execute("CREATE TABLE cheileng.pq_engineer_master (engr_id text PRIMARY KEY, namekor text, birthday text, propart text, retireyn text)");
+        jdbc.update("INSERT INTO cheileng.pq_engineer_master (engr_id, retireyn) VALUES ('E1', 'N'), ('E2', 'Y')");
         jdbc.update("""
                 INSERT INTO cheileng.work_overlap_contract_engineers
                     (contract_no, engr_id, participation_date, participation_end_date, last_changed_at, last_changed_id)
@@ -63,6 +64,10 @@ class WorkOverlapContractEngineerRepositoryAdapterTest {
         var repository = new WorkOverlapContractEngineerRepositoryAdapter(JdbcClient.create(dataSource));
         var initial = repository.findByContractNo("C1");
         assertThat(initial).extracting(WorkOverlapContractEngineer::id).doesNotContain(0L).doesNotHaveDuplicates();
+        assertThat(initial).filteredOn(row -> "E1".equals(row.engineerId()))
+                .extracting(WorkOverlapContractEngineer::retired).containsOnly(false);
+        assertThat(initial).filteredOn(row -> "E2".equals(row.engineerId()))
+                .extracting(WorkOverlapContractEngineer::retired).containsExactly(true);
         long targetId = initial.stream().filter(row -> Integer.valueOf(1).equals(row.sequenceNo())).findFirst().orElseThrow().id();
         long otherId = initial.stream().filter(row -> "E2".equals(row.engineerId())).findFirst().orElseThrow().id();
         assertThat(repository.update(targetId, "E1", new WorkOverlapContractEngineerSaveCommand(

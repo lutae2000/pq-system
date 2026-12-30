@@ -118,7 +118,8 @@ public class WorkOverlapDocumentContractsQueryService {
                 contract.checkYn(),
                 null,
                 null,
-                false
+                false,
+                null
         );
     }
 

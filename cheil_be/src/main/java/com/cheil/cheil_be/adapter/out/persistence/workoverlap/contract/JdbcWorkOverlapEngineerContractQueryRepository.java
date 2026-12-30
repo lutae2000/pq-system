@@ -89,6 +89,7 @@ public class JdbcWorkOverlapEngineerContractQueryRepository implements WorkOverl
                     e.pq_target_yn,
                     h.before_engr_id,
                     h.after_engr_id,
+                    (e.engr_id IS NOT NULL) AS assigned_engineer,
                     (h.id IS NOT NULL) AS engineer_history_yn,
                     CASE WHEN dates.service_end IS NOT NULL AND :taskPeriodDays IS NOT NULL
                          THEN LEAST(dates.service_end - CAST(:referenceDate AS date) + 1, :taskPeriodDays)
@@ -133,7 +134,8 @@ public class JdbcWorkOverlapEngineerContractQueryRepository implements WorkOverl
                         rs.getObject("check_yn", Boolean.class),
                         rs.getString("before_engr_id"),
                         rs.getString("after_engr_id"),
-                        rs.getObject("engineer_history_yn", Boolean.class)
+                        rs.getObject("engineer_history_yn", Boolean.class),
+                        rs.getBoolean("assigned_engineer")
                 ))
                 .list();
         return new PageImpl<>(rows, pageable, total);

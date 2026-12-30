@@ -78,7 +78,10 @@ public class WorkOverlapContractEngineerRepositoryAdapter
                                selected.participation_end_date,
                                selected.participation_type,
                                selected.pq_target_yn,
-                               selected.remark
+                               selected.remark,
+                               CASE WHEN engineer.engr_id IS NOT NULL
+                                    THEN COALESCE(engineer.retireyn, 'N') = 'Y'
+                               END AS retired
                         FROM work_overlap_contract_engineers selected
                         LEFT JOIN pq_engineer_master engineer
                           ON engineer.engr_id = selected.engr_id
@@ -103,7 +106,8 @@ public class WorkOverlapContractEngineerRepositoryAdapter
                         formatDate(resultSet.getString("participation_end_date")),
                         resultSet.getString("participation_type"),
                         resultSet.getBoolean("pq_target_yn"),
-                        resultSet.getString("remark")
+                        resultSet.getString("remark"),
+                        resultSet.getObject("retired", Boolean.class)
                 ));
     }
 

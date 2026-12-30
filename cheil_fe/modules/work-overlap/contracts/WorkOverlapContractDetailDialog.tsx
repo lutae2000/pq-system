@@ -15,6 +15,7 @@ import {
   Box,
   Button,
   Checkbox,
+  Chip,
   createFilterOptions,
   Dialog,
   DialogActions,
@@ -59,7 +60,7 @@ import { standardFieldSx } from "@/components/common/FormControls";
 import { useTabQueryEnabled } from "@/components/layout/TabActivityContext";
 import { useAppSnackbar } from "@/lib/providers/AppSnackbarProvider";
 import { useCurrentMenuPermission } from "@/lib/permissions/useCurrentMenuPermission";
-import { todayLocalDate, toCompactDate } from "@/modules/common/formatters";
+import { parseDateInput, todayLocalDate, toCompactDate } from "@/modules/common/formatters";
 import { formatReferenceLabel } from "@/modules/common/reference/referenceFormat";
 import {
   useCommonCodeLevel3Options,
@@ -962,6 +963,7 @@ export function WorkOverlapContractDetailDialog({
 
   const submitChangeDialog = (values: EngineerChangeFormValues) => {
     if (
+      updateEngineerMutation.isPending ||
       !changeDraft?.beforeEngineer ||
       !changeDraft.afterEngineer
     ) {
@@ -970,6 +972,14 @@ export function WorkOverlapContractDetailDialog({
     const engineerChanged = changeDraft.beforeEngineer.engineerId !== changeDraft.afterEngineer.engineerId;
     const changeContent = values.changeContent.trim();
     if (engineerChanged && !changeContent) {
+      return;
+    }
+    const participationDates = [changeDraft.participationDate, changeDraft.participationEndDate];
+    if (engineerChanged) {
+      participationDates.push(changeDraft.historyParticipationStartDate, changeDraft.historyParticipationEndDate);
+    }
+    if (participationDates.some((date) => parseDateInput(date, "date") === null)) {
+      showError("참여시작일과 참여종료일에 유효한 날짜를 입력해 주세요.");
       return;
     }
     updateEngineerMutation.mutate({
@@ -994,6 +1004,8 @@ export function WorkOverlapContractDetailDialog({
         pqTargetYn: Boolean(changeDraft.pqTargetYn),
         remark: values.remark || null,
       },
+    }, {
+      onError: (error) => showError(error instanceof Error ? error.message : "참여기술인을 수정하지 못했습니다."),
     });
   };
 
@@ -1033,6 +1045,22 @@ export function WorkOverlapContractDetailDialog({
             onSelect={handleEngineerSelect}
             options={engineerCandidates}
             params={params}
+          />
+        ),
+      },
+      {
+        field: "retired",
+        headerName: "재직여부",
+        align: "center",
+        headerAlign: "center",
+        width: 84,
+        valueGetter: (_value, row) => row.retired == null ? "" : row.retired ? "퇴사" : "재직",
+        renderCell: ({ row, value }) => row.retired == null ? null : (
+          <Chip
+            color={row.retired ? "default" : "success"}
+            label={value}
+            size="small"
+            variant={row.retired ? "outlined" : "filled"}
           />
         ),
       },
@@ -1148,7 +1176,6 @@ export function WorkOverlapContractDetailDialog({
   ]);
   const changeSubmitDisabled =
     !canUpdate ||
-    updateEngineerMutation.isPending ||
     !changeDraft?.beforeEngineer ||
     !changeDraft.afterEngineer;
 
@@ -2064,6 +2091,7 @@ export function WorkOverlapContractDetailDialog({
           onSearch={setEngineerKeyword}
           onSubmit={submitChangeDialog}
           options={changeEngineerOptions}
+          saving={updateEngineerMutation.isPending}
           submitDisabled={changeSubmitDisabled}
         />
       ) : null}

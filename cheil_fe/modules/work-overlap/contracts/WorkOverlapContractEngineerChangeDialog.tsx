@@ -1,4 +1,4 @@
-import { DateInput } from "@/components/common/DateTimeInput";
+import { DateTimeInput } from "@/components/common/DateTimeInput";
 import HistoryOutlinedIcon from "@mui/icons-material/HistoryOutlined";
 import HowToRegOutlinedIcon from "@mui/icons-material/HowToRegOutlined";
 import SaveOutlinedIcon from "@mui/icons-material/SaveOutlined";
@@ -55,6 +55,7 @@ type WorkOverlapContractEngineerChangeDialogProps = {
   onSearch: (keyword: string) => void;
   onSubmit: (values: EngineerChangeFormValues) => void;
   options: WorkOverlapContractEngineerCandidate[];
+  saving?: boolean;
   submitDisabled?: boolean;
 };
 
@@ -147,6 +148,7 @@ export function WorkOverlapContractEngineerChangeDialog({
   onSearch,
   onSubmit,
   options,
+  saving = false,
   submitDisabled = false,
 }: WorkOverlapContractEngineerChangeDialogProps) {
   const formId = useId();
@@ -155,13 +157,13 @@ export function WorkOverlapContractEngineerChangeDialog({
     draft?.beforeEngineer && draft.afterEngineer &&
       draft.beforeEngineer.engineerId !== draft.afterEngineer.engineerId,
   );
-  const saveDisabled = submitDisabled || (engineerChanged && !hasChangeContent);
+  const saveDisabled = saving || submitDisabled || (engineerChanged && !hasChangeContent);
 
   return (
     <Dialog
       fullWidth
       maxWidth={false}
-      onClose={onClose}
+      onClose={saving ? undefined : onClose}
       open={Boolean(draft)}
       slotProps={{
         paper: {
@@ -227,7 +229,8 @@ export function WorkOverlapContractEngineerChangeDialog({
                 <TextField disabled label="참여구분" size="small" sx={standardFieldSx} value={draft?.beforeParticipationType ?? ""} />
               </Box>
               <Box sx={participationFieldsSx}>
-                <DateInput
+                <DateTimeInput
+                  disabled={!engineerChanged}
                   label="참여시작일"
                   mode="date"
                   onChange={(value) =>
@@ -237,7 +240,8 @@ export function WorkOverlapContractEngineerChangeDialog({
                   sx={standardFieldSx}
                   value={draft?.historyParticipationStartDate ?? ""}
                 />
-                <DateInput
+                <DateTimeInput
+                  disabled={!engineerChanged}
                   label="참여종료일"
                   mode="date"
                   onChange={(value) =>
@@ -319,15 +323,17 @@ export function WorkOverlapContractEngineerChangeDialog({
                 initialParticipationType={draft?.participationType ?? ""}
               />
               <Box sx={participationFieldsSx}>
-                <DateInput
+                <DateTimeInput
                   label="참여시작일"
+                  mode="date"
                   onChange={(value) => onDraftChange((current) => (current ? { ...current, participationDate: value } : current))}
                   size="small"
                   sx={standardFieldSx}
                   value={draft?.participationDate ?? ""}
                 />
-                <DateInput
+                <DateTimeInput
                   label="참여종료일"
+                  mode="date"
                   onChange={(value) =>
                     onDraftChange((current) => (current ? { ...current, participationEndDate: value } : current))
                   }
@@ -371,11 +377,11 @@ export function WorkOverlapContractEngineerChangeDialog({
         </Stack>
       </DialogContent>
       <DialogActions sx={{ px: 2, py: 1.5 }}>
-        <Button onClick={onClose} variant="outlined">
+        <Button disabled={saving} onClick={onClose} variant="outlined">
           취소
         </Button>
         <Button disabled={saveDisabled} form={formId} type="submit" startIcon={<SaveOutlinedIcon />} variant="contained">
-          저장
+          {saving ? "저장 중" : "저장"}
         </Button>
       </DialogActions>
     </Dialog>

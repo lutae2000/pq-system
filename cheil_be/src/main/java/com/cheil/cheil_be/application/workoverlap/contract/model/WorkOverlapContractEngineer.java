@@ -11,6 +11,7 @@ public record WorkOverlapContractEngineer(
         String participationEndDate,
         String participationType,
         Boolean pqTargetYn,
-        String remark
+        String remark,
+        Boolean retired
 ) {
 }

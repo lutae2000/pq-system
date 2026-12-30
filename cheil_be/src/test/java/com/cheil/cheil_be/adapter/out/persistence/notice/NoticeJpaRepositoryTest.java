@@ -106,7 +106,7 @@ class NoticeJpaRepositoryTest {
                 var engineers = mock(WorkOverlapContractEngineerRepository.class);
                 when(engineers.create(any())).thenReturn(1L);
                 when(engineers.findById("C0000001", 1L)).thenReturn(Optional.of(
-                        new WorkOverlapContractEngineer(1L, 1, "E1", null, null, null, null, null, null, false, null)));
+                        new WorkOverlapContractEngineer(1L, 1, "E1", null, null, null, null, null, null, false, null, null)));
                 var contracts = mock(WorkOverlapContractRepository.class);
                 when(contracts.findById("C0000001")).thenReturn(Optional.of(mock(WorkOverlapContract.class)));
                 var service = new WorkOverlapContractEngineerService(engineers, contracts, () -> "test");

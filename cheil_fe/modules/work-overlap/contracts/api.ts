@@ -147,6 +147,7 @@ export type WorkOverlapContractEngineerRecord = {
   engineerId: string | null;
   name: string | null;
   birthDate: string | null;
+  retired?: boolean | null;
   field: string | null;
   participationDate: string | null;
   participationEndDate: string | null;
@@ -157,7 +158,7 @@ export type WorkOverlapContractEngineerRecord = {
 
 export type WorkOverlapContractEngineerRequest = Omit<
   WorkOverlapContractEngineerRecord,
-  "id" | "isNew" | "tempRowId" | "name" | "birthDate"
+  "id" | "isNew" | "tempRowId" | "name" | "birthDate" | "retired"
 >;
 
 export type WorkOverlapContractEngineerChangeRequest = {

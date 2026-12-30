@@ -33,6 +33,7 @@ public record WorkOverlapEngineerContract(
         Boolean checkYn,
         String beforeEngineerId,
         String afterEngineerId,
-        Boolean engineerHistoryYn
+        Boolean engineerHistoryYn,
+        boolean assignedEngineer
 ) {
 }
